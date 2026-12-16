@@ -1,0 +1,10 @@
+{
+  "name": "esp32-c3-supermini-visualiser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 5173 --bind 127.0.0.1",
+    "test": "node --test"
+  }
+}

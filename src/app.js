@@ -19,11 +19,11 @@ function change(next) { remember(); s = next; save(); draw(); }
 
 // Pad positions in board units (tenths of a millimetre).
 const padY = i => 15 + i * 25.4;
-const hole = (x, i) => `<circle cx="${x}" cy="${padY(i)}" r="8" fill="#d9ab4c"/><circle cx="${x}" cy="${padY(i)}" r="4.3" fill="var(--foam)"/>`;
+const hole = (x, i) => `<circle cx="${x}" cy="${padY(i)}" r="8" fill="#d9ab4c"/><circle cx="${x}" cy="${padY(i)}" r="4.3" fill="var(--bg)"/>`;
 const knob = (id, x, label) => `<g class="tap" id="${id}" role="button" tabindex="0"><rect x="${x - 18}" y="69" width="36" height="40" fill="transparent"/><rect class="cap" x="${x - 13}" y="76" width="26" height="23" rx="2" fill="#c4c8ca"/><circle class="knob" cx="${x}" cy="87.5" r="7" fill="#33363a"/><text x="${x}" y="109">${label}</text></g>`;
 $('board').innerHTML = `<svg viewBox="0 -10 180 235" role="group" aria-label="ESP32-C3 SuperMini, USB-C at the top">
-<rect x="4" y="5" width="180" height="224" rx="7" fill="#24101a" opacity=".25"/>
-<rect width="180" height="225" rx="6" fill="#17181a"/>
+<rect x="4" y="5" width="180" height="224" rx="7" fill="#000" opacity=".18"/>
+<rect width="180" height="225" rx="6" fill="#17181a" stroke="#5b6470" stroke-width="1"/>
 ${LEFT.map((_, i) => hole(11, i)).join('')}${RIGHT.map((_, i) => hole(169, i)).join('')}
 ${LEFT.map((t, i) => `<text x="27" y="${padY(i) + 2.5}">${t}</text>`).join('')}${RIGHT.map((t, i) => `<text x="152" y="${padY(i) + 2.5}">${{ GND: 'G', '3V3': '3.3' }[t] ?? t}</text>`).join('')}
 <rect x="46" y="-10" width="88" height="70" rx="7" fill="#c6cacd"/><rect x="46" y="-10" width="88" height="9" rx="4" fill="#e9ebec"/><rect x="52" y="46" width="76" height="3" fill="#959b9f"/>

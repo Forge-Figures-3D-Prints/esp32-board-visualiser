@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ESP32-C3 SuperMini pins</title>
-<meta name="description" content="Interactive pinout and GPIO simulator for the ESP32-C3 SuperMini.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' width='12' height='16' rx='2' fill='%2317181a'/%3E%3Crect x='5' width='6' height='5' fill='%23ccd0d3'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<title>ESP32-C3 SuperMini pins | Forge &amp; Firmware</title>
+<meta name="description" content="Interactive pinout and GPIO simulator for the ESP32-C3 SuperMini, from Forge &amp; Firmware.">
+<link rel="icon" type="image/png" href="assets/favicon-32x32.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
+  <div id="brand">
+    <a href="https://forgeandfigures.co.za/smart-home-electronics"><img src="assets/logo.webp" alt="" width="44" height="44">Forge &amp; Firmware</a>
+    <span>Part of Forge &amp; Figures</span>
+  </div>
   <h1>ESP32-C3 SuperMini</h1>
   <p>Pick a pin to see what it does, then set it up and watch the board respond. Everything here is simulated.</p>
 </header>
@@ -44,6 +45,10 @@
   </div>
 </section>
 <footer>
+  <div id="sign">
+    <img src="assets/logo.webp" alt="" width="64" height="64">
+    <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town. <a href="https://forgeandfigures.co.za/smart-home-electronics">See what we do</a></p></div>
+  </div>
   <p>All GPIO are 3.3 V only, so 5 V on a pin can damage the chip. GPIO12–17 run the flash and GPIO18–19 run USB, so neither set is on the header. SuperMini boards come from several makers: check the labels on yours.</p>
   <p>Sources: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html">Espressif GPIO guide</a>, <a href="https://docs.espressif.com/projects/esptool/en/latest/esp32c3/advanced-topics/boot-mode-selection.html">boot modes</a>, <a href="https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32c3/index.html">chip errata</a>, <a href="https://www.espboards.dev/esp32/esp32-c3-super-mini/">board pinout</a>.</p>
 </footer>

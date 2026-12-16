@@ -1,14 +1,21 @@
-/* Pink is the antistatic foam these boards ship in. */
-:root{color-scheme:light dark;--foam:light-dark(#f6a9bd,#54212f);--ink:light-dark(#24101a,#ffeaf0);--paper:light-dark(#fff,#210f16);--line:light-dark(#24101a33,#ffeaf033);--blue:light-dark(#1a3fe0,#91a9ff);--onblue:light-dark(#fff,#101b4d);--soft:light-dark(#fde3ea,#38171f)}
+/* Forge & Firmware uses the Forge & Figures theme: flat monochrome in light, navy steel in dark.
+   Blue is not a brand colour. It only marks live signals, like the onboard LED. */
+@font-face{font-family:Inter;font-weight:300 600;font-display:swap;src:url(assets/inter-latin.woff2) format("woff2")}
+@font-face{font-family:Syne;font-weight:500 800;font-display:swap;src:url(assets/syne-latin.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(oklch(.955 0 0),oklch(.18 .04 250));--ink:light-dark(oklch(.15 0 0),oklch(.97 .01 250));--paper:light-dark(#fff,oklch(.22 .05 250));--line:light-dark(oklch(.82 0 0),oklch(.42 .06 250));--soft:light-dark(oklch(.94 0 0),oklch(.3 .06 250));--blue:light-dark(#1a3fe0,#91a9ff)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--foam);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:30px}h3{font-size:18px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Syne,system-ui,sans-serif;line-height:1.05;margin:0}
+h1,h2{letter-spacing:-.03em;font-variant-numeric:lining-nums;font-weight:700}h1{font-size:clamp(30px,4vw,44px)}h2{font-size:26px}
 p{margin:0;max-width:68ch}a{color:inherit}
 header,main,#project,footer{padding-inline:max(16px,calc((100vw - 1240px)/2))}
-header{padding-block:28px 12px;display:grid;gap:8px}
+header{padding-block:16px 16px;display:grid;gap:8px}
+#brand{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#brand a{display:flex;align-items:center;gap:12px;font:700 22px/1 Syne,system-ui,sans-serif;letter-spacing:-.03em;text-decoration:none}
+#brand img,#sign img{border-radius:4px;flex:none}#brand span{font-size:14px}
+#sign{display:flex;gap:16px;align-items:center;margin-bottom:12px}#sign strong{font:700 22px/1.2 Syne,system-ui,sans-serif;letter-spacing:-.03em}
 main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:32px;padding-block:8px 40px;align-items:start}
-button,select{font:500 16px/1.2 Barlow,system-ui,sans-serif;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:transparent;padding:8px 14px;cursor:pointer}
+button,select{font:500 16px/1.2 Inter,system-ui,sans-serif;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:4px;background:transparent;padding:8px 14px;cursor:pointer}
 button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 [aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -20,35 +27,36 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 #wires path{fill:none;stroke:var(--ink);stroke-width:2;opacity:.4}
 #wires .high,#wires .pwm,#wires .analog,#wires .bus{stroke:var(--blue);stroke-width:4;opacity:1}
 #wires .low{stroke-width:4;opacity:1}#wires .float{stroke-dasharray:4 5;opacity:1}#wires .dim{opacity:.12}
-.pins{display:grid;grid-auto-rows:44px;gap:5px}
+.pins{container-type:inline-size;display:grid;grid-auto-rows:44px;gap:5px}
 .pin{display:flex;align-items:center;gap:8px;width:100%;padding:4px 10px;background:var(--paper);border-color:transparent;white-space:nowrap;transition:opacity .15s}
 #left .pin{flex-direction:row-reverse}
-.pin b{font:700 18px "Barlow Semi Condensed",sans-serif}.pin i{font-style:normal;font-size:14px;opacity:.75}
+.pin b{font:600 16px Inter,system-ui,sans-serif}.pin i{font-style:normal;font-size:14px;opacity:.75}
 .pin span{font-size:14px;margin-inline:0 auto}#right .pin span{margin-inline:auto 0}
 .pin.high span,.pin.pwm span,.pin.analog span,.pin.bus span{color:var(--blue);font-weight:600}
 .pin.low span,.pin.float span{font-weight:600}
 .pin.dim{opacity:.35}.pin[aria-pressed=true]{background:var(--ink);color:var(--paper)}.pin.pin[aria-pressed=true] span{color:inherit}
 #board svg{display:block;width:100%;overflow:visible}
-#board text{font:700 7px "Barlow Semi Condensed",sans-serif;fill:#f3f3f0;text-anchor:middle}
+#board text{font:600 6.5px Inter,system-ui,sans-serif;fill:#f3f3f0;text-anchor:middle}
 .tap{cursor:pointer}.tap:focus-visible{outline:none}.tap:focus-visible .cap{stroke:#91a9ff;stroke-width:3}
 .held .knob{fill:#91a9ff}
-#status{background:var(--paper);border-radius:6px;padding:10px 14px;max-width:none}
+#status{background:var(--paper);border-radius:4px;padding:10px 14px;max-width:none}
 
-#panel{background:var(--paper);border-radius:10px;padding:24px;display:grid;gap:18px}
-#panel h2{font-size:40px}.tags{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+#panel{background:var(--paper);border-radius:4px;padding:24px;display:grid;gap:18px}
+#panel h2{font-size:34px}.tags{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
 .tags li{background:var(--soft);border-radius:4px;padding:3px 8px;font-size:14px}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}legend,label{font-weight:600;padding:0;margin-bottom:6px}
 .field{display:grid;gap:4px}input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}output{font-weight:600}
 svg.wave{width:100%;height:64px;display:block}.wave path{fill:none;stroke:var(--blue);stroke-width:3;vector-effect:non-scaling-stroke}
-.note{background:var(--soft);border-radius:6px;padding:10px 12px}
+.note{background:var(--soft);border-radius:4px;padding:10px 12px}
 
 #project{background:var(--paper);padding-block:44px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:40px}
 #project>div{display:grid;gap:16px;align-content:start}
 #used{list-style:none;margin:0;padding:0}#used button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding-inline:0;text-align:start}
 #warn{display:grid;gap:8px}
-pre{margin:0;overflow-x:auto;background:#17181a;color:#f3f3f0;border-radius:8px;padding:18px;font:14px/1.6 ui-monospace,Menlo,monospace}
+pre{margin:0;overflow-x:auto;background:#17181a;color:#f3f3f0;border-radius:4px;padding:18px;font:14px/1.6 ui-monospace,Menlo,monospace}
 footer{padding-block:28px 40px;display:grid;gap:10px;font-size:15px}
-@media(max-width:960px){main,#project{grid-template-columns:minmax(0,1fr)}#rig{--w:clamp(118px,34vw,300px)}}
+@media(max-width:1120px){main,#project{grid-template-columns:minmax(0,1fr)}#rig{--w:clamp(118px,34vw,300px)}}
 @media(max-width:600px){.pin{padding:4px 8px;gap:4px;justify-content:space-between}.pin i{display:none}.pin b{font-size:16px}.pin span{font-size:13px}#rig{column-gap:16px}#panel{padding:18px}}
 @media(max-width:420px){.pin{flex-direction:column!important;gap:0;justify-content:center}.pin span{margin:0!important;line-height:1.1}}
+@container(max-width:165px){.pin i{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

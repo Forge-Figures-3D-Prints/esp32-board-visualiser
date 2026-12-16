@@ -4,6 +4,14 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "visualiser.forgeandfigures.co.za" }],
+      "destination": "https://esp32visualiser.forgeandfigures.co.za/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

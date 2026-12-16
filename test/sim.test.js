@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
+import { ABOUT, specsFor } from '../src/about.js';
 import { level, led, reset, warnings, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
@@ -113,4 +114,12 @@ test('sketch reflects the configuration', () => {
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
   assert.ok(restore(null).cfg[3]);
+});
+test('every board has specs, uses, pros and cons', () => {
+  assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(BOARDS).sort());
+  each((id, b) => {
+    const a = ABOUT[id];
+    assert.ok(a.best && a.uses.length && a.pros.length > 1 && a.cons.length > 1, id);
+    for (const k of ['Processor', 'Working memory', 'Wireless', 'Flash', 'USB']) assert.ok(specsFor(b)[k], `${id} ${k}`);
+  });
 });

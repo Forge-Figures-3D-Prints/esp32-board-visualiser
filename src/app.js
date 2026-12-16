@@ -1,4 +1,5 @@
 import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
+import { ABOUT, specsFor } from './about.js';
 import { CHIPS } from './chips.js';
 import { FREQS, COLORS, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
@@ -130,6 +131,11 @@ function open(id) {
   $('rig').style.setProperty('--max', `${b.draw.w > 200 ? 300 : 280}px`);
   $('board').innerHTML = boardSvg(b);
   $('howto').textContent = `In the Arduino IDE, choose “${b.arduino}” and use Arduino-ESP32 core 3.1 or later. ${b.serial ?? ''}`;
+  const about = ABOUT[id], items = a => a.map(t => `<li>${t}</li>`).join('');
+  $('bestfor').textContent = about.best;
+  $('abouttitle').textContent = `About the ${b.name}`;
+  $('specs').innerHTML = Object.entries({ Chip: b.chip, ...specsFor(b) }).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  for (const k of ['uses', 'pros', 'cons']) $(k).innerHTML = items(about[k]);
   $('facts').textContent = b.facts;
   $('source').href = b.source;
   $('guide').href = `https://docs.espressif.com/projects/esp-idf/en/stable/${b.chip.toLowerCase().replace('-', '')}/api-reference/peripherals/gpio.html`;
@@ -151,6 +157,7 @@ document.addEventListener('click', e => {
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
+  else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
   else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal' });
   else if (btn.id === 'undo' && past.length) { s = past.pop(); save(); draw(); }
   else if (btn.id === 'copy') navigator.clipboard.writeText(sketch(s)).then(() => 'Copied', () => 'Copy failed').then(t => { btn.textContent = t; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); });

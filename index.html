@@ -24,6 +24,7 @@
 <div id="intro">
   <h1 id="title">ESP32 board visualiser</h1>
   <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: it isn’t connected to a real board, and you don’t need one to use it.</p>
+  <p id="best"><b>Best for:</b> <span id="bestfor"></span> <button id="more">See specs, pros and cons</button></p>
 </div>
 <main>
   <section id="bench" aria-label="Board">
@@ -51,6 +52,15 @@
     <div class="row"><h2>Arduino sketch</h2><button id="copy">Copy</button></div>
     <pre tabindex="0"><code id="code"></code></pre>
     <p class="small" id="howto"></p>
+  </div>
+</section>
+<section id="about" aria-labelledby="abouttitle">
+  <h2 id="abouttitle" tabindex="-1"></h2>
+  <div id="aboutgrid">
+    <div><h3>Specs</h3><dl id="specs"></dl></div>
+    <div><h3>Use it for</h3><ul id="uses"></ul></div>
+    <div><h3>Pros</h3><ul id="pros"></ul></div>
+    <div><h3>Cons</h3><ul id="cons"></ul></div>
   </div>
 </section>
 </div>

@@ -6,9 +6,9 @@
   "outputDirectory": ".",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "visualiser.forgeandfigures.co.za" }],
-      "destination": "https://esp32visualiser.forgeandfigures.co.za/:path*",
+      "destination": "https://esp32visualiser.forgeandfigures.co.za/$1",
       "permanent": true
     }
   ],

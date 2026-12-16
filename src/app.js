@@ -61,9 +61,9 @@ function drawWires() {
 }
 
 const RUN = {
-  normal: 'Your sketch is running.',
-  download: 'Download mode: the board is waiting for an upload. Release BOOT and press RST to run your sketch.',
-  invalid: 'GPIO8 and GPIO9 were both low at reset. Espressif calls this combination invalid. Release them and press RST.',
+  normal: 'Simulated board: sketch running.',
+  download: 'Simulated board: download mode, waiting for an upload. Release BOOT and press RST to run your sketch.',
+  invalid: 'Simulated board: GPIO8 and GPIO9 were both low at reset. Espressif calls this combination invalid. Release them and press RST.',
 };
 function drawBoard() {
   const on = led(s);

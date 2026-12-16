@@ -1,5 +1,6 @@
 import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
 import { ABOUT, specsFor } from './about.js';
+import { FILTERS, matches, readBoard } from './detect.js';
 import { CHIPS } from './chips.js';
 import { FREQS, COLORS, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
@@ -144,6 +145,48 @@ function open(id) {
 }
 function menu(on) { $('side').classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); }
 
+// Detect my board
+const say = (...html) => { $('finding').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
+let reading = false;
+function openFinder() {
+  $('finder').showModal();
+  if (reading) return;
+  $('pickport').hidden = !navigator.serial;
+  $('pickport').textContent = 'Choose port';
+  if (navigator.serial) say('Plug your board in with a USB data cable, then choose its port.', 'This restarts the board, so its sketch will stop for a moment and anything wired to it may switch. Your sketch isn’t changed, and nothing is sent anywhere.');
+  else say('This browser can’t read USB boards. Open this page in Chrome or Edge on a computer, or pick your board from the list.');
+}
+const links = ids => `<ul class="found">${ids.map(id => `<li><a href="#${id}"><b>${BOARDS[id].name}</b><span>${BOARDS[id].hint}</span></a></li>`).join('')}</ul>`;
+function showResult(f) {
+  const ids = matches(f), same = Object.values(BOARDS).filter(x => x.chip === f.chip).map(x => x.id);
+  const found = `Found an <b>${f.chip}</b>${f.flash ? ` with ${f.flash} MB of flash` : ''}.`;
+  if (ids.length === 1) {
+    if ($('finder').open) location.hash = ids[0];
+    say(found, `The <b>${BOARDS[ids[0]].name}</b> is the only board here that fits, so it’s now open. Boards don’t store their own name, so check that the labels match yours.`);
+  } else if (ids.length) say(found, 'More than one board here fits. Which one looks like yours?', links(ids));
+  else if (same.length) say(found, 'None of the boards here fits exactly. These use the same chip, but their pins may be in a different order.', links(same));
+  else say(found, 'There’s no board with that chip here yet.');
+}
+async function detect() {
+  let port;
+  try { port = await navigator.serial.requestPort({ filters: FILTERS }); } catch (e) {
+    if (e.name === 'NotFoundError') say('No port chosen.', 'If your board wasn’t listed, try another USB cable, since some only charge. Boards with a serial chip may also need its driver installed.');
+    else say('The browser blocked access to USB boards. Check this site’s permissions, then try again.');
+    return;
+  }
+  reading = true;
+  $('pickport').disabled = true;
+  say('Reading the chip. This can take up to half a minute.');
+  try { showResult(await readBoard(port, await import('../vendor/esptool-js/bundle.js'))); } catch (e) {
+    if (e.name === 'InvalidStateError' || e.name === 'NetworkError') say('Couldn’t open that port. Close anything else using it, such as the Arduino Serial Monitor, then try again.');
+    else say('The board didn’t answer. Hold BOOT, tap reset, let go of BOOT, then choose the port again.', 'On an ESP32-CAM, connect GPIO0 to GND and press reset instead. Afterwards, disconnect GPIO0 and reset again.');
+  }
+  reading = false;
+  $('pickport').disabled = false;
+  $('pickport').textContent = 'Choose another port';
+}
+$('finder').addEventListener('click', e => { if (e.target.closest('.found a')) $('finder').close(); });
+
 document.addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn) return;
@@ -156,6 +199,9 @@ document.addEventListener('click', e => {
   } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0]; change(n); }
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
+  else if (btn.id === 'detect') openFinder();
+  else if (btn.id === 'pickport') detect();
+  else if (btn.id === 'closefinder') $('finder').close();
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
   else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
   else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal' });

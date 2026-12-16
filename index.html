@@ -18,12 +18,13 @@
 <div id="layout">
 <nav id="side" aria-label="Boards">
   <button id="menu" aria-expanded="false" aria-controls="boards"><span>Board: <b id="current"></b></span><span>Change</span></button>
+  <button id="detect">Detect my board</button>
   <div id="boards"></div>
 </nav>
 <div id="content">
 <div id="intro">
   <h1 id="title">ESP32 board visualiser</h1>
-  <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: it isn’t connected to a real board, and you don’t need one to use it.</p>
+  <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: nothing you set here changes a real board, and you don’t need one to use it.</p>
   <p id="best"><b>Best for:</b> <span id="bestfor"></span> <button id="more">See specs, pros and cons</button></p>
 </div>
 <main>
@@ -73,6 +74,11 @@
   <p><span id="facts"></span> All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</p>
   <p>Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
 </footer>
+<dialog id="finder" aria-labelledby="findertitle">
+  <h2 id="findertitle">Detect my board</h2>
+  <div id="finding" role="status"></div>
+  <div class="chips"><button id="pickport">Choose port</button><button id="closefinder">Close</button></div>
+</dialog>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

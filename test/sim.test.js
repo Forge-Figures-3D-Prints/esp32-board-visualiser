@@ -1,53 +1,114 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PINS, LEFT, RIGHT, GROUPS } from '../src/pins.js';
-import { level, led, reset, warnings, sketch, restore, modesFor, initial, PRESETS } from '../src/sim.js';
+import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
+import { level, led, reset, warnings, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
 
-const S = (cfg, o = {}) => ({ cfg, boot: false, run: 'normal', ...o });
-const gpios = k => Object.values(PINS).filter(GROUPS[k][1]).map(p => p.gpio);
+const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
+const on = (board, cfg, o) => S(cfg, { board, ...o });
+const gpios = (id, k) => Object.values(BOARDS[id].pins).filter(GROUPS[k][1]).map(p => p.gpio);
+const each = fn => Object.keys(BOARDS).forEach(id => fn(id, BOARDS[id]));
 
-test('header has 16 unique pins, 13 of them GPIO', () => {
-  const all = [...LEFT, ...RIGHT];
-  assert.equal(new Set(all).size, 16);
-  assert.deepEqual([...all].sort(), Object.keys(PINS).sort());
-  assert.equal(all.filter(i => !PINS[i].power).length, 13);
+test('every header has the right number of pins and no GPIO twice', () => {
+  const total = { 'esp32-devkit-v1': 30, 'esp32-devkitc-v4': 38, 'esp32-cam': 16, 'lolin-s2-mini': 32, 'esp32-s3-devkitc-1': 44, 'xiao-esp32s3': 14, 'esp32-c3-supermini': 16, 'xiao-esp32c3': 14, 'esp32-c3-devkitm-1': 30, 'esp32-c6-devkitc-1': 32, 'xiao-esp32c6': 14 };
+  assert.deepEqual(Object.keys(BOARDS).sort(), Object.keys(total).sort());
+  each((id, b) => {
+    const all = [...b.left, ...b.right, ...b.extra], io = all.filter(p => !b.pins[p].power);
+    assert.equal(b.left.length, b.right.length, id);
+    assert.equal(b.left.length * 2, total[id], id);
+    assert.equal(new Set(io).size, io.length, id);
+    assert.ok(io.every(p => Number.isInteger(+p)), id);
+  });
 });
+test('buses, LEDs and examples only use pins the board has', () => each((id, b) => {
+  const named = [...Object.values(b.bus).flatMap(Object.values), ...b.leds.map(l => l.gpio), ...b.demo.filter(x => x !== null), ...Object.keys(b.labels ?? {}), ...Object.keys(b.notes ?? {}), ...Object.values(b.console ?? {})];
+  for (const g of named) assert.ok(b.pins[g], `${id} GPIO${g}`);
+  assert.equal(b.leds.length, b.draw.leds.length, id);
+  for (const [name, [, cfg]] of Object.entries(presets(id))) {
+    for (const [g, c] of Object.entries(cfg)) assert.ok(modesFor(b.pins[g]).includes(c.mode), `${id} ${name} GPIO${g} ${c.mode}`);
+    assert.deepEqual(restore({ cfg }, id).cfg, cfg, `${id} ${name}`);
+    const bad = warnings(on(id, cfg)).filter(([, t]) => !t.startsWith('I2C needs pull-up'));
+    assert.deepEqual(bad, [], `${id} ${name}`);
+  }
+}));
+test('every pin has a note and every mode makes a sketch', () => each((id, b) => {
+  for (const [g, p] of Object.entries(b.pins)) {
+    assert.ok(p.note, `${id} ${g}`);
+    for (const m of modesFor(p)) {
+      const s = on(id, { [g]: configure(m, p) });
+      assert.ok(level(s, g).text, `${id} ${g} ${m}`);
+      assert.doesNotMatch(sketch(s) + warnings(s).join(), /undefined|NaN/, `${id} ${g} ${m}`);
+    }
+  }
+}));
 test('pin groups match the C3', () => {
-  assert.deepEqual(gpios('adc'), [0, 1, 2, 3, 4]);
-  assert.deepEqual(gpios('wake'), [0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(gpios('strap'), [2, 8, 9]);
-  assert.deepEqual(gpios('jtag'), [4, 5, 6, 7]);
+  assert.deepEqual(gpios(DEFAULT, 'adc'), [0, 1, 2, 3, 4]);
+  assert.deepEqual(gpios(DEFAULT, 'wake'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(gpios(DEFAULT, 'strap'), [2, 8, 9]);
+  assert.deepEqual(gpios(DEFAULT, 'jtag'), [4, 5, 6, 7]);
+  assert.deepEqual(gpios(DEFAULT, 'easy'), [0, 1, 3, 10]);
 });
-test('GPIO5 does not offer analog', () => assert.ok(!modesFor(PINS[5]).includes('analog')));
-test('onboard LED is active low', () => {
+test('analog channels match Espressif’s tables', () => {
+  const a = (id, g) => BOARDS[id].pins[g].adc;
+  assert.equal(a('esp32-devkit-v1', 36), 'ADC1_CH0');
+  assert.equal(a('esp32-devkit-v1', 35), 'ADC1_CH7');
+  assert.equal(a('esp32-devkit-v1', 13), 'ADC2_CH4');
+  assert.equal(a('esp32-devkit-v1', 25), 'ADC2_CH8');
+  assert.equal(a('esp32-s3-devkitc-1', 4), 'ADC1_CH3');
+  assert.equal(a('esp32-s3-devkitc-1', 20), 'ADC2_CH9');
+  assert.equal(a('esp32-c6-devkitc-1', 6), 'ADC1_CH6');
+  assert.equal(a('esp32-c6-devkitc-1', 7), undefined);
+});
+test('limits: C3 GPIO5 has no analog, ESP32 GPIO34 is input only, flash pins are off limits', () => {
+  assert.ok(!modesFor(BOARDS[DEFAULT].pins[5]).includes('analog'));
+  const p = BOARDS['esp32-devkit-v1'].pins[34];
+  assert.deepEqual(modesFor(p), ['off', 'input', 'analog']);
+  assert.equal(configure('input', p).pull, 'none');
+  assert.equal(restore({ cfg: { 34: { mode: 'input', pull: 'up', ext: 'open' } } }, 'esp32-devkit-v1').cfg[34].pull, 'none');
+  for (const g of [6, 7, 8, 9, 10, 11]) assert.deepEqual(modesFor(BOARDS['esp32-devkitc-v4'].pins[g]), []);
+});
+test('LEDs follow each board’s wiring', () => {
   assert.equal(led(S({ 8: { mode: 'output', value: 0 } })), 1);
   assert.equal(led(S({ 8: { mode: 'output', value: 1 } })), 0);
   assert.equal(led(S({ 8: { mode: 'pwm', duty: 25, freq: 5000 } })), 0.75);
   assert.equal(led(S({})), 0);
+  assert.equal(led(on('esp32-devkit-v1', { 2: { mode: 'output', value: 1 } })), 1);
+  assert.equal(led(on('esp32-cam', { 33: { mode: 'output', value: 0 } }), 1), 1);
+  assert.equal(led(on('esp32-s3-devkitc-1', { 38: { mode: 'output', value: 1 } })), 0);
+  assert.equal(led(on('esp32-s3-devkitc-1', { 38: { mode: 'rgb', color: 'red' } })), 1);
+  assert.equal(led(on('xiao-esp32c3', {})), 0);
 });
 test('external signal beats the pull resistor', () => {
   assert.equal(level(S({ 3: { mode: 'input', pull: 'up', ext: 'low' } }), '3').text, 'Low');
   assert.equal(level(S({ 3: { mode: 'input', pull: 'none', ext: 'open' } }), '3').text, 'Floating');
 });
 test('reset picks the boot mode', () => {
+  const held = ext => ({ mode: 'input', pull: 'none', ext });
   assert.equal(reset(S({})).run, 'normal');
   assert.equal(reset(S({}, { boot: true })).run, 'download');
-  assert.equal(reset(S({ 8: { mode: 'input', pull: 'none', ext: 'low' } }, { boot: true })).run, 'invalid');
+  assert.equal(reset(S({ 8: held('low') }, { boot: true })).run, 'invalid');
   // a driven output is released at reset
   assert.equal(reset(S({ 9: { mode: 'output', value: 0 } })).run, 'normal');
+  assert.equal(reset(on('esp32-devkit-v1', { 2: held('high') }, { boot: true })).run, 'invalid');
+  assert.equal(reset(on('esp32-devkit-v1', { 2: held('low') }, { boot: true })).run, 'download');
+  assert.equal(reset(on('esp32-cam', { 0: held('low') })).run, 'download');
 });
-test('warnings cover PWM channels, I2C pairs and ADC range', () => {
+test('warnings cover PWM channels, I2C pairs, ADC and boot pins', () => {
   const pwm = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(g => [g, { mode: 'pwm', duty: 50, freq: 5000 }]));
   assert.match(warnings(S(pwm))[0][1], /6 PWM channels/);
   assert.match(warnings(S({ 8: { mode: 'bus' } }))[0][1], /both/);
   assert.match(warnings(S({ 0: { mode: 'analog', mv: 3000 } }))[0][1], /2\.5 V/);
-  assert.deepEqual(warnings(initial()), []);
+  assert.match(warnings(on('esp32-devkit-v1', { 13: { mode: 'analog', mv: 100 } }))[0][1], /Wi-Fi/);
+  assert.match(warnings(on('esp32-devkit-v1', { 12: { mode: 'input', pull: 'none', ext: 'high' } }))[0][1], /flash voltage/);
+  assert.match(warnings(on('esp32-devkit-v1', { 1: { mode: 'output', value: 1 } }))[0][1], /serial monitor/);
 });
 test('sketch reflects the configuration', () => {
   const c = sketch(initial());
-  for (const x of ['ledcAttach(3, 5000, 12);', 'analogReadMilliVolts(0)', 'pinMode(10, INPUT_PULLUP);', 'digitalWrite(8, LOW);']) assert.ok(c.includes(x), x);
-  assert.ok(sketch(S(PRESETS.spi[1])).includes('SPI.begin(4, -1, 6, 7);'));
-  assert.ok(sketch(S(PRESETS.i2c[1])).includes('Wire.begin(8, 9);'));
+  for (const x of ['ledcAttach(3, 5000, 12);', 'analogReadMilliVolts(0)', 'pinMode(10, INPUT_PULLUP);', 'digitalWrite(8, LOW);  // onboard LED on', '%d\\n"']) assert.ok(c.includes(x), x);
+  assert.ok(sketch(initial(DEFAULT, 'spi')).includes('SPI.begin(4, -1, 6, 7);'));
+  assert.ok(sketch(initial(DEFAULT, 'i2c')).includes('Wire.begin(8, 9);'));
+  assert.ok(sketch(initial('esp32-devkit-v1', 'i2c')).includes('Wire.begin(21, 22);'));
+  assert.ok(sketch(initial('xiao-esp32c6', 'spi')).includes('SPI.begin(19, -1, 18, -1);'));
+  assert.ok(sketch(initial('esp32-c6-devkitc-1', 'led')).includes('rgbLedWrite(8, 0, 0, 64);'));
 });
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });

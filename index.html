@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ESP32-C3 SuperMini visualiser | Forge &amp; Firmware</title>
-<meta name="description" content="A visualiser for the ESP32-C3 SuperMini: explore its pins and simulate its GPIO, no board needed. From Forge &amp; Firmware.">
+<title>ESP32 board visualiser | Forge &amp; Firmware</title>
+<meta name="description" content="Explore the pins of common ESP32, S2, S3, C3 and C6 boards and simulate their GPIO, no board needed. From Forge &amp; Firmware.">
 <link rel="icon" type="image/png" href="assets/favicon-32x32.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,9 +14,17 @@
     <a href="https://forgeandfigures.co.za/smart-home-electronics"><img src="assets/logo.webp" alt="" width="44" height="44">Forge &amp; Firmware</a>
     <span>Part of Forge &amp; Figures</span>
   </div>
-  <h1>ESP32-C3 SuperMini visualiser</h1>
-  <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: it isn’t connected to a real board, and you don’t need one to use it.</p>
 </header>
+<div id="layout">
+<nav id="side" aria-label="Boards">
+  <button id="menu" aria-expanded="false" aria-controls="boards"><span>Board: <b id="current"></b></span><span>Change</span></button>
+  <div id="boards"></div>
+</nav>
+<div id="content">
+<div id="intro">
+  <h1 id="title">ESP32 board visualiser</h1>
+  <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: it isn’t connected to a real board, and you don’t need one to use it.</p>
+</div>
 <main>
   <section id="bench" aria-label="Board">
     <div id="groups" class="chips" role="group" aria-label="Highlight pins"></div>
@@ -26,6 +34,7 @@
       <div id="board"></div>
       <div id="right" class="pins"></div>
     </div>
+    <div id="extras" hidden><p>On the board, but not on the header</p><div id="extra"></div></div>
     <p id="status" role="status"></p>
   </section>
   <section id="panel" aria-label="Selected pin"></section>
@@ -41,16 +50,18 @@
   <div>
     <div class="row"><h2>Arduino sketch</h2><button id="copy">Copy</button></div>
     <pre tabindex="0"><code id="code"></code></pre>
-    <p class="small">Written for Arduino-ESP32 core 3.x. Turn on “USB CDC On Boot” to see serial output over USB.</p>
+    <p class="small" id="howto"></p>
   </div>
 </section>
+</div>
+</div>
 <footer>
   <div id="sign">
     <img src="assets/logo.webp" alt="" width="64" height="64">
     <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town. <a href="https://forgeandfigures.co.za/smart-home-electronics">See what we do</a></p></div>
   </div>
-  <p>All GPIO are 3.3 V only, so 5 V on a pin can damage the chip. GPIO12–17 run the flash and GPIO18–19 run USB, so neither set is on the header. SuperMini boards come from several makers: check the labels on yours.</p>
-  <p>Sources: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html">Espressif GPIO guide</a>, <a href="https://docs.espressif.com/projects/esptool/en/latest/esp32c3/advanced-topics/boot-mode-selection.html">boot modes</a>, <a href="https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32c3/index.html">chip errata</a>, <a href="https://www.espboards.dev/esp32/esp32-c3-super-mini/">board pinout</a>.</p>
+  <p><span id="facts"></span> All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</p>
+  <p>Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
 </footer>
 <script type="module" src="src/app.js"></script>
 </body>

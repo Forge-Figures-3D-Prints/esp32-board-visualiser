@@ -87,19 +87,19 @@
    "size": 392352
   },
   "esp32-s3-devkitc-1/mixed": {
-   "file": "41c768a437802e99.bin",
+   "file": "ed90ea10e60ff3f3.bin",
    "chip": "ESP32-S3",
-   "size": 396256
+   "size": 396272
   },
   "esp32-s3-devkitc-1/led": {
-   "file": "0765bac356139c8c.bin",
+   "file": "5a8b9be8c095286b.bin",
    "chip": "ESP32-S3",
-   "size": 372848
+   "size": 372864
   },
   "esp32-s3-devkitc-1/blink": {
-   "file": "070e6d5817a9fb14.bin",
+   "file": "2faf9d057c025d76.bin",
    "chip": "ESP32-S3",
-   "size": 372928
+   "size": 372944
   },
   "esp32-s3-devkitc-1/i2c": {
    "file": "bff2ec863895f5a8.bin",

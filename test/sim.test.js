@@ -139,6 +139,13 @@ test('I2C setups scan the bus and print what answers', () => {
   assert.ok(busy.includes('if (millis() - scanned >= 3000) {') && busy.includes('if (millis() - printed >= 500) {') && !busy.includes('delay('), busy);
   assert.doesNotMatch(sketch(initial(DEFAULT, 'spi')), /scanI2C/);
 });
+test('the S3-DevKitC-1 lights its RGB LED on both versions’ pins', () => {
+  for (const k of ['led', 'blink', 'mixed']) assert.match(sketch(initial('esp32-s3-devkitc-1', k)), /rgbLedWrite\(48, .*version 1\.0 boards/, k);
+  const busy = on('esp32-s3-devkitc-1', { 38: { mode: 'rgb', color: 'red' }, 48: { mode: 'output', value: 1 } });
+  assert.doesNotMatch(sketch(busy), /rgbLedWrite\(48/);
+  assert.match(warnings(busy)[0][1], /GPIO48 is in use/);
+  assert.doesNotMatch(sketch(initial('esp32-c6-devkitc-1', 'led')), /rgbLedWrite\(48/);
+});
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
   assert.ok(restore(null).cfg[3]);

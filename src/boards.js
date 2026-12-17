@@ -60,10 +60,15 @@ const DEFS = {
     name: 'ESP32-S3-DevKitC-1', hint: '44 pins, two USB ports', chip: 'ESP32-S3', arduino: 'ESP32S3 Dev Module',
     left: L('GND GND 19 20 21 47 48 45 0 35 36 37 38 39 40 41 42 2 1 44 43 GND'), right: L('GND 5V 14 13 12 11 10 9 46 3 8 18 17 16 15 7 6 5 4 RST 3V3 3V3'),
     bus: { I2C: { SDA: 8, SCL: 9 }, SPI: { SCK: 12, MISO: 13, MOSI: 11, SS: 10 }, UART: { RX: 18, TX: 17 } }, console: { RX: 44, TX: 43 },
-    leds: [{ gpio: 38, rgb: true }], demo: [4, 5, 6],
-    notes: Object.fromEntries([35, 36, 37].map(g => [g, 'Not available on modules with Octal PSRAM, such as the N8R8. Free on the others.'])), shared: [35, 36, 37],
+    leds: [{ gpio: 38, rgb: true, also: 48, alsoOn: 'version 1.0 boards and many copies' }], demo: [4, 5, 6],
+    notes: {
+      ...Object.fromEntries([35, 36, 37].map(g => [g, 'Not available on modules with Octal PSRAM, such as the N8R8. Free on the others.'])),
+      38: 'Drives the onboard RGB LED on version 1.1 boards.',
+      48: 'Drives the RGB LED on version 1.0 boards and many copies. When you light the LED, the sketch sends the same signal here too, unless you use this pin for something else.',
+    },
+    shared: [35, 36, 37],
     draw: { w: 255, top: 81, bot: 16, usb: [[60, 70, 'USB'], [195, 70, 'UART']], can: [45, 444, 165, 180], ant: 62, boot: [179, 141], rst: [76, 141], leds: [[180, 291]] },
-    facts: 'Drawn as version 1.1, with the RGB LED on GPIO38. On version 1.0 and many copies it is on GPIO48. The sketch expects the UART port for serial output.',
+    facts: 'Drawn as version 1.1, with the RGB LED on GPIO38. On version 1.0 and many copies it is on GPIO48, so the sketch lights both. Serial output goes to the UART port.',
     source: doc('esp32s3', 'esp32-s3-devkitc-1/user_guide_v1.1.html'),
   },
   'xiao-esp32s3': {

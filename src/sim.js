@@ -104,6 +104,7 @@ export function warnings(s) {
     if (g === boot && x.mode === 'input' && x.ext === 'low') w.push([g, `GPIO${g} is held low, so the next reset will not start your sketch.`]);
     if (p.console) w.push([g, `GPIO${g} carries uploads and the serial monitor. Using it for something else can break both.`]);
     if (p.usb) w.push([g, `GPIO${g} is part of the chip’s own USB connection, which stops working while the pin is in use.`]);
+    if (p.led?.also !== undefined && x.mode === 'rgb' && cfgOf(s, p.led.also).mode !== 'off') w.push([p.led.also, `GPIO${p.led.also} is in use, so the RGB LED won’t light on ${p.led.alsoOn}, which have it on that pin.`]);
     if (p.led?.rgb && ['output', 'pwm'].includes(x.mode)) w.push([g, `The RGB LED on GPIO${g} needs a data signal. Choose RGB LED to light it.`]);
     if (x.mode === 'input' && x.ext === 'open' && x.pull === 'none') w.push([g, `GPIO${g} is floating, so its readings will be random. Add a pull-up or pull-down${p.inputOnly ? ' resistor, because this pin has none inside' : ''}.`]);
     if (x.mode === 'analog' && x.mv > c.adcMax) w.push([g, `GPIO${g} is above about ${+(c.adcMax / 1000).toFixed(1)} V, where the ADC stops being accurate. Use a voltage divider.`]);
@@ -132,13 +133,17 @@ export function sketch(s) {
       loop.push(`digitalWrite(${g}, millis() / ${c.blink} % 2 ? ${then} : ${first});  // ${l && !l.rgb ? `${name} blinks` : `an LED wired to GPIO${g} blinks`}, ${c.blink} ms each way`);
       continue;
     }
+    // Some boards moved their RGB LED between versions, so send the same signal to
+    // the other version's pin as well, unless that pin is in use.
+    const also = c.mode === 'rgb' && l?.also !== undefined && cfgOf(s, l.also).mode === 'off' ? l.also : null;
     if (blinks(c)) {
+      const rgb = p => `rgbLedWrite(${p}, ${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`;
       vars.push(`bool lit${g} = false;`);
-      loop.push(`if (millis() / ${c.blink} % 2 == lit${g}) {  // ${name} blinks ${c.color}, ${c.blink} ms each way`, `  lit${g} = !lit${g};`, `  rgbLedWrite(${g}, ${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`, '}');
+      loop.push(`if (millis() / ${c.blink} % 2 == lit${g}) {  // ${name} blinks ${c.color}, ${c.blink} ms each way`, `  lit${g} = !lit${g};`, `  ${rgb(g)}`, ...(also === null ? [] : [`  ${rgb(also)}  // the same LED on ${l.alsoOn}`]), '}');
       continue;
     }
     if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, ${c.value ? 'HIGH' : 'LOW'});${l && !l.rgb ? `  // ${l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : 'onboard LED'} ${c.value === l.on ? 'on' : 'off'}` : ''}`);
-    if (c.mode === 'rgb') setup.push(`rgbLedWrite(${g}, ${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`);
+    if (c.mode === 'rgb') setup.push(`rgbLedWrite(${g}, ${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`, ...(also === null ? [] : [`rgbLedWrite(${also}, ${COLORS[c.color].join(', ')});  // the same LED on ${l.alsoOn}`]));
     if (c.mode === 'input') { setup.push(`pinMode(${g}, ${{ up: 'INPUT_PULLUP', down: 'INPUT_PULLDOWN', none: 'INPUT' }[c.pull]});`); read(g, `digitalRead(${g})`); }
     if (c.mode === 'pwm') {
       const bits = FREQS[c.freq];

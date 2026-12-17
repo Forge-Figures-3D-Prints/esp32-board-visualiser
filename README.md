@@ -2,7 +2,10 @@
 
 A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. Pick a board in the sidebar, pick a pin to see its functions, set it as an output, input, PWM, analog or bus pin, and copy the matching Arduino sketch. It is a simulation: nothing you set changes a real board.
 
-“Detect my board” is the one part that uses real hardware. In Chrome or Edge on a computer, it reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
+Two parts use real hardware, both in Chrome or Edge on a computer:
+
+- “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
+- “Flash to my board” writes the example on show to a board plugged in by USB. Only the examples can be flashed, from images built ahead of time, and it refuses a board whose chip doesn’t match. A setup counts as an example while its sketch is the same as one.
 
 ## Run it
 
@@ -13,6 +16,16 @@ npm start
 Then open http://localhost:5173. It needs Node 20 or later and has no packages to install. The local server builds each page from the source as you load it, so edits show on reload.
 
 `npm run build` writes the deployable site to `dist/`, which Vercel runs on every deploy.
+
+## Build the example firmware
+
+Each example is compiled from exactly the sketch the page shows into `firmware/`, with `firmware/manifest.json` listing which image goes with which example. The images are committed, because Vercel can’t compile them. Rebuild them whenever the examples or the sketch generator change; the tests fail until you do:
+
+```bash
+npm run firmware
+```
+
+It needs `arduino-cli` and the ESP32 core (`brew install arduino-cli`, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index` and `arduino-cli core install esp32:esp32`). Only changed sketches are rebuilt. Images use the plain chip targets with 4 MB DIO flash and the default partitions, so they start on any board with that chip, not just the one drawn; native-USB boards get USB CDC on boot, so their serial output comes over USB. Each image holds the bootloader, partition table and sketch and is written from 0x0.
 
 ## Test it
 
@@ -27,17 +40,21 @@ npm test
 - `src/about.js`: specs, uses, pros and cons for each board
 - `src/sim.js`: simulator, warnings and sketch generator
 - `src/detect.js`: reads a connected board over Web Serial and works out which boards fit
+- `src/firmware.js`: the build settings for each board, and which example a setup is
+- `src/flash.js`: writes an example’s image to a connected board
+- `scripts/firmware.js`: compiles the examples into `firmware/`
 - `src/draw.js`: the board drawing
 - `src/app.js`: the page
 - `src/page.js`: each board's address, title, description and social tags, shared by the page and the build
 - `scripts/build.js`: builds `dist/` with one page per board, `robots.txt` and `sitemap.xml`
 - `scripts/serve.js`: the local server
 - `assets/`: logo, favicon and fonts, copied from the Forge & Figures site, and `og.png`, the image shown when a link is shared
-- `vendor/esptool-js/`: Espressif’s browser library, version 0.7.1, unmodified (Apache 2.0). Loaded only when someone starts a detection
-- `test/`: tests for the pin data, simulator, board detection and pages
+- `vendor/esptool-js/`: Espressif’s browser library, version 0.7.1, unmodified (Apache 2.0). Loaded only when someone starts a detection or a flash
+- `firmware/`: the built example images and their manifest
+- `test/`: tests for the pin data, simulator, board detection, flashing, firmware and pages
 
 ## Boards
 
 ESP32 DevKit V1 (30-pin), ESP32-DevKitC V4, ESP32-CAM, LOLIN S2 Mini, ESP32-S3-DevKitC-1, XIAO ESP32S3, ESP32-C3 SuperMini, XIAO ESP32C3, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1 and XIAO ESP32C6. Each has its own page, such as `/xiao-esp32c3`, with its title, description, specs and pros and cons already in the HTML so search engines can read them. The SuperMini is at `/`. Old `#xiao-esp32c3` links still open the right board and move to its new address. Titles must stay within 62 characters and descriptions within 158, which the tests check.
 
-To add a board, add an entry to `DEFS` in `src/boards.js` (component side up, USB at the top) and its pin count to the first test, its specs and advice to `src/about.js`, and the flash and USB it has to `FITS` in `src/detect.js`. Take the pin order from the maker's diagram, and put the link in `source`. Boards vary between makers, so check the labels on yours.
+To add a board, add an entry to `DEFS` in `src/boards.js` (component side up, USB at the top) and its pin count to the first test, its specs and advice to `src/about.js`, and the flash and USB it has to `FITS` in `src/detect.js`. If it has native USB, add it to `CDC` in `src/firmware.js`, then run `npm run firmware`. Take the pin order from the maker's diagram, and put the link in `source`. Boards vary between makers, so check the labels on yours.

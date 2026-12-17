@@ -51,7 +51,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = `${root}dist/`;
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out);
-  for (const p of ['style.css', 'assets', 'src', 'vendor']) cpSync(root + p, out + p, { recursive: true });
+  for (const p of ['style.css', 'assets', 'src', 'vendor', 'firmware']) cpSync(root + p, out + p, { recursive: true });
   for (const id of Object.keys(BOARDS)) writeFileSync(out + (id === DEFAULT ? 'index' : id) + '.html', render(id));
   writeFileSync(`${out}robots.txt`, robots());
   writeFileSync(`${out}sitemap.xml`, sitemap());

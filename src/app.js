@@ -2,6 +2,8 @@ import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
 import { ABOUT } from './about.js';
 import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs } from './page.js';
 import { FILTERS, matches, readBoard } from './detect.js';
+import { exampleFor } from './firmware.js';
+import { flashBoard } from './flash.js';
 import { FREQS, COLORS, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
@@ -171,23 +173,78 @@ function showResult(f) {
   else if (same.length) say(found, 'None of the boards here fits exactly. These use the same chip, but their pins may be in a different order.', links(same));
   else say(found, 'There’s no board with that chip here yet.');
 }
-async function detect() {
-  let port;
-  try { port = await navigator.serial.requestPort({ filters: FILTERS }); } catch (e) {
-    if (e.name === 'NotFoundError') say('No port chosen.', 'If your board wasn’t listed, try another USB cable, since some only charge. Boards with a serial chip may also need its driver installed.');
-    else say('The browser blocked access to USB boards. Check this site’s permissions, then try again.');
-    return;
+async function choosePort(tell) {
+  try { return await navigator.serial.requestPort({ filters: FILTERS }); } catch (e) {
+    if (e.name === 'NotFoundError') tell('No port chosen.', 'If your board wasn’t listed, try another USB cable, since some only charge. Boards with a serial chip may also need its driver installed.');
+    else tell('The browser blocked access to USB boards. Check this site’s permissions, then try again.');
+    return null;
   }
+}
+const noAnswer = ['The board didn’t answer. Hold BOOT, tap reset, let go of BOOT, then choose the port again.', 'On an ESP32-CAM, connect GPIO0 to GND and press reset instead. Afterwards, disconnect GPIO0 and reset again.'];
+const portBusy = 'Couldn’t open that port. Close anything else using it, such as the Arduino Serial Monitor, then try again.';
+async function detect() {
+  const port = await choosePort(say);
+  if (!port) return;
   reading = true;
   $('pickport').disabled = true;
   say('Reading the chip. This can take up to half a minute.');
   try { showResult(await readBoard(port, await import('../vendor/esptool-js/bundle.js'))); } catch (e) {
-    if (e.name === 'InvalidStateError' || e.name === 'NetworkError') say('Couldn’t open that port. Close anything else using it, such as the Arduino Serial Monitor, then try again.');
-    else say('The board didn’t answer. Hold BOOT, tap reset, let go of BOOT, then choose the port again.', 'On an ESP32-CAM, connect GPIO0 to GND and press reset instead. Afterwards, disconnect GPIO0 and reset again.');
+    if (e.name === 'InvalidStateError' || e.name === 'NetworkError') say(portBusy);
+    else say(...noAnswer);
   }
   reading = false;
   $('pickport').disabled = false;
   $('pickport').textContent = 'Choose another port';
+}
+// Flash to my board: writes the example on show, built ahead of time, to a real board.
+const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
+let flashing = false, manifest = null, chosen = null;
+function openFlasher() {
+  $('flasher').showModal();
+  if (flashing) return;
+  chosen = exampleFor(s) && { ...exampleFor(s), board: b.id };
+  $('flashport').hidden = !navigator.serial || !chosen;
+  $('flashport').textContent = 'Choose port';
+  $('flashbar').hidden = true;
+  if (!chosen) tell('Only the examples can be flashed from here, and this setup isn’t one of them.', 'Load one of the examples under “Your setup”, or copy the sketch into the Arduino IDE to upload your own.');
+  else if (!navigator.serial) tell('This browser can’t write to USB boards. Open this page in Chrome or Edge on a computer.');
+  else tell(`This writes the <b>${chosen.name}</b> example for the <b>${b.name}</b> to a board plugged in by USB. It needs an ${b.chip}.`,
+    'Whatever is on the board now is replaced, including any settings it saved. The pins in this example switch on as soon as it starts, so disconnect anything wired to them that could be harmed.',
+    'Plug the board in with a USB data cable, then choose its port.');
+}
+async function flash() {
+  const ex = chosen, board = BOARDS[ex.board], port = await choosePort(tell);
+  if (!port) return;
+  flashing = true;
+  $('flashport').disabled = true;
+  tell('Getting the example ready.');
+  let started = false;
+  try {
+    manifest ??= await fetch('/firmware/manifest.json').then(r => r.ok ? r.json() : Promise.reject(new Error('manifest')));
+    const entry = manifest.images[`${ex.board}/${ex.preset}`];
+    if (!entry) throw new Error('manifest');
+    const image = new Uint8Array(await fetch(`/firmware/${entry.file}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('manifest'))));
+    tell('Connecting to the board. Keep it plugged in until this finishes.');
+    $('flashbar').value = 0;
+    $('flashbar').hidden = false;
+    await flashBoard(port, await import('../vendor/esptool-js/bundle.js'), {
+      image, chip: board.chip, progress: f => { started = true; $('flashbar').value = f; tell(`Writing the ${ex.name} example: ${Math.round(f * 100)}%. Keep the board plugged in.`); },
+    });
+    const serial = /Serial\.begin/.test(sketch(initial(ex.board, ex.preset)));
+    tell(`Done. The board has restarted and is running the <b>${ex.name}</b> example.`, ...(serial ? ['Open a serial monitor at 115200 baud to see its readings.'] : []));
+  } catch (e) {
+    $('flashbar').hidden = true;
+    if (e.name === 'WrongChip') {
+      const same = Object.values(BOARDS).filter(x => x.chip === e.found).map(x => x.id);
+      tell(`That board has an <b>${e.found}</b>, but this example is built for the ${board.chip}, so nothing was written.`, ...(same.length ? ['Pick your board here, then flash one of its examples.', links(same)] : []));
+    } else if (e.message === 'manifest') tell('Couldn’t download the example. Check your connection, then try again.');
+    else if (started) tell('Writing stopped part-way, so the board won’t start a sketch until it’s flashed again. That doesn’t harm it.', 'Check the cable, then choose the port and try again. If the board doesn’t show up, hold BOOT while you plug it in.');
+    else if (e.name === 'InvalidStateError' || e.name === 'NetworkError') tell(portBusy);
+    else tell(...noAnswer);
+  }
+  flashing = false;
+  $('flashport').disabled = false;
+  $('flashport').textContent = 'Choose another port';
 }
 // Board links are real pages, so they work without the app, but here they switch boards in place.
 function go(id) { if (id !== b.id) { history.pushState(null, '', pathFor(id)); open(id); } scrollTo(0, 0); }
@@ -197,7 +254,7 @@ document.addEventListener('click', e => {
   const id = idFromPath(a.pathname);
   if (!id) return;
   e.preventDefault();
-  if (a.closest('.found')) $('finder').close();
+  if (a.closest('.found')) a.closest('dialog').close();
   go(id);
 });
 
@@ -216,6 +273,9 @@ document.addEventListener('click', e => {
   else if (btn.id === 'detect') openFinder();
   else if (btn.id === 'pickport') detect();
   else if (btn.id === 'closefinder') $('finder').close();
+  else if (btn.id === 'flash') openFlasher();
+  else if (btn.id === 'flashport') flash();
+  else if (btn.id === 'closeflasher') $('flasher').close();
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
   else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
   else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal' });

@@ -9,7 +9,7 @@ import { render, robots, sitemap } from './build.js';
 import { idFromPath } from '../src/page.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const PORT = 5173;
 
 createServer(async (req, res) => {
@@ -20,6 +20,6 @@ createServer(async (req, res) => {
   const id = idFromPath(path);
   if (id) return send(render(id), 'text/html; charset=utf-8');
   const file = normalize(path).replace(/^(\.\.[/\\])+/, '');
-  if (!/^\/(assets|src|vendor)\/|^\/style\.css$/.test(file)) return send('Not found', 'text/plain', 404);
+  if (!/^\/(assets|src|vendor|firmware)\/|^\/style\.css$/.test(file)) return send('Not found', 'text/plain', 404);
   try { send(await readFile(root + file.slice(1)), TYPES[extname(file)] ?? 'application/octet-stream'); } catch { send('Not found', 'text/plain', 404); }
 }).listen(PORT, '127.0.0.1', () => console.log(`http://localhost:${PORT}`));

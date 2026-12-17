@@ -49,7 +49,8 @@ test('a setup is an example when its sketch is the same', () => {
     const s = initial(id, k);
     assert.equal(exampleFor(s)?.name, name, `${id} ${k}`);
     const g = Object.keys(s.cfg)[0];
-    assert.equal(exampleFor({ ...s, cfg: { ...s.cfg, [g]: { mode: 'off' } } })?.preset === k, false, `${id} ${k} changed`);
+    const changed = g === undefined ? { ...s, wifi: !s.wifi } : { ...s, cfg: { ...s.cfg, [g]: { mode: 'off' } } };
+    assert.equal(exampleFor(changed)?.preset === k, false, `${id} ${k} changed`);
   }
   assert.equal(exampleFor({ board: 'esp32-c3-supermini', cfg: {}, boot: false, run: 'normal' }), null);
 });

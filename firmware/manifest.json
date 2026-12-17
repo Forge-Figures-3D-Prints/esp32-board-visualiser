@@ -26,6 +26,11 @@
    "chip": "ESP32",
    "size": 369408
   },
+  "esp32-devkit-v1/wifi": {
+   "file": "ffd4e55f6cba3fe4.bin",
+   "chip": "ESP32",
+   "size": 1011584
+  },
   "esp32-devkitc-v4/mixed": {
    "file": "679f3d59eaf240d0.bin",
    "chip": "ESP32",
@@ -46,6 +51,11 @@
    "chip": "ESP32",
    "size": 369408
   },
+  "esp32-devkitc-v4/wifi": {
+   "file": "ffd4e55f6cba3fe4.bin",
+   "chip": "ESP32",
+   "size": 1011584
+  },
   "esp32-cam/mixed": {
    "file": "3a68f2e941bf79bf.bin",
    "chip": "ESP32",
@@ -60,6 +70,11 @@
    "file": "f189eb7da5acea91.bin",
    "chip": "ESP32",
    "size": 356992
+  },
+  "esp32-cam/wifi": {
+   "file": "ffd4e55f6cba3fe4.bin",
+   "chip": "ESP32",
+   "size": 1011584
   },
   "lolin-s2-mini/mixed": {
    "file": "754e18d39a416ad8.bin",
@@ -85,6 +100,11 @@
    "file": "c70afc35b7624eff.bin",
    "chip": "ESP32-S2",
    "size": 392352
+  },
+  "lolin-s2-mini/wifi": {
+   "file": "b3afd2c7c4a49e6c.bin",
+   "chip": "ESP32-S2",
+   "size": 990784
   },
   "esp32-s3-devkitc-1/mixed": {
    "file": "ed90ea10e60ff3f3.bin",
@@ -136,6 +156,16 @@
    "chip": "ESP32-S3",
    "size": 376368
   },
+  "esp32-s3-devkitc-1/wifi": {
+   "file": "2a9cc677c1f98d4f.bin",
+   "chip": "ESP32-S3",
+   "size": 980432
+  },
+  "esp32-s3-devkitc-1/wifi/usb": {
+   "file": "f4c23283cf8cdc4d.bin",
+   "chip": "ESP32-S3",
+   "size": 996096
+  },
   "xiao-esp32s3/mixed": {
    "file": "c204d40005b345c1.bin",
    "chip": "ESP32-S3",
@@ -160,6 +190,11 @@
    "file": "baae675480503d25.bin",
    "chip": "ESP32-S3",
    "size": 376400
+  },
+  "xiao-esp32s3/wifi": {
+   "file": "f4c23283cf8cdc4d.bin",
+   "chip": "ESP32-S3",
+   "size": 996096
   },
   "esp32-c3-supermini/mixed": {
    "file": "cab35bd94337b038.bin",
@@ -186,6 +221,11 @@
    "chip": "ESP32-C3",
    "size": 384816
   },
+  "esp32-c3-supermini/wifi": {
+   "file": "0c31d7473283f280.bin",
+   "chip": "ESP32-C3",
+   "size": 1070336
+  },
   "xiao-esp32c3/mixed": {
    "file": "b19774618ee5d2d5.bin",
    "chip": "ESP32-C3",
@@ -205,6 +245,11 @@
    "file": "d24789403b1a17b7.bin",
    "chip": "ESP32-C3",
    "size": 384832
+  },
+  "xiao-esp32c3/wifi": {
+   "file": "0c31d7473283f280.bin",
+   "chip": "ESP32-C3",
+   "size": 1070336
   },
   "esp32-c3-devkitm-1/mixed": {
    "file": "a944ed62690d50bf.bin",
@@ -230,6 +275,11 @@
    "file": "945738ff75e50ce1.bin",
    "chip": "ESP32-C3",
    "size": 395088
+  },
+  "esp32-c3-devkitm-1/wifi": {
+   "file": "79efe2e9dd174546.bin",
+   "chip": "ESP32-C3",
+   "size": 1064912
   },
   "esp32-c6-devkitc-1/mixed": {
    "file": "394ce4a46c70658f.bin",
@@ -281,6 +331,16 @@
    "chip": "ESP32-C6",
    "size": 364000
   },
+  "esp32-c6-devkitc-1/wifi": {
+   "file": "c3af17d46d314751.bin",
+   "chip": "ESP32-C6",
+   "size": 1099488
+  },
+  "esp32-c6-devkitc-1/wifi/usb": {
+   "file": "09478cf4bc7f1ced.bin",
+   "chip": "ESP32-C6",
+   "size": 1102192
+  },
   "xiao-esp32c6/mixed": {
    "file": "984443862e1814ba.bin",
    "chip": "ESP32-C6",
@@ -305,6 +365,11 @@
    "file": "a008a0ed4ba3153c.bin",
    "chip": "ESP32-C6",
    "size": 364016
+  },
+  "xiao-esp32c6/wifi": {
+   "file": "09478cf4bc7f1ced.bin",
+   "chip": "ESP32-C6",
+   "size": 1102192
   }
  }
 }

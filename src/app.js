@@ -22,7 +22,7 @@ const modeName = (p, m) => m === 'bus' ? p.bus.join(' ') : MODE[m];
 const cfg = id => s.cfg[id] ?? { mode: 'off' };
 const press = on => `aria-pressed="${!!on}"`;
 
-function save() { try { localStorage.setItem(key(b.id), JSON.stringify({ cfg: s.cfg })); } catch { /* storage is optional */ } }
+function save() { try { localStorage.setItem(key(b.id), JSON.stringify({ cfg: s.cfg, wifi: !!s.wifi })); } catch { /* storage is optional */ } }
 function remember() { past.push(structuredClone(s)); if (past.length > 50) past.shift(); }
 function change(next) { remember(); s = next; save(); draw(); }
 
@@ -77,7 +77,7 @@ function drawBoard() {
     boot.setAttribute('aria-label', s.boot ? 'Release BOOT button' : 'Hold BOOT button');
   }
   tapEl('rst').setAttribute('aria-label', 'Press reset button');
-  $('status').textContent = `${RUN[s.run]()}${lamps.join('')}${s.boot && s.run === 'normal' ? ' BOOT is held: press reset to enter download mode.' : ''}`;
+  $('status').textContent = `${RUN[s.run]()}${lamps.join('')}${s.wifi && s.run === 'normal' ? ' Scanning for Wi-Fi networks.' : ''}${s.boot && s.run === 'normal' ? ' BOOT is held: press reset to enter download mode.' : ''}`;
   drawPins();
 }
 
@@ -112,7 +112,10 @@ ${p.power || p.reserved ? '' : choice('mode', 'Use this pin as', modesFor(p).map
 
 function drawProject() {
   const used = Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off');
-  $('used').innerHTML = used.map(id => `<li><button data-pin="${id}"><b>${pins[id].name}</b><span>${modeName(pins[id], cfg(id).mode)}, ${level(s, id).text.replace(/^[A-Z]/, x => x.toLowerCase())}</span></button></li>`).join('') || '<li>No pins in use yet. Pick one on the board, or load an example.</li>';
+  $('used').innerHTML = used.map(id => `<li><button data-pin="${id}"><b>${pins[id].name}</b><span>${modeName(pins[id], cfg(id).mode)}, ${level(s, id).text.replace(/^[A-Z]/, x => x.toLowerCase())}</span></button></li>`).join('')
+    + (s.wifi ? '<li class="wifi"><b>Wi-Fi</b><span>Scans nearby networks every 5 seconds and prints their signal strength</span></li>' : '')
+    || '<li>No pins in use yet. Pick one on the board, or load an example.</li>';
+  $('wifi').setAttribute('aria-pressed', !!s.wifi);
   const w = warnings(s);
   $('warn').innerHTML = w.map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('pinwarn').innerHTML = w.filter(([g]) => String(g) === sel).map(([, t]) => `<p class="note">${t}</p>`).join('');
@@ -337,7 +340,7 @@ document.addEventListener('click', e => {
     group = group === d.group ? null : d.group;
     document.querySelectorAll('[data-group]').forEach(x => x.setAttribute('aria-pressed', x.dataset.group === group));
     drawPins();
-  } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0]; change(n); }
+  } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0] ?? sel; change(n); }
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
   else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
@@ -354,7 +357,8 @@ document.addEventListener('click', e => {
   else if (btn.id === 'monscroll') btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true');
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
   else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
-  else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal' });
+  else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal', wifi: false });
+  else if (btn.id === 'wifi') change({ ...s, wifi: !s.wifi });
   else if (btn.id === 'undo' && past.length) { s = past.pop(); save(); draw(); }
   else if (btn.id === 'copy') navigator.clipboard.writeText(sketch(s)).then(() => 'Copied', () => 'Copy failed').then(t => { btn.textContent = t; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); });
 });

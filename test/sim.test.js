@@ -146,6 +146,19 @@ test('the S3-DevKitC-1 lights its RGB LED on both versions’ pins', () => {
   assert.match(warnings(busy)[0][1], /GPIO48 is in use/);
   assert.doesNotMatch(sketch(initial('esp32-c6-devkitc-1', 'led')), /rgbLedWrite\(48/);
 });
+test('the Wi-Fi signal example scans without joining a network', () => {
+  each(id => assert.ok(presets(id).wifi, id));
+  const s = initial(DEFAULT, 'wifi');
+  assert.equal(s.wifi, true);
+  assert.deepEqual(s.cfg, {});
+  const c = sketch(s);
+  for (const x of ['#include <WiFi.h>', 'Serial.begin(115200);', 'WiFi.mode(WIFI_STA);', 'WiFi.scanNetworks(true);', 'WiFi.RSSI(i)', 'checkWiFi();']) assert.ok(c.includes(x), x);
+  assert.doesNotMatch(c, /WiFi\.begin|password|delay\(/, 'never joins a network and never pauses');
+  assert.doesNotMatch(sketch(initial(DEFAULT, 'blink')), /WiFi/);
+  assert.equal(restore({ cfg: {}, wifi: true }).wifi, true);
+  assert.equal(restore({ cfg: {}, wifi: 'yes' }).wifi, false);
+  assert.equal(initial(DEFAULT, 'blink').wifi, false);
+});
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
   assert.ok(restore(null).cfg[3]);

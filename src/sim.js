@@ -34,9 +34,14 @@ export function presets(id) {
   out.blink = ['Blink', small ? { [small.gpio]: small.rgb ? { mode: 'rgb', color: 'blue', blink: 500 } : { mode: 'output', value: small.on, blink: 500 } } : { [p]: { mode: 'output', value: 1, blink: 500 } }];
   if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
+  out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
   return out;
 }
-export const initial = (board = DEFAULT, preset = 'mixed') => ({ board, cfg: structuredClone(presets(board)[preset][1]), boot: false, run: 'normal' });
+// An example is [name, pins], plus { wifi: true } for one that scans Wi-Fi.
+export function initial(board = DEFAULT, preset = 'mixed') {
+  const [, cfg, extra = {}] = presets(board)[preset];
+  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi };
+}
 
 const cfgOf = (s, g) => s.cfg[g] ?? { mode: 'off' };
 
@@ -152,8 +157,34 @@ export function sketch(s) {
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
   // Something prints regularly, so a serial monitor shows the sketch is alive:
-  // pin readings, an I2C scan, or else a line saying what the sketch is doing.
+  // pin readings, an I2C scan, a Wi-Fi scan, or else a line saying what the sketch is doing.
   const i2c = top.includes('#include <Wire.h>'), fns = [], jobs = [];
+  if (s.wifi) {
+    top.push('#include <WiFi.h>');
+    vars.push('unsigned long scanStarted = 0;');
+    setup.push('WiFi.mode(WIFI_STA);  // only scans, never joins a network');
+    fns.push(`// Scans for nearby Wi-Fi networks in the background and prints each one's
+// signal strength (RSSI, in dBm: the closer to 0, the stronger).
+void checkWiFi() {
+  int found = WiFi.scanComplete();
+  if (found == WIFI_SCAN_RUNNING) return;
+  if (found == 0) Serial.println("No Wi-Fi networks found.");
+  if (found > 0) {
+    Serial.printf("%d Wi-Fi network%s found:\\n", found, found == 1 ? "" : "s");
+    for (int i = 0; i < found; i++) {
+      int rssi = WiFi.RSSI(i);
+      const char *signal = rssi >= -50 ? "excellent" : rssi >= -60 ? "good" : rssi >= -70 ? "fair" : rssi >= -80 ? "weak" : "very weak";
+      Serial.printf("  %4d dBm  %-9s  %s (channel %d)\\n", rssi, signal, WiFi.SSID(i).c_str(), WiFi.channel(i));
+    }
+  }
+  if (found >= 0) WiFi.scanDelete();
+  if (!scanStarted || millis() - scanStarted >= 5000) {
+    scanStarted = millis();
+    WiFi.scanNetworks(true);  // true: carry on while it scans
+  }
+}`);
+    loop.push('checkWiFi();  // lists nearby networks every 5 seconds');
+  }
   if (reads.length) jobs.push([500, 'printed', reads]);
   if (i2c) {
     fns.push(`// Lists every device that answers on the I2C bus.
@@ -172,14 +203,14 @@ void scanI2C() {
 }`);
     jobs.push([3000, 'scanned', ['scanI2C();']]);
   }
-  if (!jobs.length) {
+  if (!jobs.length && !s.wifi) {
     const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
       : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
     if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
     if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
     if (doing.length) jobs.push([1000, 'printed', [`Serial.println("Running: ${doing.join(', ')}");`]]);
   }
-  if (jobs.length) setup.unshift('Serial.begin(115200);');
+  if (jobs.length || s.wifi) setup.unshift('Serial.begin(115200);');
   // One job and nothing blinking can simply pause between runs. Otherwise each
   // runs on its own timer, so nothing has to wait.
   if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);
@@ -193,7 +224,7 @@ void scanI2C() {
 
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
-  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal' };
+  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true };
   if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return initial(board);
   const ok = {
     value: v => v === 0 || v === 1, duty: v => Number.isInteger(v) && v >= 0 && v <= 100, freq: v => Object.hasOwn(FREQS, v),

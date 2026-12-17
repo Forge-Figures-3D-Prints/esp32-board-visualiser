@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { examples, exampleFor } from '../src/firmware.js';
+import { examples, exampleFor, imageKey, TWO_PORTS } from '../src/firmware.js';
 import { flashBoard } from '../src/flash.js';
 import { initial, presets } from '../src/sim.js';
 import { BOARDS } from '../src/boards.js';
@@ -16,7 +16,7 @@ const BOOT = { ESP32: 0x1000, 'ESP32-S2': 0x1000, 'ESP32-S3': 0, 'ESP32-C3': 0, 
 
 test('every example has an image built from the sketch the page shows', () => {
   for (const ex of examples()) {
-    const key = `${ex.board}/${ex.preset}`, entry = manifest.images[key];
+    const key = ex.key, entry = manifest.images[key];
     assert.ok(entry, `${key} has no image. Run npm run firmware.`);
     assert.equal(entry.file, `${imageName(ex.fqbn, ex.sketch)}.bin`, `${key} is out of date. Run npm run firmware.`);
     assert.equal(entry.chip, ex.chip, key);
@@ -28,6 +28,20 @@ test('every example has an image built from the sketch the page shows', () => {
   const used = new Set(Object.values(manifest.images).map(e => e.file));
   assert.deepEqual(readdirSync(dir).filter(f => f.endsWith('.bin')).sort(), [...used].sort(), 'only images in use are kept');
   assert.equal(Object.keys(manifest.images).length, examples().length);
+});
+
+test('two-port boards get an image for each port, printing where they were flashed', () => {
+  const m = manifest.images;
+  for (const id of TWO_PORTS) for (const k of Object.keys(presets(id))) {
+    const uart = examples().find(e => e.key === imageKey(id, k, 'uart')), usb = examples().find(e => e.key === imageKey(id, k, 'usb'));
+    assert.equal(uart.sketch, usb.sketch, 'same sketch either way');
+    assert.doesNotMatch(uart.fqbn, /CDCOnBoot/);
+    assert.match(usb.fqbn, /CDCOnBoot=cdc/);
+    assert.notEqual(m[uart.key].file, m[usb.key].file, `${id} ${k}`);
+  }
+  assert.equal(imageKey('esp32-c3-supermini', 'blink', 'usb'), 'esp32-c3-supermini/blink');
+  assert.equal(imageKey('esp32-c6-devkitc-1', 'blink', 'usb'), 'esp32-c6-devkitc-1/blink/usb');
+  assert.equal(imageKey('esp32-c6-devkitc-1', 'blink', 'uart'), 'esp32-c6-devkitc-1/blink');
 });
 
 test('a setup is an example when its sketch is the same', () => {

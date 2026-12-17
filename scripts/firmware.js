@@ -22,13 +22,13 @@ mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'ff-firmware-')), images = {}, built = new Set();
 for (const ex of examples()) {
   const file = `${imageName(ex.fqbn, ex.sketch)}.bin`;
-  images[`${ex.board}/${ex.preset}`] = { file, chip: ex.chip };
+  images[ex.key] = { file, chip: ex.chip };
   if (built.has(file) || existsSync(join(out, file))) { built.add(file); continue; }
   const dir = join(work, 'example'), build = join(work, 'build');
   rmSync(dir, { recursive: true, force: true }); rmSync(build, { recursive: true, force: true });
   mkdirSync(dir);
   writeFileSync(join(dir, 'example.ino'), ex.sketch);
-  process.stdout.write(`${ex.board} ${ex.preset}… `);
+  process.stdout.write(`${ex.key}… `);
   cli('compile', '--fqbn', ex.fqbn, '--output-dir', build, dir);
   // The merged image holds the bootloader, partition table and sketch, written
   // from 0x0. The core pads it to the whole 4 MB, so cut it where the sketch ends.

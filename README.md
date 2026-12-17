@@ -26,7 +26,7 @@ Each example is compiled from exactly the sketch the page shows into `firmware/`
 npm run firmware
 ```
 
-It needs `arduino-cli` and the ESP32 core (`brew install arduino-cli`, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index` and `arduino-cli core install esp32:esp32`). Only changed sketches are rebuilt. Images use the plain chip targets with 4 MB DIO flash and the default partitions, so they start on any board with that chip, not just the one drawn; native-USB boards get USB CDC on boot, so their serial output comes over USB. Each image holds the bootloader, partition table and sketch and is written from 0x0.
+It needs `arduino-cli` and the ESP32 core (`brew install arduino-cli`, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index` and `arduino-cli core install esp32:esp32`). Only changed sketches are rebuilt. Images use the plain chip targets with 4 MB DIO flash and the default partitions, so they start on any board with that chip, not just the one drawn; native-USB boards get USB CDC on boot, so their serial output comes over USB. The two boards with two USB ports (`TWO_PORTS` in `src/firmware.js`) get an image for each port, and the page writes the one for the port the board is plugged into, so serial output always comes back the way it was flashed. Each image holds the bootloader, partition table and sketch and is written from 0x0.
 
 ## Test it
 

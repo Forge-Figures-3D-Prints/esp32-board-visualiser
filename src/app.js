@@ -1,8 +1,8 @@
 import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
 import { ABOUT } from './about.js';
 import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs } from './page.js';
-import { FILTERS, matches, readBoard } from './detect.js';
-import { exampleFor } from './firmware.js';
+import { FILTERS, matches, readBoard, via } from './detect.js';
+import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
 import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
@@ -229,7 +229,8 @@ async function flash() {
   let started = false;
   try {
     manifest ??= await fetch('/firmware/manifest.json').then(r => r.ok ? r.json() : Promise.reject(new Error('manifest')));
-    const entry = manifest.images[`${ex.board}/${ex.preset}`];
+    // A two-port board prints on whichever port it was flashed through.
+    const entry = manifest.images[imageKey(ex.board, ex.preset, via(port.getInfo().usbVendorId) === 'direct' ? 'usb' : 'uart')];
     if (!entry) throw new Error('manifest');
     const image = new Uint8Array(await fetch(`/firmware/${entry.file}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('manifest'))));
     tell('Connecting to the board. Keep it plugged in until this finishes.');

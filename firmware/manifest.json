@@ -91,25 +91,50 @@
    "chip": "ESP32-S3",
    "size": 396272
   },
+  "esp32-s3-devkitc-1/mixed/usb": {
+   "file": "46536ccf8457568c.bin",
+   "chip": "ESP32-S3",
+   "size": 385424
+  },
   "esp32-s3-devkitc-1/led": {
    "file": "5a8b9be8c095286b.bin",
    "chip": "ESP32-S3",
    "size": 372864
+  },
+  "esp32-s3-devkitc-1/led/usb": {
+   "file": "96a1bbe400e5d2c4.bin",
+   "chip": "ESP32-S3",
+   "size": 365104
   },
   "esp32-s3-devkitc-1/blink": {
    "file": "2faf9d057c025d76.bin",
    "chip": "ESP32-S3",
    "size": 372944
   },
+  "esp32-s3-devkitc-1/blink/usb": {
+   "file": "3915f33812ff8e83.bin",
+   "chip": "ESP32-S3",
+   "size": 365184
+  },
   "esp32-s3-devkitc-1/i2c": {
    "file": "bff2ec863895f5a8.bin",
    "chip": "ESP32-S3",
    "size": 399632
   },
+  "esp32-s3-devkitc-1/i2c/usb": {
+   "file": "1cee7d1ecdb09d5a.bin",
+   "chip": "ESP32-S3",
+   "size": 388608
+  },
   "esp32-s3-devkitc-1/spi": {
    "file": "08cc16015f078ba5.bin",
    "chip": "ESP32-S3",
    "size": 387472
+  },
+  "esp32-s3-devkitc-1/spi/usb": {
+   "file": "0e947c58ef612f28.bin",
+   "chip": "ESP32-S3",
+   "size": 376368
   },
   "xiao-esp32s3/mixed": {
    "file": "c204d40005b345c1.bin",
@@ -211,25 +236,50 @@
    "chip": "ESP32-C6",
    "size": 381744
   },
+  "esp32-c6-devkitc-1/mixed/usb": {
+   "file": "b42bffa04b9613ad.bin",
+   "chip": "ESP32-C6",
+   "size": 369680
+  },
   "esp32-c6-devkitc-1/led": {
    "file": "e380d37655bf889f.bin",
    "chip": "ESP32-C6",
    "size": 364224
+  },
+  "esp32-c6-devkitc-1/led/usb": {
+   "file": "8a0d56b7ada06d07.bin",
+   "chip": "ESP32-C6",
+   "size": 338960
   },
   "esp32-c6-devkitc-1/blink": {
    "file": "ce315a04ab344abc.bin",
    "chip": "ESP32-C6",
    "size": 364272
   },
+  "esp32-c6-devkitc-1/blink/usb": {
+   "file": "433fc79f3da50f70.bin",
+   "chip": "ESP32-C6",
+   "size": 339040
+  },
   "esp32-c6-devkitc-1/i2c": {
    "file": "f17ab07698cbe643.bin",
    "chip": "ESP32-C6",
    "size": 386304
   },
+  "esp32-c6-devkitc-1/i2c/usb": {
+   "file": "5412af04b17c7d6c.bin",
+   "chip": "ESP32-C6",
+   "size": 374048
+  },
   "esp32-c6-devkitc-1/spi": {
    "file": "3f23dfa0be913366.bin",
    "chip": "ESP32-C6",
    "size": 376256
+  },
+  "esp32-c6-devkitc-1/spi/usb": {
+   "file": "6e12bd68ddc81392.bin",
+   "chip": "ESP32-C6",
+   "size": 364000
   },
   "xiao-esp32c6/mixed": {
    "file": "984443862e1814ba.bin",

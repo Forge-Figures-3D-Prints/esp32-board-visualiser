@@ -68,7 +68,7 @@ const DEFS = {
     },
     shared: [35, 36, 37],
     draw: { w: 255, top: 81, bot: 16, usb: [[60, 70, 'USB'], [195, 70, 'UART']], can: [45, 444, 165, 180], ant: 62, boot: [179, 141], rst: [76, 141], leds: [[180, 291]] },
-    facts: 'Drawn as version 1.1, with the RGB LED on GPIO38. On version 1.0 and many copies it is on GPIO48, so the sketch lights both. Serial output goes to the UART port.',
+    facts: 'Drawn as version 1.1, with the RGB LED on GPIO38. On version 1.0 and many copies it is on GPIO48, so the sketch lights both. Examples flashed from this page print on whichever USB port you used. From the Arduino IDE, serial output goes to the UART port unless you turn on “USB CDC On Boot”.',
     source: doc('esp32s3', 'esp32-s3-devkitc-1/user_guide_v1.1.html'),
   },
   'xiao-esp32s3': {
@@ -115,7 +115,7 @@ const DEFS = {
     bus: { I2C: { SDA: 23, SCL: 22 }, SPI: { SCK: 21, MISO: 20, MOSI: 19, SS: 18 } }, console: { RX: 17, TX: 16 },
     leds: [{ gpio: 8, rgb: true }], demo: [0, 1, 10],
     draw: { w: 254, top: 121, bot: 16, usb: [[55, 78, 'USB'], [199, 78, 'UART']], can: [45, 335, 164, 178], ant: 60, boot: [79, 133], rst: [178, 133], leds: [[190, 180]] },
-    facts: 'Espressif’s own ESP32-C6 board, with Wi-Fi 6, Zigbee and Thread. The sketch expects the UART port for serial output.',
+    facts: 'Espressif’s own ESP32-C6 board, with Wi-Fi 6, Zigbee and Thread. Examples flashed from this page print on whichever USB port you used. From the Arduino IDE, serial output goes to the UART port unless you turn on “USB CDC On Boot”.',
     source: doc('esp32c6', 'esp32-c6-devkitc-1/user_guide.html'),
   },
   'xiao-esp32c6': {

@@ -2,10 +2,11 @@
 
 A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. Pick a board in the sidebar, pick a pin to see its functions, set it as an output (steady or blinking), input, PWM, analog or bus pin, and copy the matching Arduino sketch. It is a simulation: nothing you set changes a real board.
 
-Two parts use real hardware, both in Chrome or Edge on a computer:
+Three parts use real hardware, all in Chrome or Edge on a computer:
 
 - “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
 - “Flash to my board” writes the example on show to a board plugged in by USB. Only the examples can be flashed, from images built ahead of time, and it refuses a board whose chip doesn’t match. A setup counts as an example while its sketch is the same as one.
+- “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, or once a second a “Running: …” line saying what it’s doing.
 
 ## Run it
 
@@ -42,6 +43,7 @@ npm test
 - `src/detect.js`: reads a connected board over Web Serial and works out which boards fit
 - `src/firmware.js`: the build settings for each board, and which example a setup is
 - `src/flash.js`: writes an example’s image to a connected board
+- `src/monitor.js`: the serial monitor
 - `scripts/firmware.js`: compiles the examples into `firmware/`
 - `src/draw.js`: the board drawing
 - `src/app.js`: the page
@@ -51,7 +53,7 @@ npm test
 - `assets/`: logo, favicon and fonts, copied from the Forge & Figures site, and `og.png`, the image shown when a link is shared
 - `vendor/esptool-js/`: Espressif’s browser library, version 0.7.1, unmodified (Apache 2.0). Loaded only when someone starts a detection or a flash
 - `firmware/`: the built example images and their manifest
-- `test/`: tests for the pin data, simulator, board detection, flashing, firmware and pages
+- `test/`: tests for the pin data, simulator, board detection, flashing, firmware, serial monitor and pages
 
 ## Boards
 

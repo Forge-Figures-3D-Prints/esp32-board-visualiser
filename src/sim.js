@@ -146,11 +146,18 @@ export function sketch(s) {
     }
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
-  if (reads.length) {
+  // With nothing to read, say once a second what the sketch is doing, so a serial monitor shows it's alive.
+  const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
+    : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
+  if (top.includes('#include <Wire.h>')) doing.push('I2C ready');
+  if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
+  if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
+  const prints = reads.length ? reads : doing.length ? [`Serial.println("Running: ${doing.join(', ')}");`] : [], every = reads.length ? 500 : 1000;
+  if (prints.length) {
     setup.unshift('Serial.begin(115200);');
     // With something blinking, print on a timer instead of pausing the whole loop.
-    if (loop.length) { vars.push('unsigned long printed = 0;'); loop.push('if (millis() - printed >= 500) {', '  printed = millis();', ...reads.map(r => `  ${r}`), '}'); }
-    else loop.push(...reads, 'delay(500);');
+    if (loop.length) { vars.push('unsigned long printed = 0;'); loop.push(`if (millis() - printed >= ${every}) {`, '  printed = millis();', ...prints.map(r => `  ${r}`), '}'); }
+    else loop.push(...prints, `delay(${every});`);
   }
   const body = a => a.map(l => `  ${l}`).join('\n');
   return `${top.length ? top.join('\n') + '\n\n' : ''}${vars.length ? vars.join('\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;

@@ -7,24 +7,24 @@
    "size": 374448
   },
   "esp32-devkit-v1/led": {
-   "file": "8908010bcf231c8d.bin",
+   "file": "e1746edace856579.bin",
    "chip": "ESP32",
-   "size": 328704
+   "size": 356944
   },
   "esp32-devkit-v1/blink": {
-   "file": "8a9c09d93482e4f7.bin",
+   "file": "f89d51fd4b7ac336.bin",
    "chip": "ESP32",
-   "size": 328768
+   "size": 356992
   },
   "esp32-devkit-v1/i2c": {
-   "file": "3d97d1c2d02ba280.bin",
+   "file": "7a119b6b2f3c62e6.bin",
    "chip": "ESP32",
-   "size": 359520
+   "size": 379328
   },
   "esp32-devkit-v1/spi": {
-   "file": "21dfd6a7a09c5e67.bin",
+   "file": "7f0e0d30527be723.bin",
    "chip": "ESP32",
-   "size": 343792
+   "size": 369408
   },
   "esp32-devkitc-v4/mixed": {
    "file": "679f3d59eaf240d0.bin",
@@ -32,19 +32,19 @@
    "size": 374208
   },
   "esp32-devkitc-v4/blink": {
-   "file": "4966e7d10a8644eb.bin",
+   "file": "8e83e749c7866b5f.bin",
    "chip": "ESP32",
-   "size": 328768
+   "size": 356992
   },
   "esp32-devkitc-v4/i2c": {
-   "file": "3d97d1c2d02ba280.bin",
+   "file": "7a119b6b2f3c62e6.bin",
    "chip": "ESP32",
-   "size": 359520
+   "size": 379328
   },
   "esp32-devkitc-v4/spi": {
-   "file": "21dfd6a7a09c5e67.bin",
+   "file": "7f0e0d30527be723.bin",
    "chip": "ESP32",
-   "size": 343792
+   "size": 369408
   },
   "esp32-cam/mixed": {
    "file": "3a68f2e941bf79bf.bin",
@@ -52,14 +52,14 @@
    "size": 365680
   },
   "esp32-cam/led": {
-   "file": "16c512f4063d099f.bin",
+   "file": "4af70a0bc4e0bb3f.bin",
    "chip": "ESP32",
-   "size": 328704
+   "size": 356944
   },
   "esp32-cam/blink": {
-   "file": "cdf207619cfc44e5.bin",
+   "file": "f189eb7da5acea91.bin",
    "chip": "ESP32",
-   "size": 328768
+   "size": 356992
   },
   "lolin-s2-mini/mixed": {
    "file": "754e18d39a416ad8.bin",
@@ -67,24 +67,24 @@
    "size": 398624
   },
   "lolin-s2-mini/led": {
-   "file": "9f988ed2a83b32cf.bin",
+   "file": "f06adee56aa30170.bin",
    "chip": "ESP32-S2",
-   "size": 381296
+   "size": 381520
   },
   "lolin-s2-mini/blink": {
-   "file": "d4464350d51e0c77.bin",
+   "file": "f8f409ff7ea1633a.bin",
    "chip": "ESP32-S2",
-   "size": 381328
+   "size": 381568
   },
   "lolin-s2-mini/i2c": {
-   "file": "c06d4062db4b19c5.bin",
+   "file": "838ccc522443cdda.bin",
    "chip": "ESP32-S2",
-   "size": 408176
+   "size": 408416
   },
   "lolin-s2-mini/spi": {
-   "file": "0e1db1ae209259b8.bin",
+   "file": "c70afc35b7624eff.bin",
    "chip": "ESP32-S2",
-   "size": 392096
+   "size": 392352
   },
   "esp32-s3-devkitc-1/mixed": {
    "file": "41c768a437802e99.bin",
@@ -92,24 +92,24 @@
    "size": 396256
   },
   "esp32-s3-devkitc-1/led": {
-   "file": "2349667a53aeb690.bin",
+   "file": "0765bac356139c8c.bin",
    "chip": "ESP32-S3",
-   "size": 349440
+   "size": 372848
   },
   "esp32-s3-devkitc-1/blink": {
-   "file": "72d9c10fe322d36a.bin",
+   "file": "070e6d5817a9fb14.bin",
    "chip": "ESP32-S3",
-   "size": 349504
+   "size": 372928
   },
   "esp32-s3-devkitc-1/i2c": {
-   "file": "ebced623180d0237.bin",
+   "file": "855ed3fffb0ca699.bin",
    "chip": "ESP32-S3",
-   "size": 381136
+   "size": 399168
   },
   "esp32-s3-devkitc-1/spi": {
-   "file": "dea8ffe0318e8198.bin",
+   "file": "08cc16015f078ba5.bin",
    "chip": "ESP32-S3",
-   "size": 364128
+   "size": 387472
   },
   "xiao-esp32s3/mixed": {
    "file": "c204d40005b345c1.bin",
@@ -117,24 +117,24 @@
    "size": 385408
   },
   "xiao-esp32s3/led": {
-   "file": "e799a3753af5cb6c.bin",
+   "file": "ecae35e950b120aa.bin",
    "chip": "ESP32-S3",
-   "size": 364864
+   "size": 365088
   },
   "xiao-esp32s3/blink": {
-   "file": "e42d086415ca0176.bin",
+   "file": "c47470552c9e7f37.bin",
    "chip": "ESP32-S3",
-   "size": 364896
+   "size": 365120
   },
   "xiao-esp32s3/i2c": {
-   "file": "a58c3ce1104c787f.bin",
+   "file": "a4dd74b0f4573000.bin",
    "chip": "ESP32-S3",
-   "size": 387920
+   "size": 388160
   },
   "xiao-esp32s3/spi": {
-   "file": "6d2d0260ad0f7df3.bin",
+   "file": "baae675480503d25.bin",
    "chip": "ESP32-S3",
-   "size": 376128
+   "size": 376400
   },
   "esp32-c3-supermini/mixed": {
    "file": "cab35bd94337b038.bin",
@@ -142,24 +142,24 @@
    "size": 390528
   },
   "esp32-c3-supermini/led": {
-   "file": "819f04636fccad46.bin",
+   "file": "c6d51fa95660e1e5.bin",
    "chip": "ESP32-C3",
-   "size": 374448
+   "size": 374512
   },
   "esp32-c3-supermini/blink": {
-   "file": "3915ab9e1ea9a7ca.bin",
+   "file": "c08093d60d4a95c2.bin",
    "chip": "ESP32-C3",
-   "size": 374448
+   "size": 374560
   },
   "esp32-c3-supermini/i2c": {
-   "file": "0be4287d6d9bf162.bin",
+   "file": "b8849c9d87bcfe7c.bin",
    "chip": "ESP32-C3",
-   "size": 393280
+   "size": 393392
   },
   "esp32-c3-supermini/spi": {
-   "file": "78a7f7248194eb32.bin",
+   "file": "6f178280800088ba.bin",
    "chip": "ESP32-C3",
-   "size": 384704
+   "size": 384816
   },
   "xiao-esp32c3/mixed": {
    "file": "b19774618ee5d2d5.bin",
@@ -167,19 +167,19 @@
    "size": 390512
   },
   "xiao-esp32c3/blink": {
-   "file": "cae8af685923c7dd.bin",
+   "file": "a9c7ed06015e8da0.bin",
    "chip": "ESP32-C3",
-   "size": 374464
+   "size": 374560
   },
   "xiao-esp32c3/i2c": {
-   "file": "14a06573e05d1035.bin",
+   "file": "cb4f985d9cc90649.bin",
    "chip": "ESP32-C3",
-   "size": 393280
+   "size": 393392
   },
   "xiao-esp32c3/spi": {
-   "file": "316016d7b5910277.bin",
+   "file": "d24789403b1a17b7.bin",
    "chip": "ESP32-C3",
-   "size": 384720
+   "size": 384832
   },
   "esp32-c3-devkitm-1/mixed": {
    "file": "a944ed62690d50bf.bin",
@@ -187,24 +187,24 @@
    "size": 400608
   },
   "esp32-c3-devkitm-1/led": {
-   "file": "aaa21e867ae74836.bin",
+   "file": "82e0350f380fee56.bin",
    "chip": "ESP32-C3",
-   "size": 346064
+   "size": 383024
   },
   "esp32-c3-devkitm-1/blink": {
-   "file": "b5f5b98ac4691a31.bin",
+   "file": "7027ff7bdd81599b.bin",
    "chip": "ESP32-C3",
-   "size": 346112
+   "size": 383072
   },
   "esp32-c3-devkitm-1/i2c": {
-   "file": "d2f84945868185a8.bin",
+   "file": "a73a638d90738712.bin",
    "chip": "ESP32-C3",
-   "size": 387584
+   "size": 403632
   },
   "esp32-c3-devkitm-1/spi": {
-   "file": "3a942e71f2d2f63d.bin",
+   "file": "945738ff75e50ce1.bin",
    "chip": "ESP32-C3",
-   "size": 360992
+   "size": 395088
   },
   "esp32-c6-devkitc-1/mixed": {
    "file": "394ce4a46c70658f.bin",
@@ -212,24 +212,24 @@
    "size": 381744
   },
   "esp32-c6-devkitc-1/led": {
-   "file": "4fa4c94c5053f0c6.bin",
+   "file": "e380d37655bf889f.bin",
    "chip": "ESP32-C6",
-   "size": 322160
+   "size": 364224
   },
   "esp32-c6-devkitc-1/blink": {
-   "file": "74bbb9790582d42b.bin",
+   "file": "ce315a04ab344abc.bin",
    "chip": "ESP32-C6",
-   "size": 322224
+   "size": 364272
   },
   "esp32-c6-devkitc-1/i2c": {
-   "file": "97855de709012459.bin",
+   "file": "b382140551bc0aaa.bin",
    "chip": "ESP32-C6",
-   "size": 367760
+   "size": 385952
   },
   "esp32-c6-devkitc-1/spi": {
-   "file": "3efa1b01e7e9dfec.bin",
+   "file": "3f23dfa0be913366.bin",
    "chip": "ESP32-C6",
-   "size": 337904
+   "size": 376256
   },
   "xiao-esp32c6/mixed": {
    "file": "984443862e1814ba.bin",
@@ -237,24 +237,24 @@
    "size": 369680
   },
   "xiao-esp32c6/led": {
-   "file": "2224a0d777b0bc91.bin",
+   "file": "ddaea58036e4f0cc.bin",
    "chip": "ESP32-C6",
-   "size": 338768
+   "size": 338960
   },
   "xiao-esp32c6/blink": {
-   "file": "51c9069bde1d4b17.bin",
+   "file": "e6e34767ec355679.bin",
    "chip": "ESP32-C6",
-   "size": 338784
+   "size": 339040
   },
   "xiao-esp32c6/i2c": {
-   "file": "193872962b8aeefd.bin",
+   "file": "07f5f7cec4915b95.bin",
    "chip": "ESP32-C6",
-   "size": 373568
+   "size": 373696
   },
   "xiao-esp32c6/spi": {
-   "file": "92bd74c41bf46902.bin",
+   "file": "a008a0ed4ba3153c.bin",
    "chip": "ESP32-C6",
-   "size": 363888
+   "size": 364016
   }
  }
 }

@@ -4,6 +4,7 @@ import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howt
 import { FILTERS, matches, readBoard } from './detect.js';
 import { exampleFor } from './firmware.js';
 import { flashBoard } from './flash.js';
+import { monitor } from './monitor.js';
 import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
@@ -186,6 +187,7 @@ async function choosePort(tell) {
 const noAnswer = ['The board didn’t answer. Hold BOOT, tap reset, let go of BOOT, then choose the port again.', 'On an ESP32-CAM, connect GPIO0 to GND and press reset instead. Afterwards, disconnect GPIO0 and reset again.'];
 const portBusy = 'Couldn’t open that port. Close anything else using it, such as the Arduino Serial Monitor, then try again.';
 async function detect() {
+  await stopMonitor();
   const port = await choosePort(say);
   if (!port) return;
   reading = true;
@@ -201,7 +203,7 @@ async function detect() {
 }
 // Flash to my board: writes the example on show, built ahead of time, to a real board.
 const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
-let flashing = false, manifest = null, chosen = null;
+let flashing = false, manifest = null, chosen = null, flashed = null;
 function openFlasher() {
   $('flasher').showModal();
   if (flashing) return;
@@ -209,6 +211,7 @@ function openFlasher() {
   $('flashport').hidden = !navigator.serial || !chosen;
   $('flashport').textContent = 'Choose port';
   $('flashbar').hidden = true;
+  $('flashmon').hidden = true;
   if (!chosen) tell('Only the examples can be flashed from here, and this setup isn’t one of them.', 'Load one of the examples under “Your setup”, or copy the sketch into the Arduino IDE to upload your own.');
   else if (!navigator.serial) tell('This browser can’t write to USB boards. Open this page in Chrome or Edge on a computer.');
   else tell(`This writes the <b>${chosen.name}</b> example for the <b>${b.name}</b> to a board plugged in by USB. It needs an ${b.chip}.`,
@@ -216,8 +219,10 @@ function openFlasher() {
     'Plug the board in with a USB data cable, then choose its port.');
 }
 async function flash() {
+  await stopMonitor();
   const ex = chosen, board = BOARDS[ex.board], port = await choosePort(tell);
   if (!port) return;
+  flashed = null;
   flashing = true;
   $('flashport').disabled = true;
   tell('Getting the example ready.');
@@ -233,8 +238,9 @@ async function flash() {
     await flashBoard(port, await import('../vendor/esptool-js/bundle.js'), {
       image, chip: board.chip, progress: f => { started = true; $('flashbar').value = f; tell(`Writing the ${ex.name} example: ${Math.round(f * 100)}%. Keep the board plugged in.`); },
     });
-    const serial = /Serial\.begin/.test(sketch(initial(ex.board, ex.preset)));
-    tell(`Done. The board has restarted and is running the <b>${ex.name}</b> example.`, ...(serial ? ['Open a serial monitor at 115200 baud to see its readings.'] : []));
+    flashed = port;
+    $('flashmon').hidden = false;
+    tell(`Done. The board has restarted and is running the <b>${ex.name}</b> example.`, 'Open the serial monitor to see what it prints.');
   } catch (e) {
     $('flashbar').hidden = true;
     if (e.name === 'WrongChip') {
@@ -249,6 +255,66 @@ async function flash() {
   $('flashport').disabled = false;
   $('flashport').textContent = 'Choose another port';
 }
+// Serial monitor: what the board prints, at the examples' 115200 baud.
+const STATES = {
+  connecting: 'Connecting…',
+  connected: 'Connected at 115200 baud.',
+  waiting: 'The board is restarting or was unplugged. Waiting for it to come back…',
+  lost: 'The board didn’t come back. Plug it in, then choose Connect.',
+  busy: 'Couldn’t open the port. Close anything else using it, such as the Arduino Serial Monitor, then choose Connect.',
+  stopped: 'Disconnected. The port is free for the Arduino IDE again.',
+};
+const KEEP = 100000;
+let mon = null, run = 0, quiet;
+const live = s => ['connecting', 'connected', 'waiting'].includes(s);
+function monState(s) {
+  $('monstate').textContent = STATES[s];
+  $('monconnect').hidden = live(s);
+  $('monstop').hidden = !live(s);
+  clearTimeout(quiet);
+  if (s === 'connected') quiet = setTimeout(() => { $('monhint').hidden = false; }, 4000);
+  if (!live(s)) mon = null;
+}
+function monSay(t) {
+  const out = $('monout');
+  clearTimeout(quiet);
+  $('monhint').hidden = true;
+  out.append(t);
+  if (out.textContent.length > KEEP) out.textContent = out.textContent.slice(-KEEP / 2);
+  if ($('monscroll').getAttribute('aria-pressed') === 'true') out.scrollTop = out.scrollHeight;
+}
+function showMonitor() {
+  $('monitor').hidden = false;
+  $('monitor').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+}
+async function stopMonitor() {
+  const m = mon;
+  if (!m) return;
+  run++;
+  mon = null;
+  await m.stop();
+  monState('stopped');
+}
+async function startMonitor(port) {
+  await stopMonitor();
+  showMonitor();
+  const id = ++run;
+  $('monhint').hidden = true;
+  mon = monitor(port, { say: t => id === run && monSay(t), state: s => id === run && monState(s) });
+}
+async function connectMonitor() {
+  showMonitor();
+  if (!navigator.serial) {
+    $('monstate').textContent = 'This browser can’t read USB boards. Open this page in Chrome or Edge on a computer.';
+    $('monconnect').hidden = $('monstop').hidden = true;
+    return;
+  }
+  if (mon) return;
+  if (flashing || reading) { $('monstate').textContent = 'The board is busy. Try again once it has finished.'; return; }
+  const port = await choosePort((...t) => { $('monstate').textContent = t.join(' '); });
+  if (port) startMonitor(port);
+}
+
 // Board links are real pages, so they work without the app, but here they switch boards in place.
 function go(id) { if (id !== b.id) { history.pushState(null, '', pathFor(id)); open(id); } scrollTo(0, 0); }
 document.addEventListener('click', e => {
@@ -280,6 +346,11 @@ document.addEventListener('click', e => {
   else if (btn.id === 'flash') openFlasher();
   else if (btn.id === 'flashport') flash();
   else if (btn.id === 'closeflasher') $('flasher').close();
+  else if (btn.id === 'flashmon') { $('flasher').close(); if (flashed) startMonitor(flashed); }
+  else if (btn.id === 'monopen' || btn.id === 'monconnect') connectMonitor();
+  else if (btn.id === 'monstop') stopMonitor();
+  else if (btn.id === 'monclear') $('monout').textContent = '';
+  else if (btn.id === 'monscroll') btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true');
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
   else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
   else if (btn.id === 'clear') change({ board: b.id, cfg: {}, boot: false, run: 'normal' });

@@ -1,8 +1,16 @@
+<p align="center">
+  <a href="https://forgeandfigures.co.za/smart-home-electronics"><img src="assets/logo.webp" alt="Forge &amp; Firmware" width="96" height="96"></a>
+</p>
+
+<p align="center"><strong>Forge &amp; Firmware</strong><br>the electronics side of <a href="https://forgeandfigures.co.za">Forge &amp; Figures</a>, Cape Town</p>
+
 # ESP32 board visualiser
+
+**Try it: [esp32visualiser.forgeandfigures.co.za](https://esp32visualiser.forgeandfigures.co.za)**
 
 A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. Pick a board in the sidebar, pick a pin to see its functions, set it as an output (steady or blinking), input, PWM, analog or bus pin, and copy the matching Arduino sketch. It is a simulation: nothing you set changes a real board.
 
-Three parts use real hardware, all in Chrome or Edge on a computer:
+These parts use real hardware, all in Chrome or Edge on a computer:
 
 - “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
 - Once a board has been picked in any of the USB dialogs, Chrome lets the page see it again, so it's read automatically when plugged in (and on page load, if it's already plugged in). A bar at the top names the chip and links to the boards that fit; it doesn't switch boards by itself. It never reads a board that is being flashed or monitored, and ignores reconnects for 8 seconds after the page restarted or released a board, since a board with built-in USB reconnects after every restart. A checkbox in “Detect my board” turns it off (`localStorage.autodetect`).

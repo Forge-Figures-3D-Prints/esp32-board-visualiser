@@ -49,6 +49,23 @@ test('an image is written to the board and the board restarted', async () => {
   assert.ok(WRITES_FLASH.every(op => port.ops.has(op)));
   assert.equal(seen.at(-1), 1);
   assert.ok(port.closed);
+  // Reset is held and then let go, with GPIO9 released, so the new sketch starts by itself.
+  let dtr = null, held = false, released = false;
+  for (const s of port.log.slice(port.log.lastIndexOf(0x12))) {
+    if (typeof s === 'number') continue;
+    if ('dataTerminalReady' in s) dtr = s.dataTerminalReady;
+    if (s.requestToSend === true && dtr === false) held = true;
+    if (held && s.requestToSend === false && dtr === false) released = true;
+  }
+  assert.ok(held && released, 'board was reset into its sketch');
+});
+
+test('an S2 on its own USB is restarted by its watchdog', async () => {
+  const port = fakePort({ vid: 0x303a, pid: 0x0002, regs: { 0x40001000: 0x000007c6 }, flashId: 0x164020 });
+  await flashBoard(port, esptool, { image: new Uint8Array(1000).fill(7), chip: 'ESP32-S2' });
+  const base = 0x3f408000;
+  assert.deepEqual(port.writes.filter(([a]) => a >= base + 0x94 && a <= base + 0xac).map(([a, v]) => [a - base, v]),
+    [[0xac, 0x50d83aa1], [0x98, 2000], [0x94, 0xd0000102], [0xac, 0]]);
 });
 
 test('nothing is written to a board with a different chip', async () => {

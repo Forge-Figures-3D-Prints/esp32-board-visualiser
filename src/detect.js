@@ -26,6 +26,30 @@ export const matches = f => Object.keys(FITS).filter(id => BOARDS[id].chip === f
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// Restarts the board so it runs its sketch. esptool-js's own hard reset only
+// releases the reset line without pulling it first, so the board stays in
+// download mode until someone presses reset. This does what desktop esptool
+// does: hold reset with GPIO0/GPIO9 released (high), then let go, waiting
+// longer on chips with built-in USB. An S2 talking through its own USB can't be
+// reset by those lines at all, so it gets a watchdog reset instead.
+export async function restart(loader, transport, native) {
+  const c = loader.chip;
+  if (c?.CHIP_NAME === 'ESP32-S2' && await loader.usesUsbOtg().catch(() => false)) {
+    await loader.writeReg(c.RTC_CNTL_OPTION1_REG, 0, c.RTC_CNTL_FORCE_DOWNLOAD_BOOT_MASK);
+    await loader.writeReg(c.RTC_CNTL_WDTWPROTECT_REG, c.RTC_CNTL_WDT_WKEY);
+    await loader.writeReg(c.RTC_CNTL_WDTCONFIG1_REG, 2000);
+    await loader.writeReg(c.RTC_CNTL_WDTCONFIG0_REG, 0xd0000102);
+    await loader.writeReg(c.RTC_CNTL_WDTWPROTECT_REG, 0);
+    await wait(500);
+    return;
+  }
+  await transport.setDTR(false);
+  await transport.setRTS(true);
+  await wait(native ? 200 : 100);
+  await transport.setRTS(false);
+  if (native) await wait(200);
+}
+
 // Restarts the board into its bootloader, reads it, then restarts it normally.
 // The helper program this loads runs from RAM; flash is never written.
 export async function readBoard(port, { ESPLoader, Transport }) {
@@ -43,7 +67,7 @@ export async function readBoard(port, { ESPLoader, Transport }) {
     } catch { /* the chip alone still narrows it down */ }
     return f;
   } finally {
-    try { await transport.setDTR(false); await transport.setRTS(true); await wait(100); await transport.setRTS(false); } catch { /* unplugged, or USB went away with the reset */ }
+    try { await restart(loader, transport, via(port.getInfo().usbVendorId) === 'direct'); } catch { /* unplugged, or USB went away with the reset */ }
     await Promise.race([transport.disconnect().catch(() => {}), wait(2000)]);
   }
 }

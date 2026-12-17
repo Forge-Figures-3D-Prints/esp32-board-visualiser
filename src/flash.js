@@ -1,4 +1,6 @@
 // Writes a ready-built example to a connected board over Web Serial.
+import { restart, via } from './detect.js';
+
 export class WrongChip extends Error {
   constructor(found) { super(`Found an ${found}`); this.name = 'WrongChip'; this.found = found; }
 }
@@ -24,9 +26,7 @@ export async function flashBoard(port, { ESPLoader, Transport }, { image, chip, 
     progress(1);
   } finally {
     // Restart the board, which starts the new sketch, or the old one if nothing was written.
-    try { await loader.after('hard_reset'); } catch {
-      try { await transport.setDTR(false); await transport.setRTS(true); await wait(100); await transport.setRTS(false); } catch { /* unplugged, or USB went away with the reset */ }
-    }
+    try { await restart(loader, transport, via(port.getInfo().usbVendorId) === 'direct'); } catch { /* unplugged, or USB went away with the reset */ }
     await Promise.race([transport.disconnect().catch(() => {}), wait(2000)]);
   }
   return wrote;

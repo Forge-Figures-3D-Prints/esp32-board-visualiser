@@ -438,3 +438,24 @@ document.fonts?.ready.then(drawWires);
 window.addEventListener('popstate', () => open(current()));
 window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (Object.hasOwn(BOARDS, id)) { history.replaceState(null, '', pathFor(id)); open(id); scrollTo(0, 0); } });
 open(current());
+
+// Light and dark. src/theme.js applies a saved choice before the page draws; with none,
+// the page follows the computer's setting and keeps following it if that changes.
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>';
+const theme = () => document.documentElement.dataset.theme ?? (dark.matches ? 'dark' : 'light');
+function showTheme() {
+  const light = theme() === 'light';
+  $('theme').innerHTML = light ? MOON : SUN;
+  $('theme').setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+  $('theme').title = $('theme').getAttribute('aria-label');
+}
+$('theme').addEventListener('click', () => {
+  const next = theme() === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch { /* storage is optional */ }
+  showTheme();
+});
+dark.addEventListener('change', showTheme);
+showTheme();

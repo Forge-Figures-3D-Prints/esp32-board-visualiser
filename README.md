@@ -18,6 +18,8 @@ These parts use real hardware, all in Chrome or Edge on a computer:
 - “Scan Wi-Fi signal strength” adds a Wi-Fi scan to any setup, and the “Wi-Fi signal” example is just that. It needs no network name or password: it only listens for networks and never joins one.
 - “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, a scan of the I2C bus every 3 seconds when I2C is in use, a list of nearby Wi-Fi networks and their signal strength every 5 seconds when the Wi-Fi scan is on, or else once a second a “Running: …” line saying what it’s doing.
 
+The sun/moon button in the header switches between light and dark. With no choice saved (`localStorage.theme`) the page follows the computer's setting; `src/theme.js` applies a saved choice before the page draws, as its own file because the CSP allows no inline scripts.
+
 ## Run it
 
 ```bash

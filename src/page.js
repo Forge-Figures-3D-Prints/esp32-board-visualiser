@@ -70,7 +70,8 @@ export function headTags(id) {
   const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
   return [
     `<link rel="canonical" href="${m.url}">`,
-    '<meta name="theme-color" content="#0f1a2b">',
+    '<meta name="theme-color" content="#eeeeee" media="(prefers-color-scheme: light)">',
+    '<meta name="theme-color" content="#0f1a2b" media="(prefers-color-scheme: dark)">',
     '<meta property="og:type" content="website">',
     '<meta property="og:site_name" content="Forge &amp; Firmware">',
     `<meta property="og:title" content="${esc(m.title)}">`,

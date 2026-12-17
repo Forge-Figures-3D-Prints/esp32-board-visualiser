@@ -12,6 +12,8 @@ const s2s3 = {
 };
 const volts = g => `GPIO${g} helps set the flash voltage at reset. Held high at power-up, it can stop the board from starting.`;
 
+// ble: has Bluetooth Low Energy (the S2 has no Bluetooth at all). crowded: a sketch
+// with both the Bluetooth and the Wi-Fi scan is too big for the default partition.
 export const CHIPS = {
   'ESP32': {
     adc: { 36: 'ADC1_CH0', 37: 'ADC1_CH1', 38: 'ADC1_CH2', 39: 'ADC1_CH3', 32: 'ADC1_CH4', 33: 'ADC1_CH5', 34: 'ADC1_CH6', 35: 'ADC1_CH7', ...adc(2, [4, 0, 2, 15, 13, 12, 14, 27, 25, 26]) },
@@ -20,7 +22,7 @@ export const CHIPS = {
     jtag: { 12: 'MTDI', 13: 'MTCK', 14: 'MTMS', 15: 'MTDO' },
     strap: [0, 2, 5, 12, 15], inputOnly: [34, 35, 36, 37, 38, 39], flash: range(6, 11),
     alt: { 25: ['DAC1'], 26: ['DAC2'], 32: ['XTAL_32K_P'], 33: ['XTAL_32K_N'] },
-    pwm: 16, adcMax: 2450, adc2wifi: true,
+    pwm: 16, adcMax: 2450, adc2wifi: true, ble: true, crowded: true,
     boot: { pin: 0, other: 2, bad: 'high' },
     hold: { 12: ['high', volts(12)] },
     notes: {
@@ -36,7 +38,7 @@ export const CHIPS = {
   },
   'ESP32-S3': {
     ...s2s3, strap: [0, 3, 45, 46], alt: { 15: ['XTAL_32K_P'], 16: ['XTAL_32K_N'] },
-    usb: [19, 20], adcMax: 3100, hold: { 45: ['high', volts(45)] },
+    usb: [19, 20], adcMax: 3100, hold: { 45: ['high', volts(45)] }, ble: true,
     notes: {
       3: 'Read at reset, where it can select the JTAG source. Otherwise an ordinary pin.',
       45: volts(45),
@@ -45,7 +47,7 @@ export const CHIPS = {
   },
   'ESP32-C3': {
     adc: adc(1, range(0, 4)), wake: range(0, 5), touch: {}, jtag: { 4: 'MTMS', 5: 'MTDI', 6: 'MTCK', 7: 'MTDO' },
-    strap: [2, 8, 9], usb: [18, 19], pwm: 6, adcMax: 2500, aNames: true,
+    strap: [2, 8, 9], usb: [18, 19], pwm: 6, adcMax: 2500, aNames: true, ble: true,
     alt: { 0: ['XTAL_32K_P'], 1: ['XTAL_32K_N'], 2: ['FSPIQ'], 4: ['FSPIHD'], 5: ['ADC2_CH0', 'FSPIWP'], 6: ['FSPICLK'], 7: ['FSPID'], 10: ['FSPICS0'], 20: ['U0RXD'], 21: ['U0TXD'] },
     boot: { pin: 9, other: 8, bad: 'low' },
     hold: { 2: ['low', 'GPIO2 is read at reset. Keep it from being held low at power-up.'] },
@@ -57,7 +59,7 @@ export const CHIPS = {
   },
   'ESP32-C6': {
     adc: adc(1, range(0, 6)), wake: range(0, 7), touch: {}, jtag: { 4: 'MTMS', 5: 'MTDI', 6: 'MTCK', 7: 'MTDO' },
-    strap: [4, 5, 8, 9, 15], usb: [12, 13], pwm: 6, aNames: true,
+    strap: [4, 5, 8, 9, 15], usb: [12, 13], pwm: 6, aNames: true, ble: true, crowded: true,
     alt: { 0: ['XTAL_32K_P'], 1: ['XTAL_32K_N'], 6: ['LP I2C SDA'], 7: ['LP I2C SCL'] },
     boot: { pin: 9, other: 8, bad: 'low' }, hold: {},
     notes: {

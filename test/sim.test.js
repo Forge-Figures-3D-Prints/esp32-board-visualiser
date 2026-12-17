@@ -159,6 +159,26 @@ test('the Wi-Fi signal example scans without joining a network', () => {
   assert.equal(restore({ cfg: {}, wifi: 'yes' }).wifi, false);
   assert.equal(initial(DEFAULT, 'blink').wifi, false);
 });
+test('the Bluetooth example lists devices without connecting, and the S2 has none', () => {
+  each((id, b) => assert.equal(!!presets(id).ble, b.chip !== 'ESP32-S2', id));
+  const s = initial(DEFAULT, 'ble');
+  assert.equal(s.ble, true);
+  assert.equal(s.wifi, false);
+  const c = sketch(s);
+  for (const x of ['#include <BLE.h>', 'Serial.begin(115200);', 'BLE.begin();', 'scan.start(4000);', 'getRSSI()', 'checkBluetooth();']) assert.ok(c.includes(x), x);
+  assert.doesNotMatch(c, /\.connect\(|createClient|delay\(|WiFi/, 'never connects and never pauses');
+  assert.doesNotMatch(sketch(initial(DEFAULT, 'blink')), /BLE/);
+  // A saved Bluetooth scan on a board without Bluetooth is dropped, and draws nothing if forced.
+  assert.equal(restore({ cfg: {}, ble: true }).ble, true);
+  assert.equal(restore({ cfg: {}, ble: true }, 'lolin-s2-mini').ble, false);
+  assert.doesNotMatch(sketch(on('lolin-s2-mini', {}, { ble: true })), /BLE/);
+  // Both scans together outgrow the default partition on the ESP32 and C6, so say so there.
+  const both = (id) => warnings(on(id, {}, { ble: true, wifi: true })).some(([, t]) => /Huge APP/.test(t));
+  assert.ok(both('esp32-devkitc-v4'));
+  assert.ok(both('esp32-c6-devkitc-1'));
+  assert.ok(!both(DEFAULT));
+  assert.ok(!warnings(on('esp32-devkitc-v4', {}, { ble: true })).length);
+});
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
   assert.ok(restore(null).cfg[3]);

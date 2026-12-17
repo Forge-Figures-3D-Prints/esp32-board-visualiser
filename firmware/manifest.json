@@ -31,6 +31,11 @@
    "chip": "ESP32",
    "size": 1011584
   },
+  "esp32-devkit-v1/ble": {
+   "file": "cf5c3e975ae9b196.bin",
+   "chip": "ESP32",
+   "size": 1156656
+  },
   "esp32-devkitc-v4/mixed": {
    "file": "679f3d59eaf240d0.bin",
    "chip": "ESP32",
@@ -56,6 +61,11 @@
    "chip": "ESP32",
    "size": 1011584
   },
+  "esp32-devkitc-v4/ble": {
+   "file": "cf5c3e975ae9b196.bin",
+   "chip": "ESP32",
+   "size": 1156656
+  },
   "esp32-cam/mixed": {
    "file": "3a68f2e941bf79bf.bin",
    "chip": "ESP32",
@@ -75,6 +85,11 @@
    "file": "ffd4e55f6cba3fe4.bin",
    "chip": "ESP32",
    "size": 1011584
+  },
+  "esp32-cam/ble": {
+   "file": "cf5c3e975ae9b196.bin",
+   "chip": "ESP32",
+   "size": 1156656
   },
   "lolin-s2-mini/mixed": {
    "file": "754e18d39a416ad8.bin",
@@ -166,6 +181,16 @@
    "chip": "ESP32-S3",
    "size": 996096
   },
+  "esp32-s3-devkitc-1/ble": {
+   "file": "79a6240498d447bc.bin",
+   "chip": "ESP32-S3",
+   "size": 644336
+  },
+  "esp32-s3-devkitc-1/ble/usb": {
+   "file": "6b6e85f41f03b5b6.bin",
+   "chip": "ESP32-S3",
+   "size": 663552
+  },
   "xiao-esp32s3/mixed": {
    "file": "c204d40005b345c1.bin",
    "chip": "ESP32-S3",
@@ -195,6 +220,11 @@
    "file": "f4c23283cf8cdc4d.bin",
    "chip": "ESP32-S3",
    "size": 996096
+  },
+  "xiao-esp32s3/ble": {
+   "file": "6b6e85f41f03b5b6.bin",
+   "chip": "ESP32-S3",
+   "size": 663552
   },
   "esp32-c3-supermini/mixed": {
    "file": "cab35bd94337b038.bin",
@@ -226,6 +256,11 @@
    "chip": "ESP32-C3",
    "size": 1070336
   },
+  "esp32-c3-supermini/ble": {
+   "file": "3adbfcd216bb5d1c.bin",
+   "chip": "ESP32-C3",
+   "size": 698480
+  },
   "xiao-esp32c3/mixed": {
    "file": "b19774618ee5d2d5.bin",
    "chip": "ESP32-C3",
@@ -250,6 +285,11 @@
    "file": "0c31d7473283f280.bin",
    "chip": "ESP32-C3",
    "size": 1070336
+  },
+  "xiao-esp32c3/ble": {
+   "file": "3adbfcd216bb5d1c.bin",
+   "chip": "ESP32-C3",
+   "size": 698480
   },
   "esp32-c3-devkitm-1/mixed": {
    "file": "a944ed62690d50bf.bin",
@@ -280,6 +320,11 @@
    "file": "79efe2e9dd174546.bin",
    "chip": "ESP32-C3",
    "size": 1064912
+  },
+  "esp32-c3-devkitm-1/ble": {
+   "file": "140f99a6bb0e1e39.bin",
+   "chip": "ESP32-C3",
+   "size": 689696
   },
   "esp32-c6-devkitc-1/mixed": {
    "file": "394ce4a46c70658f.bin",
@@ -341,6 +386,16 @@
    "chip": "ESP32-C6",
    "size": 1102192
   },
+  "esp32-c6-devkitc-1/ble": {
+   "file": "882c8477a6ee0d74.bin",
+   "chip": "ESP32-C6",
+   "size": 799648
+  },
+  "esp32-c6-devkitc-1/ble/usb": {
+   "file": "6ab361cf4ab8bf00.bin",
+   "chip": "ESP32-C6",
+   "size": 805712
+  },
   "xiao-esp32c6/mixed": {
    "file": "984443862e1814ba.bin",
    "chip": "ESP32-C6",
@@ -370,6 +425,11 @@
    "file": "09478cf4bc7f1ced.bin",
    "chip": "ESP32-C6",
    "size": 1102192
+  },
+  "xiao-esp32c6/ble": {
+   "file": "6ab361cf4ab8bf00.bin",
+   "chip": "ESP32-C6",
+   "size": 805712
   }
  }
 }

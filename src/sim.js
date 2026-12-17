@@ -35,12 +35,13 @@ export function presets(id) {
   if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
   out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
+  if (b.c.ble) out.ble = ['Bluetooth devices', {}, { ble: true }];
   return out;
 }
-// An example is [name, pins], plus { wifi: true } for one that scans Wi-Fi.
+// An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
-  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi };
+  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble };
 }
 
 const cfgOf = (s, g) => s.cfg[g] ?? { mode: 'off' };
@@ -95,6 +96,7 @@ const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
   const w = [], pins = list(s), pwm = pins.filter(([, x]) => x.mode === 'pwm');
+  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP.`]);
   if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`]);
   if (I2C) {
     const { SDA, SCL } = I2C, a = inBus(s, SDA), d = inBus(s, SCL);
@@ -157,7 +159,7 @@ export function sketch(s) {
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
   // Something prints regularly, so a serial monitor shows the sketch is alive:
-  // pin readings, an I2C scan, a Wi-Fi scan, or else a line saying what the sketch is doing.
+  // pin readings, an I2C scan, a Wi-Fi or Bluetooth scan, or else a line saying what the sketch is doing.
   const i2c = top.includes('#include <Wire.h>'), fns = [], jobs = [];
   if (s.wifi) {
     top.push('#include <WiFi.h>');
@@ -185,6 +187,36 @@ void checkWiFi() {
 }`);
     loop.push('checkWiFi();  // lists nearby networks every 5 seconds');
   }
+  if (s.ble && boardOf(s).c.ble) {
+    top.push('#include <BLE.h>', '#include <algorithm>', '#include <vector>');
+    vars.push('unsigned long bleStarted = 0;', 'bool blePrinted = true;');
+    setup.push('BLE.begin();', 'BLE.getScan().setActiveScan(true);  // asks devices for their names too', 'BLE.getScan().setFilterDuplicates(true);');
+    fns.push(`// Listens for nearby Bluetooth Low Energy devices in the background and prints
+// each one's signal strength, strongest first. It never connects or pairs.
+void checkBluetooth() {
+  BLEScan scan = BLE.getScan();
+  if (!blePrinted && millis() - bleStarted >= 4000 && !scan.isScanning()) {
+    blePrinted = true;
+    BLEScan::Results results = scan.getResults();
+    std::vector<BLEAdvertisedDevice> found(results.begin(), results.end());
+    std::sort(found.begin(), found.end(), [](const BLEAdvertisedDevice &a, const BLEAdvertisedDevice &b) { return a.getRSSI() > b.getRSSI(); });
+    if (found.empty()) Serial.println("No Bluetooth devices found.");
+    else Serial.printf("%d Bluetooth device%s found:\\n", (int)found.size(), found.size() == 1 ? "" : "s");
+    for (size_t i = 0; i < found.size() && i < 15; i++) {
+      int rssi = found[i].getRSSI();
+      const char *signal = rssi >= -50 ? "excellent" : rssi >= -60 ? "good" : rssi >= -70 ? "fair" : rssi >= -80 ? "weak" : "very weak";
+      Serial.printf("  %4d dBm  %-9s  %s  %s\\n", rssi, signal, found[i].getAddress().toString().c_str(), found[i].haveName() ? found[i].getName().c_str() : "(no name)");
+    }
+    if (found.size() > 15) Serial.printf("  and %d more\\n", (int)found.size() - 15);
+  }
+  if (!bleStarted || millis() - bleStarted >= 10000) {
+    bleStarted = millis();
+    blePrinted = false;
+    scan.start(4000);  // listens for 4 seconds while the sketch carries on
+  }
+}`);
+    loop.push('checkBluetooth();  // lists nearby Bluetooth devices every 10 seconds');
+  }
   if (reads.length) jobs.push([500, 'printed', reads]);
   if (i2c) {
     fns.push(`// Lists every device that answers on the I2C bus.
@@ -203,14 +235,15 @@ void scanI2C() {
 }`);
     jobs.push([3000, 'scanned', ['scanI2C();']]);
   }
-  if (!jobs.length && !s.wifi) {
+  const scans = s.wifi || (s.ble && boardOf(s).c.ble);
+  if (!jobs.length && !scans) {
     const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
       : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
     if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
     if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
     if (doing.length) jobs.push([1000, 'printed', [`Serial.println("Running: ${doing.join(', ')}");`]]);
   }
-  if (jobs.length || s.wifi) setup.unshift('Serial.begin(115200);');
+  if (jobs.length || scans) setup.unshift('Serial.begin(115200);');
   // One job and nothing blinking can simply pause between runs. Otherwise each
   // runs on its own timer, so nothing has to wait.
   if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);
@@ -224,7 +257,7 @@ void scanI2C() {
 
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
-  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true };
+  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true, ble: raw?.ble === true && !!BOARDS[board].c.ble };
   if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return initial(board);
   const ok = {
     value: v => v === 0 || v === 1, duty: v => Number.isInteger(v) && v >= 0 && v <= 100, freq: v => Object.hasOwn(FREQS, v),

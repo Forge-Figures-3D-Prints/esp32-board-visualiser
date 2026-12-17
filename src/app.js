@@ -165,8 +165,10 @@ function openFinder() {
   $('finder').showModal();
   if (reading) return;
   $('pickport').hidden = !navigator.serial;
+  $('autowrap').hidden = !navigator.serial;
+  $('autodetect').checked = autoOn();
   $('pickport').textContent = 'Choose port';
-  if (navigator.serial) say('Plug your board in with a USB data cable, then choose its port.', 'This restarts the board, so its sketch will stop for a moment and anything wired to it may switch. Your sketch isn’t changed, and nothing is sent anywhere.');
+  if (navigator.serial) say('Plug your board in with a USB data cable, then choose its port. Next time, this page can read it as soon as it’s plugged in.', 'This restarts the board, so its sketch will stop for a moment and anything wired to it may switch. Your sketch isn’t changed, and nothing is sent anywhere.');
   else say('This browser can’t read USB boards. Open this page in Chrome or Edge on a computer, or pick your board from the list.');
 }
 const links = ids => `<ul class="found">${ids.map(id => `<li>${boardLink(id)}</li>`).join('')}</ul>`;
@@ -190,6 +192,7 @@ async function choosePort(tell) {
 const noAnswer = ['The board didn’t answer. Hold BOOT, tap reset, let go of BOOT, then choose the port again.', 'On an ESP32-CAM, connect GPIO0 to GND and press reset instead. Afterwards, disconnect GPIO0 and reset again.'];
 const portBusy = 'Couldn’t open that port. Close anything else using it, such as the Arduino Serial Monitor, then try again.';
 async function detect() {
+  if (reading) return say('The board is being read. Try again in a moment.');
   await stopMonitor();
   const port = await choosePort(say);
   if (!port) return;
@@ -201,8 +204,42 @@ async function detect() {
     else say(...noAnswer);
   }
   reading = false;
+  settle();
   $('pickport').disabled = false;
   $('pickport').textContent = 'Choose another port';
+}
+// Auto-detect. Once a board has been picked here, Chrome tells the page when
+// it's plugged in again, so it can be read without a click. Never while the
+// board is in use, and not for a few seconds after this page restarted it or
+// let go of it: a board with built-in USB comes back as a newly connected port
+// after every restart, which would otherwise start another read.
+const AUTO = 'autodetect';
+function autoOn() { try { return localStorage.getItem(AUTO) !== 'off'; } catch { return true; } }
+let calm = 0;
+const settle = () => { calm = Date.now() + 8000; };
+function plugged(...html) {
+  $('plugged').hidden = !html.length;
+  $('plugged').innerHTML = html.length ? `<p>${html.join(' ')}</p><button id="hideplugged">Hide</button>` : '';
+}
+const inline = ids => ids.map(id => id === b.id ? `the <b>${BOARDS[id].name}</b> (open now)` : `the <a href="${pathFor(id)}">${BOARDS[id].name}</a>`).join(', ').replace(/, ([^,]*)$/, ' or $1');
+async function autoDetect(port) {
+  if (!autoOn() || reading || flashing || mon || Date.now() < calm || $('finder').open || $('flasher').open) return;
+  reading = true;
+  plugged('A board was plugged in. Reading it…');
+  try {
+    const f = await readBoard(port, await import('../vendor/esptool-js/bundle.js'));
+    const ids = matches(f), same = Object.values(BOARDS).filter(x => x.chip === f.chip).map(x => x.id);
+    const found = `An <b>${f.chip}</b>${f.flash ? ` with ${f.flash} MB of flash` : ''} is plugged in.`;
+    if (ids.length) plugged(found, `It fits ${inline(ids)}.`);
+    else if (same.length) plugged(found, `No board here fits exactly. These use the same chip: ${inline(same)}.`);
+    else plugged(found, 'There’s no board with that chip here yet.');
+  } catch { plugged('A board was plugged in but didn’t answer. Use “Detect my board” to try again.'); }
+  reading = false;
+  settle();
+}
+if (navigator.serial) {
+  navigator.serial.addEventListener('connect', e => setTimeout(() => autoDetect(e.target), 1000));
+  navigator.serial.getPorts().then(ports => ports[0] && autoDetect(ports[0])).catch(() => {});
 }
 // Flash to my board: writes the example on show, built ahead of time, to a real board.
 const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
@@ -222,6 +259,7 @@ function openFlasher() {
     'Plug the board in with a USB data cable, then choose its port.');
 }
 async function flash() {
+  if (reading) return tell('The board is being read. Try again in a moment.');
   await stopMonitor();
   const ex = chosen, board = BOARDS[ex.board], port = await choosePort(tell);
   if (!port) return;
@@ -256,6 +294,7 @@ async function flash() {
     else tell(...noAnswer);
   }
   flashing = false;
+  settle();
   $('flashport').disabled = false;
   $('flashport').textContent = 'Choose another port';
 }
@@ -297,6 +336,7 @@ async function stopMonitor() {
   run++;
   mon = null;
   await m.stop();
+  settle();
   monState('stopped');
 }
 async function startMonitor(port) {
@@ -322,12 +362,12 @@ async function connectMonitor() {
 // Board links are real pages, so they work without the app, but here they switch boards in place.
 function go(id) { if (id !== b.id) { history.pushState(null, '', pathFor(id)); open(id); } scrollTo(0, 0); }
 document.addEventListener('click', e => {
-  const a = e.target.closest('#boards a, .found a');
+  const a = e.target.closest('#boards a, .found a, #plugged a');
   if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const id = idFromPath(a.pathname);
   if (!id) return;
   e.preventDefault();
-  if (a.closest('.found')) a.closest('dialog').close();
+  if (a.closest('.found')) a.closest('dialog')?.close();
   go(id);
 });
 
@@ -346,6 +386,7 @@ document.addEventListener('click', e => {
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
   else if (btn.id === 'detect') openFinder();
   else if (btn.id === 'pickport') detect();
+  else if (btn.id === 'hideplugged') plugged();
   else if (btn.id === 'closefinder') $('finder').close();
   else if (btn.id === 'flash') openFlasher();
   else if (btn.id === 'flashport') flash();
@@ -374,6 +415,7 @@ $('panel').addEventListener('input', e => {
   $('wave').innerHTML = wave(sel);
   drawBoard(); drawProject();
 });
+$('autodetect').addEventListener('change', e => { try { localStorage.setItem(AUTO, e.target.checked ? 'on' : 'off'); } catch { /* storage is optional */ } });
 $('panel').addEventListener('change', e => {
   if (e.target.dataset.range) { dragging = false; save(); }
   if (e.target.id === 'freq') change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), freq: +e.target.value } } });

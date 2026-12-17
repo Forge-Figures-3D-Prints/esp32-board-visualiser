@@ -22,6 +22,7 @@
   <div id="boards"></div>
 </nav>
 <div id="content">
+<div id="plugged" role="status" hidden></div>
 <div id="intro">
   <h1 id="title">ESP32 board visualiser</h1>
   <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: nothing you set here changes a real board, and you don’t need one to use it. If you have one, you can flash any of the examples to it.</p>
@@ -84,6 +85,7 @@
 <dialog id="finder" aria-labelledby="findertitle">
   <h2 id="findertitle">Detect my board</h2>
   <div id="finding" role="status"></div>
+  <label class="check" id="autowrap"><input type="checkbox" id="autodetect"> Detect it automatically whenever it’s plugged in</label>
   <div class="chips"><button id="pickport">Choose port</button><button id="closefinder">Close</button></div>
 </dialog>
 <dialog id="flasher" aria-labelledby="flashertitle">

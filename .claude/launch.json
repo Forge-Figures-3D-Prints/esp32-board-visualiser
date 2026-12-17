@@ -1,6 +1,13 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "visualiser", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "5173", "--bind", "127.0.0.1"], "port": 5173}
+    {
+      "name": "visualiser",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.js"
+      ],
+      "port": 5173
+    }
   ]
 }

@@ -1,14 +1,17 @@
 import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
-import { ABOUT, specsFor } from './about.js';
+import { ABOUT } from './about.js';
+import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs } from './page.js';
 import { FILTERS, matches, readBoard } from './detect.js';
-import { CHIPS } from './chips.js';
 import { FREQS, COLORS, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
 const $ = id => document.getElementById(id);
 // The SuperMini keeps the key it had when it was the only board, so saved setups survive.
 const key = id => id === DEFAULT ? 'c3-supermini-v1' : `ff-visualiser-${id}`;
-const fromHash = () => { const id = location.hash.slice(1); return Object.hasOwn(BOARDS, id) ? id : DEFAULT; };
+// Boards used to live at #id. Old links still open the right board, at its new address.
+const legacy = location.hash.slice(1);
+if (Object.hasOwn(BOARDS, legacy)) history.replaceState(null, '', pathFor(legacy));
+const current = () => idFromPath(location.pathname) ?? DEFAULT;
 let b, pins, s, sel, group = null, past = [];
 
 const MODE = { off: 'Unused', output: 'Output', input: 'Input', pwm: 'PWM', analog: 'Analog in', rgb: 'RGB LED' };
@@ -113,7 +116,6 @@ function drawProject() {
 
 function draw() { drawBoard(); drawPanel(); drawProject(); }
 
-$('boards').innerHTML = Object.keys(CHIPS).map(c => `<h3>${c}</h3><ul>${Object.values(BOARDS).filter(x => x.chip === c).map(x => `<li><a href="#${x.id}"><b>${x.name}</b><span>${x.hint}</span></a></li>`).join('')}</ul>`).join('');
 
 function open(id) {
   b = BOARDS[id]; pins = b.pins; past = []; group = null;
@@ -121,26 +123,28 @@ function open(id) {
   try { saved = JSON.parse(localStorage.getItem(key(id))); } catch { /* start fresh */ }
   s = restore(saved, id);
   sel = String(b.demo[1]);
-  document.title = `${b.name} visualiser | Forge & Firmware`;
-  $('title').textContent = `${b.name} visualiser`;
+  const m = meta(id);
+  document.title = m.title;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', m.description);
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', m.url);
+  $('title').textContent = m.h1;
   $('current').textContent = b.name;
-  document.querySelectorAll('#boards a').forEach(a => a.hash === `#${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('boards').innerHTML = boardList(id);
   menu(false);
   $('groups').innerHTML = Object.entries(GROUPS).filter(([, g]) => Object.values(pins).some(g[1])).map(([k, [t]]) => `<button data-group="${k}" ${press(false)}>${t}</button>`).join('');
   $('presets').innerHTML = Object.entries(presets(id)).map(([k, [t]]) => `<button data-preset="${k}">${t}</button>`).join('');
   $('rig').className = rows(b) > 16 ? 'tall dense' : b.left.length > 8 ? 'dense' : b.labels ? 'labelled' : '';
   $('rig').style.setProperty('--max', `${b.draw.w > 200 ? 300 : 280}px`);
   $('board').innerHTML = boardSvg(b);
-  $('howto').textContent = `In the Arduino IDE, choose “${b.arduino}” and use Arduino-ESP32 core 3.1 or later. ${b.serial ?? ''}`;
-  const about = ABOUT[id], items = a => a.map(t => `<li>${t}</li>`).join('');
+  $('howto').textContent = howto(id);
+  const about = ABOUT[id];
   $('bestfor').textContent = about.best;
   $('abouttitle').textContent = `About the ${b.name}`;
-  $('specs').innerHTML = Object.entries({ Chip: b.chip, ...specsFor(b) }).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('specs').innerHTML = specsHtml(id);
   for (const k of ['uses', 'pros', 'cons']) $(k).innerHTML = items(about[k]);
   $('facts').textContent = b.facts;
   $('source').href = b.source;
-  $('guide').href = `https://docs.espressif.com/projects/esp-idf/en/stable/${b.chip.toLowerCase().replace('-', '')}/api-reference/peripherals/gpio.html`;
-  $('bootdoc').href = `https://docs.espressif.com/projects/esptool/en/latest/${b.chip.toLowerCase().replace('-', '')}/advanced-topics/boot-mode-selection.html`;
+  Object.entries(docs(id)).forEach(([k, href]) => { $(k).href = href; });
   draw();
 }
 function menu(on) { $('side').classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); }
@@ -156,12 +160,12 @@ function openFinder() {
   if (navigator.serial) say('Plug your board in with a USB data cable, then choose its port.', 'This restarts the board, so its sketch will stop for a moment and anything wired to it may switch. Your sketch isn’t changed, and nothing is sent anywhere.');
   else say('This browser can’t read USB boards. Open this page in Chrome or Edge on a computer, or pick your board from the list.');
 }
-const links = ids => `<ul class="found">${ids.map(id => `<li><a href="#${id}"><b>${BOARDS[id].name}</b><span>${BOARDS[id].hint}</span></a></li>`).join('')}</ul>`;
+const links = ids => `<ul class="found">${ids.map(id => `<li>${boardLink(id)}</li>`).join('')}</ul>`;
 function showResult(f) {
   const ids = matches(f), same = Object.values(BOARDS).filter(x => x.chip === f.chip).map(x => x.id);
   const found = `Found an <b>${f.chip}</b>${f.flash ? ` with ${f.flash} MB of flash` : ''}.`;
   if (ids.length === 1) {
-    if ($('finder').open) location.hash = ids[0];
+    if ($('finder').open) go(ids[0]);
     say(found, `The <b>${BOARDS[ids[0]].name}</b> is the only board here that fits, so it’s now open. Boards don’t store their own name, so check that the labels match yours.`);
   } else if (ids.length) say(found, 'More than one board here fits. Which one looks like yours?', links(ids));
   else if (same.length) say(found, 'None of the boards here fits exactly. These use the same chip, but their pins may be in a different order.', links(same));
@@ -185,7 +189,17 @@ async function detect() {
   $('pickport').disabled = false;
   $('pickport').textContent = 'Choose another port';
 }
-$('finder').addEventListener('click', e => { if (e.target.closest('.found a')) $('finder').close(); });
+// Board links are real pages, so they work without the app, but here they switch boards in place.
+function go(id) { if (id !== b.id) { history.pushState(null, '', pathFor(id)); open(id); } scrollTo(0, 0); }
+document.addEventListener('click', e => {
+  const a = e.target.closest('#boards a, .found a');
+  if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const id = idFromPath(a.pathname);
+  if (!id) return;
+  e.preventDefault();
+  if (a.closest('.found')) $('finder').close();
+  go(id);
+});
 
 document.addEventListener('click', e => {
   const btn = e.target.closest('button');
@@ -239,5 +253,6 @@ $('board').addEventListener('keydown', tap);
 
 new ResizeObserver(drawWires).observe($('rig'));
 document.fonts?.ready.then(drawWires);
-window.addEventListener('hashchange', () => { open(fromHash()); scrollTo(0, 0); });
-open(fromHash());
+window.addEventListener('popstate', () => open(current()));
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (Object.hasOwn(BOARDS, id)) { history.replaceState(null, '', pathFor(id)); open(id); scrollTo(0, 0); } });
+open(current());

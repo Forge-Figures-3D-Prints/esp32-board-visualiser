@@ -10,7 +10,9 @@ A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool:
 npm start
 ```
 
-Then open http://localhost:5173. It needs Python 3 for the local server and has no packages to install.
+Then open http://localhost:5173. It needs Node 20 or later and has no packages to install. The local server builds each page from the source as you load it, so edits show on reload.
+
+`npm run build` writes the deployable site to `dist/`, which Vercel runs on every deploy.
 
 ## Test it
 
@@ -27,12 +29,15 @@ npm test
 - `src/detect.js`: reads a connected board over Web Serial and works out which boards fit
 - `src/draw.js`: the board drawing
 - `src/app.js`: the page
-- `assets/`: logo, favicon and fonts, copied from the Forge & Figures site
+- `src/page.js`: each board's address, title, description and social tags, shared by the page and the build
+- `scripts/build.js`: builds `dist/` with one page per board, `robots.txt` and `sitemap.xml`
+- `scripts/serve.js`: the local server
+- `assets/`: logo, favicon and fonts, copied from the Forge & Figures site, and `og.png`, the image shown when a link is shared
 - `vendor/esptool-js/`: Espressif’s browser library, version 0.7.1, unmodified (Apache 2.0). Loaded only when someone starts a detection
-- `test/`: tests for the pin data, simulator and board detection
+- `test/`: tests for the pin data, simulator, board detection and pages
 
 ## Boards
 
-ESP32 DevKit V1 (30-pin), ESP32-DevKitC V4, ESP32-CAM, LOLIN S2 Mini, ESP32-S3-DevKitC-1, XIAO ESP32S3, ESP32-C3 SuperMini, XIAO ESP32C3, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1 and XIAO ESP32C6. Each has its own link, such as `#xiao-esp32c3`; without one, the SuperMini opens.
+ESP32 DevKit V1 (30-pin), ESP32-DevKitC V4, ESP32-CAM, LOLIN S2 Mini, ESP32-S3-DevKitC-1, XIAO ESP32S3, ESP32-C3 SuperMini, XIAO ESP32C3, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1 and XIAO ESP32C6. Each has its own page, such as `/xiao-esp32c3`, with its title, description, specs and pros and cons already in the HTML so search engines can read them. The SuperMini is at `/`. Old `#xiao-esp32c3` links still open the right board and move to its new address. Titles must stay within 62 characters and descriptions within 158, which the tests check.
 
 To add a board, add an entry to `DEFS` in `src/boards.js` (component side up, USB at the top) and its pin count to the first test, its specs and advice to `src/about.js`, and the flash and USB it has to `FITS` in `src/detect.js`. Take the pin order from the maker's diagram, and put the link in `source`. Boards vary between makers, so check the labels on yours.

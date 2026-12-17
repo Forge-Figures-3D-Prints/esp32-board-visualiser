@@ -146,21 +146,44 @@ export function sketch(s) {
     }
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
-  // With nothing to read, say once a second what the sketch is doing, so a serial monitor shows it's alive.
-  const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
-    : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
-  if (top.includes('#include <Wire.h>')) doing.push('I2C ready');
-  if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
-  if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
-  const prints = reads.length ? reads : doing.length ? [`Serial.println("Running: ${doing.join(', ')}");`] : [], every = reads.length ? 500 : 1000;
-  if (prints.length) {
-    setup.unshift('Serial.begin(115200);');
-    // With something blinking, print on a timer instead of pausing the whole loop.
-    if (loop.length) { vars.push('unsigned long printed = 0;'); loop.push(`if (millis() - printed >= ${every}) {`, '  printed = millis();', ...prints.map(r => `  ${r}`), '}'); }
-    else loop.push(...prints, `delay(${every});`);
+  // Something prints regularly, so a serial monitor shows the sketch is alive:
+  // pin readings, an I2C scan, or else a line saying what the sketch is doing.
+  const i2c = top.includes('#include <Wire.h>'), fns = [], jobs = [];
+  if (reads.length) jobs.push([500, 'printed', reads]);
+  if (i2c) {
+    fns.push(`// Lists every device that answers on the I2C bus.
+void scanI2C() {
+  Serial.println("Scanning I2C (SDA GPIO${I2C.SDA}, SCL GPIO${I2C.SCL})...");
+  int found = 0;
+  for (uint8_t address = 1; address < 127; address++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf("  Device at 0x%02X\\n", address);
+      found++;
+    }
+  }
+  if (found) Serial.printf("  %d found\\n", found);
+  else Serial.println("  Nothing found. Check the wiring and the pull-up resistors.");
+}`);
+    jobs.push([3000, 'scanned', ['scanI2C();']]);
+  }
+  if (!jobs.length) {
+    const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
+      : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
+    if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
+    if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
+    if (doing.length) jobs.push([1000, 'printed', [`Serial.println("Running: ${doing.join(', ')}");`]]);
+  }
+  if (jobs.length) setup.unshift('Serial.begin(115200);');
+  // One job and nothing blinking can simply pause between runs. Otherwise each
+  // runs on its own timer, so nothing has to wait.
+  if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);
+  else for (const [ms, last, lines] of jobs) {
+    vars.push(`unsigned long ${last} = 0;`);
+    loop.push(`if (millis() - ${last} >= ${ms}) {`, `  ${last} = millis();`, ...lines.map(r => `  ${r}`), '}');
   }
   const body = a => a.map(l => `  ${l}`).join('\n');
-  return `${top.length ? top.join('\n') + '\n\n' : ''}${vars.length ? vars.join('\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;
+  return `${top.length ? top.join('\n') + '\n\n' : ''}${vars.length ? vars.join('\n') + '\n\n' : ''}${fns.length ? fns.join('\n\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;
 }
 
 // Saved state comes from localStorage, so keep only what the simulator understands.

@@ -130,6 +130,15 @@ test('blinking LEDs and pins', () => {
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 7 } } }).cfg[8].blink, undefined);
   assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, blink: 500 } } }).cfg[3].blink, undefined);
 });
+test('I2C setups scan the bus and print what answers', () => {
+  const c = sketch(initial(DEFAULT, 'i2c'));
+  for (const x of ['void scanI2C() {', 'Scanning I2C (SDA GPIO8, SCL GPIO9)', 'Wire.endTransmission() == 0', 'scanI2C();\n  delay(3000);']) assert.ok(c.includes(x), x);
+  assert.doesNotMatch(c, /Running:/, 'the scan shows it is alive, so no status line');
+  assert.ok(sketch(initial('esp32-devkit-v1', 'i2c')).includes('SDA GPIO21, SCL GPIO22'));
+  const busy = sketch(S({ 8: { mode: 'bus' }, 9: { mode: 'bus' }, 0: { mode: 'analog', mv: 1000 }, 3: { mode: 'output', value: 1, blink: 500 } }));
+  assert.ok(busy.includes('if (millis() - scanned >= 3000) {') && busy.includes('if (millis() - printed >= 500) {') && !busy.includes('delay('), busy);
+  assert.doesNotMatch(sketch(initial(DEFAULT, 'spi')), /scanI2C/);
+});
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
   assert.ok(restore(null).cfg[3]);

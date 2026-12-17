@@ -6,7 +6,7 @@ Three parts use real hardware, all in Chrome or Edge on a computer:
 
 - “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
 - “Flash to my board” writes the example on show to a board plugged in by USB. Only the examples can be flashed, from images built ahead of time, and it refuses a board whose chip doesn’t match. A setup counts as an example while its sketch is the same as one.
-- “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, or once a second a “Running: …” line saying what it’s doing.
+- “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, a scan of the I2C bus every 3 seconds when I2C is in use, or else once a second a “Running: …” line saying what it’s doing.
 
 ## Run it
 

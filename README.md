@@ -1,6 +1,6 @@
 # ESP32 board visualiser
 
-A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. Pick a board in the sidebar, pick a pin to see its functions, set it as an output, input, PWM, analog or bus pin, and copy the matching Arduino sketch. It is a simulation: nothing you set changes a real board.
+A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. Pick a board in the sidebar, pick a pin to see its functions, set it as an output (steady or blinking), input, PWM, analog or bus pin, and copy the matching Arduino sketch. It is a simulation: nothing you set changes a real board.
 
 Two parts use real hardware, both in Chrome or Edge on a computer:
 

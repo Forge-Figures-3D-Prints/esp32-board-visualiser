@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, reset, warnings, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
+import { level, led, blinking, reset, warnings, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -110,6 +110,25 @@ test('sketch reflects the configuration', () => {
   assert.ok(sketch(initial('esp32-devkit-v1', 'i2c')).includes('Wire.begin(21, 22);'));
   assert.ok(sketch(initial('xiao-esp32c6', 'spi')).includes('SPI.begin(19, -1, 18, -1);'));
   assert.ok(sketch(initial('esp32-c6-devkitc-1', 'led')).includes('rgbLedWrite(8, 0, 0, 64);'));
+});
+test('blinking LEDs and pins', () => {
+  each((id, b) => assert.ok(presets(id).blink, id));
+  const c3 = sketch(initial(DEFAULT, 'blink'));
+  assert.ok(c3.includes('digitalWrite(8, millis() / 500 % 2 ? HIGH : LOW);  // onboard LED blinks'), c3);
+  assert.doesNotMatch(c3, /delay\(/);
+  const rgb = sketch(initial('esp32-c6-devkitc-1', 'blink'));
+  assert.ok(rgb.includes('bool lit8 = false;') && rgb.includes('rgbLedWrite(8, 0, 0, lit8 ? 64 : 0);'), rgb);
+  assert.ok(sketch(initial('esp32-cam', 'blink')).includes('digitalWrite(33,'), 'the CAM blinks its small red LED, not the flash');
+  const s = S({ 8: { mode: 'output', value: 0, blink: 125 }, 10: { mode: 'input', pull: 'up', ext: 'open' } });
+  assert.equal(level(s, '8').text, 'Blinking');
+  assert.equal(led(s), 1);
+  assert.equal(blinking(s), 125);
+  assert.equal(blinking(S({ 8: { mode: 'output', value: 0 } })), 0);
+  const both = sketch(s);
+  assert.ok(both.includes('if (millis() - printed >= 500) {') && !both.includes('delay('), 'readings print on a timer so the blink keeps going');
+  assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 125 } } }).cfg[8].blink, 125);
+  assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 7 } } }).cfg[8].blink, undefined);
+  assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, blink: 500 } } }).cfg[3].blink, undefined);
 });
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });

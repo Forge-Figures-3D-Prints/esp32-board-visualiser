@@ -4,7 +4,7 @@ import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howt
 import { FILTERS, matches, readBoard } from './detect.js';
 import { exampleFor } from './firmware.js';
 import { flashBoard } from './flash.js';
-import { FREQS, COLORS, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
 const $ = id => document.getElementById(id);
@@ -61,9 +61,11 @@ function drawBoard() {
   const lamps = b.leds.map((l, i) => {
     const on = led(s, i), el = tapEl(`led${i}`), name = l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED');
     const color = l.rgb && s.cfg[l.gpio]?.color;
-    el.querySelector('.glow').setAttribute('opacity', on * 0.9);
+    const glow = el.querySelector('.glow'), every = blinking(s, i);
+    glow.setAttribute('opacity', on * 0.9);
+    glow.style.animation = every ? `led-blink ${every * 2}ms step-end infinite` : '';
     if (color && color !== 'off') el.querySelector('.glow').setAttribute('fill', { red: '#ff5147', green: '#3ddc72', blue: '#4f74ff', white: '#ffffff' }[color]);
-    const state = on === 0 ? 'off' : on === 1 ? (l.rgb ? color : 'on') : `at ${Math.round(on * 100)}%`;
+    const state = every ? `blinking${l.rgb ? ` ${color}` : ''}` : on === 0 ? 'off' : on === 1 ? (l.rgb ? color : 'on') : `at ${Math.round(on * 100)}%`;
     el.setAttribute('aria-label', `${name}, ${state}. Show GPIO${l.gpio}`);
     return ` ${name} ${state}.`;
   });
@@ -94,12 +96,13 @@ const show = { duty: v => `${v}%`, mv: v => `${(v / 1000).toFixed(2)} V` };
 function drawPanel() {
   const p = pins[sel], c = cfg(sel), focus = document.activeElement?.id;
   const tags = p.power || p.reserved ? [] : [p.label, p.adc, p.bus?.join(' '), p.pwm && 'PWM', p.inputOnly && 'Input only', p.touch !== undefined && `Touch ${p.touch}`, p.usb && 'USB', p.console && `Serial ${p.console}`, p.wake && 'Deep-sleep wake', p.jtag && `JTAG ${p.jtag}`, p.strap && 'Read at boot', ...p.alt].filter(Boolean);
+  const blinkChoice = () => choice('blink', 'Blink', [[0, 'Steady'], ...BLINKS], c.blink ?? 0);
   const controls = {
-    output: () => choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value),
+    output: () => blinkChoice() + (c.blink ? '' : choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value)),
     input: () => (p.inputOnly ? '' : choice('pull', 'Internal resistor', [['up', 'Pull-up'], ['down', 'Pull-down'], ['none', 'None']], c.pull)) + choice('ext', 'Outside signal', [['open', 'Nothing'], ['high', '3.3 V'], ['low', 'Ground']], c.ext),
     pwm: () => slider('duty', 'Duty cycle', 100, 1, c.duty, show.duty(c.duty)) + `<div class="field"><label for="freq">Frequency</label><select id="freq">${Object.keys(FREQS).map(f => `<option value="${f}"${+f === c.freq ? ' selected' : ''}>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz (servo)'}</option>`).join('')}</select></div>`,
     analog: () => slider('mv', 'Voltage on the pin', 3300, 10, c.mv, show.mv(c.mv)),
-    rgb: () => choice('color', 'Colour', Object.keys(COLORS).map(k => [k, k[0].toUpperCase() + k.slice(1)]), c.color),
+    rgb: () => choice('color', 'Colour', Object.keys(COLORS).map(k => [k, k[0].toUpperCase() + k.slice(1)]), c.color) + (c.color === 'off' ? '' : blinkChoice()),
   }[c.mode]?.() ?? '';
   $('panel').innerHTML = `<h2>${p.name}</h2><p>${p.note}</p>${tags.length ? `<ul class="tags">${tags.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
 ${p.power || p.reserved ? '' : choice('mode', 'Use this pin as', modesFor(p).map(m => [m, modeName(p, m)]), c.mode)}${controls}<div id="wave">${wave(sel)}</div><div id="pinwarn"></div>`;
@@ -269,6 +272,7 @@ document.addEventListener('click', e => {
     drawPins();
   } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0]; change(n); }
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
+  else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
   else if (btn.id === 'detect') openFinder();
   else if (btn.id === 'pickport') detect();

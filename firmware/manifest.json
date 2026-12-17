@@ -11,6 +11,11 @@
    "chip": "ESP32",
    "size": 328704
   },
+  "esp32-devkit-v1/blink": {
+   "file": "8a9c09d93482e4f7.bin",
+   "chip": "ESP32",
+   "size": 328768
+  },
   "esp32-devkit-v1/i2c": {
    "file": "3d97d1c2d02ba280.bin",
    "chip": "ESP32",
@@ -25,6 +30,11 @@
    "file": "679f3d59eaf240d0.bin",
    "chip": "ESP32",
    "size": 374208
+  },
+  "esp32-devkitc-v4/blink": {
+   "file": "4966e7d10a8644eb.bin",
+   "chip": "ESP32",
+   "size": 328768
   },
   "esp32-devkitc-v4/i2c": {
    "file": "3d97d1c2d02ba280.bin",
@@ -46,6 +56,11 @@
    "chip": "ESP32",
    "size": 328704
   },
+  "esp32-cam/blink": {
+   "file": "cdf207619cfc44e5.bin",
+   "chip": "ESP32",
+   "size": 328768
+  },
   "lolin-s2-mini/mixed": {
    "file": "754e18d39a416ad8.bin",
    "chip": "ESP32-S2",
@@ -55,6 +70,11 @@
    "file": "9f988ed2a83b32cf.bin",
    "chip": "ESP32-S2",
    "size": 381296
+  },
+  "lolin-s2-mini/blink": {
+   "file": "d4464350d51e0c77.bin",
+   "chip": "ESP32-S2",
+   "size": 381328
   },
   "lolin-s2-mini/i2c": {
    "file": "c06d4062db4b19c5.bin",
@@ -76,6 +96,11 @@
    "chip": "ESP32-S3",
    "size": 349440
   },
+  "esp32-s3-devkitc-1/blink": {
+   "file": "72d9c10fe322d36a.bin",
+   "chip": "ESP32-S3",
+   "size": 349504
+  },
   "esp32-s3-devkitc-1/i2c": {
    "file": "ebced623180d0237.bin",
    "chip": "ESP32-S3",
@@ -95,6 +120,11 @@
    "file": "e799a3753af5cb6c.bin",
    "chip": "ESP32-S3",
    "size": 364864
+  },
+  "xiao-esp32s3/blink": {
+   "file": "e42d086415ca0176.bin",
+   "chip": "ESP32-S3",
+   "size": 364896
   },
   "xiao-esp32s3/i2c": {
    "file": "a58c3ce1104c787f.bin",
@@ -116,6 +146,11 @@
    "chip": "ESP32-C3",
    "size": 374448
   },
+  "esp32-c3-supermini/blink": {
+   "file": "3915ab9e1ea9a7ca.bin",
+   "chip": "ESP32-C3",
+   "size": 374448
+  },
   "esp32-c3-supermini/i2c": {
    "file": "0be4287d6d9bf162.bin",
    "chip": "ESP32-C3",
@@ -130,6 +165,11 @@
    "file": "b19774618ee5d2d5.bin",
    "chip": "ESP32-C3",
    "size": 390512
+  },
+  "xiao-esp32c3/blink": {
+   "file": "cae8af685923c7dd.bin",
+   "chip": "ESP32-C3",
+   "size": 374464
   },
   "xiao-esp32c3/i2c": {
    "file": "14a06573e05d1035.bin",
@@ -151,6 +191,11 @@
    "chip": "ESP32-C3",
    "size": 346064
   },
+  "esp32-c3-devkitm-1/blink": {
+   "file": "b5f5b98ac4691a31.bin",
+   "chip": "ESP32-C3",
+   "size": 346112
+  },
   "esp32-c3-devkitm-1/i2c": {
    "file": "d2f84945868185a8.bin",
    "chip": "ESP32-C3",
@@ -171,6 +216,11 @@
    "chip": "ESP32-C6",
    "size": 322160
   },
+  "esp32-c6-devkitc-1/blink": {
+   "file": "74bbb9790582d42b.bin",
+   "chip": "ESP32-C6",
+   "size": 322224
+  },
   "esp32-c6-devkitc-1/i2c": {
    "file": "97855de709012459.bin",
    "chip": "ESP32-C6",
@@ -190,6 +240,11 @@
    "file": "2224a0d777b0bc91.bin",
    "chip": "ESP32-C6",
    "size": 338768
+  },
+  "xiao-esp32c6/blink": {
+   "file": "51c9069bde1d4b17.bin",
+   "chip": "ESP32-C6",
+   "size": 338784
   },
   "xiao-esp32c6/i2c": {
    "file": "193872962b8aeefd.bin",

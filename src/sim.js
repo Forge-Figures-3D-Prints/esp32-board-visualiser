@@ -11,6 +11,11 @@ const DEFAULTS = {
   rgb: { color: 'blue' },
 };
 
+// Outputs and RGB LEDs can blink. blink is how long each on or off lasts, in
+// ms; without it the pin is steady.
+export const BLINKS = [[500, 'Slow'], [125, 'Fast']];
+const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && BLINKS.some(([ms]) => ms === c.blink);
+
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
 export const boardOf = s => BOARDS[s.board];
 
@@ -24,6 +29,9 @@ export function presets(id) {
   const lit = led && { [led.gpio]: led.rgb ? { mode: 'rgb', color: 'blue' } : { mode: 'output', value: led.on } };
   out.mixed = ['Mixed demo', { ...(a === null ? {} : { [a]: { mode: 'analog', mv: 1650 } }), [p]: { mode: 'pwm', duty: 50, freq: 5000 }, [k]: { mode: 'input', pull: 'up', ext: 'open' }, ...lit }];
   if (lit) out.led = [led.name ?? 'Onboard LED', lit];
+  // Blinks a small LED, not the ESP32-CAM's bright flash. Boards without one blink the PWM pin, for an LED you add.
+  const small = b.leds.find(l => !/flash/i.test(l.name ?? ''));
+  out.blink = ['Blink', small ? { [small.gpio]: small.rgb ? { mode: 'rgb', color: 'blue', blink: 500 } : { mode: 'output', value: small.on, blink: 500 } } : { [p]: { mode: 'output', value: 1, blink: 500 } }];
   if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
   return out;
@@ -39,10 +47,11 @@ export function level(s, id) {
   const c = s.run === 'normal' ? cfgOf(s, p.gpio) : { mode: 'off' };
   const high = { v: 1, text: 'High', kind: 'high' }, low = { v: 0, text: 'Low', kind: 'low' };
   if (isBoot && s.boot && !['pwm', 'output'].includes(c.mode)) return low;
+  if (blinks(c) && c.mode === 'output') return { v: 0.5, text: 'Blinking', kind: 'pwm' };
   if (c.mode === 'output') return c.value ? high : low;
   if (c.mode === 'pwm') return { v: c.duty / 100, text: `${c.duty}%`, kind: 'pwm' };
   if (c.mode === 'analog') return { v: c.mv / 3300, text: `${(c.mv / 1000).toFixed(2)} V`, kind: 'analog' };
-  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' ? 'LED off' : 'Data', kind: 'bus' };
+  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' ? 'LED off' : blinks(c) ? 'Blinking' : 'Data', kind: 'bus' };
   if (c.mode === 'bus') return { v: null, text: 'In use', kind: 'bus' };
   if (c.mode === 'input') {
     const r = c.ext === 'open' ? c.pull : c.ext;
@@ -52,11 +61,18 @@ export function level(s, id) {
 }
 
 // How bright an onboard LED is, 0 to 1. RGB LEDs need a data signal, so plain high or low does nothing.
+// How fast an onboard LED blinks, in ms per on or off, or 0 when it doesn't.
+export function blinking(s, i = 0) {
+  const d = boardOf(s).leds[i], c = d && cfgOf(s, d.gpio);
+  return c && s.run === 'normal' && blinks(c) && led(s, i) ? c.blink : 0;
+}
+
 export function led(s, i = 0) {
   const d = boardOf(s).leds[i];
   if (!d) return 0;
   const c = cfgOf(s, d.gpio), l = level(s, String(d.gpio));
   if (d.rgb) return s.run === 'normal' && c.mode === 'rgb' && c.color !== 'off' ? 1 : 0;
+  if (s.run === 'normal' && c.mode === 'output' && blinks(c)) return 1;
   return ['output', 'pwm'].includes(c.mode) && l.v !== null ? (d.on ? l.v : 1 - l.v) : 0;
 }
 
@@ -97,7 +113,7 @@ export function warnings(s) {
 }
 
 export function sketch(s) {
-  const b = boardOf(s), { I2C, SPI, UART } = b.bus, top = [], setup = [], loop = [], pins = list(s);
+  const b = boardOf(s), { I2C, SPI, UART } = b.bus, top = [], vars = [], setup = [], loop = [], reads = [], pins = list(s);
   const use = g => g !== undefined && inBus(s, g) ? g : -1;
   if (I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL)) { top.push('#include <Wire.h>'); setup.push(`Wire.begin(${I2C.SDA}, ${I2C.SCL});  // SDA, SCL`); }
   if (SPI && inBus(s, SPI.SCK)) {
@@ -105,9 +121,22 @@ export function sketch(s) {
     setup.push(`SPI.begin(${SPI.SCK}, ${use(SPI.MISO)}, ${use(SPI.MOSI)}, ${use(SPI.SS)});  // SCK, MISO, MOSI, SS`);
   }
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) setup.push(`Serial1.begin(115200, SERIAL_8N1, ${use(UART.RX)}, ${use(UART.TX)});  // RX, TX`);
-  const read = (g, call) => loop.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
+  const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
+    const name = l && (l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : l.rgb ? 'onboard RGB LED' : 'onboard LED');
+    // A blink works out from the clock whether it should be on, so nothing else in loop() has to wait.
+    if (blinks(c) && c.mode === 'output') {
+      const [first, then] = c.value ? ['HIGH', 'LOW'] : ['LOW', 'HIGH'];
+      setup.push(`pinMode(${g}, OUTPUT);`);
+      loop.push(`digitalWrite(${g}, millis() / ${c.blink} % 2 ? ${then} : ${first});  // ${l && !l.rgb ? `${name} blinks` : `an LED wired to GPIO${g} blinks`}, ${c.blink} ms each way`);
+      continue;
+    }
+    if (blinks(c)) {
+      vars.push(`bool lit${g} = false;`);
+      loop.push(`if (millis() / ${c.blink} % 2 == lit${g}) {  // ${name} blinks ${c.color}, ${c.blink} ms each way`, `  lit${g} = !lit${g};`, `  rgbLedWrite(${g}, ${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`, '}');
+      continue;
+    }
     if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, ${c.value ? 'HIGH' : 'LOW'});${l && !l.rgb ? `  // ${l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : 'onboard LED'} ${c.value === l.on ? 'on' : 'off'}` : ''}`);
     if (c.mode === 'rgb') setup.push(`rgbLedWrite(${g}, ${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`);
     if (c.mode === 'input') { setup.push(`pinMode(${g}, ${{ up: 'INPUT_PULLUP', down: 'INPUT_PULLDOWN', none: 'INPUT' }[c.pull]});`); read(g, `digitalRead(${g})`); }
@@ -117,9 +146,14 @@ export function sketch(s) {
     }
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
-  if (loop.length) { setup.unshift('Serial.begin(115200);'); loop.push('delay(500);'); }
+  if (reads.length) {
+    setup.unshift('Serial.begin(115200);');
+    // With something blinking, print on a timer instead of pausing the whole loop.
+    if (loop.length) { vars.push('unsigned long printed = 0;'); loop.push('if (millis() - printed >= 500) {', '  printed = millis();', ...reads.map(r => `  ${r}`), '}'); }
+    else loop.push(...reads, 'delay(500);');
+  }
   const body = a => a.map(l => `  ${l}`).join('\n');
-  return `${top.length ? top.join('\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;
+  return `${top.length ? top.join('\n') + '\n\n' : ''}${vars.length ? vars.join('\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;
 }
 
 // Saved state comes from localStorage, so keep only what the simulator understands.
@@ -134,6 +168,7 @@ export function restore(raw, board = DEFAULT) {
     if (!Object.hasOwn(pins, g) || !modesFor(pins[g]).includes(c?.mode)) continue;
     const d = configure(c.mode, pins[g]);
     for (const k in d) if (k !== 'mode' && ok[k](c[k]) && !(k === 'pull' && pins[g].inputOnly)) d[k] = c[k];
+    if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
     out.cfg[g] = d;
   }
   return out;

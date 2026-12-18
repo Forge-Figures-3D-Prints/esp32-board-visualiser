@@ -2,7 +2,7 @@
 // menus, the message that pops up after a change, and keeping a pin in view.
 import { $ } from './state.js';
 
-const TABS = { build: 'build', pin: 'pin', wiring: 'wiring', code: 'code-tab' };
+const TABS = { build: 'build', pin: 'pin', wiring: 'wiring', code: 'code-tab', monitor: 'monitor' };
 const phone = matchMedia('(max-width:899.98px)'), still = matchMedia('(prefers-reduced-motion:reduce)');
 export const isPhone = () => phone.matches;
 export const glide = () => still.matches ? 'auto' : 'smooth';
@@ -14,7 +14,7 @@ export function setSize(z) {
   $('panel').dataset.size = document.documentElement.dataset.sheet = z;
   $('handle').setAttribute('aria-label', z === 'full' ? 'Make this panel smaller' : 'Make this panel bigger');
 }
-export function openTab(name, z = ['wiring', 'code'].includes(name) ? 'full' : 'half') {
+export function openTab(name, z = ['wiring', 'code', 'monitor'].includes(name) ? 'full' : 'half') {
   if (name !== tab) $('body').scrollTop = 0;
   tab = name;
   for (const [k, id] of Object.entries(TABS)) {
@@ -33,8 +33,8 @@ $('tabs').addEventListener('click', e => {
   else openTab(name);
 });
 $('tabs').addEventListener('keydown', e => {
-  const names = Object.keys(TABS), i = names.indexOf(tab);
-  const to = { ArrowRight: names[(i + 1) % 4], ArrowLeft: names[(i + 3) % 4], Home: names[0], End: names[3] }[e.key];
+  const names = Object.keys(TABS).filter(k => !$(`tab-${k}`).hidden), n = names.length, i = names.indexOf(tab);
+  const to = { ArrowRight: names[(i + 1) % n], ArrowLeft: names[(i + n - 1) % n], Home: names[0], End: names[n - 1] }[e.key];
   if (!to) return;
   e.preventDefault();
   openTab(to);

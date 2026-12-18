@@ -75,11 +75,11 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 
 #panel{position:sticky;top:12px;display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 152px);min-height:420px;max-height:860px;background:var(--paper);border:1px solid var(--line);border-radius:4px}
 #handle{display:none}
-#tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);padding:0 8px}
+#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--line);padding:0 8px}
 #tabs button{border:0;border-radius:0;min-height:52px;padding:8px 4px;position:relative}#tabs button[aria-selected=true]{font-weight:600}#tabs button[aria-selected=true]::after{content:"";position:absolute;inset:auto 8px -1px;height:3px;background:var(--ink)}
 .count{display:inline-block;min-width:20px;padding:0 5px;border-radius:10px;background:#ffd21f;color:#111;font:700 13px/20px Inter,system-ui,sans-serif}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--blue)}
 #body{overflow-y:auto;overscroll-behavior:contain;padding:24px;scroll-padding:16px}#body:focus{outline:none}
-[role=tabpanel],#codeview,#adding,#have{display:grid;gap:18px;align-content:start;grid-template-columns:minmax(0,1fr)}#build{gap:28px}#adding,#have{gap:12px}[role=tabpanel][hidden],#codeview[hidden],#adding[hidden],#have[hidden]{display:none}
+[role=tabpanel],#adding,#have{display:grid;gap:18px;align-content:start;grid-template-columns:minmax(0,1fr)}#build{gap:28px}#adding,#have{gap:12px}[role=tabpanel][hidden],#adding[hidden],#have[hidden]{display:none}
 #body h2{font-size:24px}#pin h2{font-size:32px;margin-bottom:8px}#pin h2 small{font-size:18px;opacity:.75}#body h3{font:700 18px/1.2 Syne,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
 #used,#catalogue,.plain{list-style:none;margin:0;padding:0}#used li,#catalogue li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line)}#used li:last-child,#catalogue li:last-child{border-bottom:1px solid var(--line)}
 .item{display:grid;justify-items:start;text-align:start;flex:1;border:0;padding:0;line-height:1.35}button.item:hover b{text-decoration:underline;text-underline-offset:3px}.item b{font-weight:600}.item span{font-size:14px;font-weight:400;opacity:.8}#used li>button:last-child,#catalogue li>button{flex:none}
@@ -114,6 +114,8 @@ dialog[open]{display:grid;gap:18px}#finding{display:grid;gap:12px}.found a{borde
 .labelled .pin{gap:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+/* Before anything has been printed, the Monitor tab is just Connect. */
+#monitor:has(#monout:empty):has(#monstop[hidden]) :is(#monclear,#monscroll,#moncharts,#monout){display:none}
 /* Shared setups, names for pins, charts and I2C matches in the serial monitor. */
 #shared{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--line);border-radius:4px;padding:10px 14px}#shared[hidden]{display:none}#shared button{flex:none}
 input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-serif;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:4px;min-height:44px;padding:8px 12px;width:100%}
@@ -152,7 +154,7 @@ header{padding-top:8px}#brand{padding-bottom:8px}#brand a{font-size:18px;gap:8px
 #panel{position:fixed;z-index:10;inset:auto 0 0;top:auto;height:45vh;height:45dvh;min-height:0;max-height:none;grid-template-rows:auto minmax(0,1fr) auto;border-width:1.5px 0 0;border-radius:12px 12px 0 0;box-shadow:0 -6px 20px rgb(0 0 0/.14);transition:height .2s;padding-bottom:env(safe-area-inset-bottom)}
 #panel[data-size=full]{height:calc(100vh - 56px);height:calc(100dvh - 56px)}#panel[data-size=closed]{height:auto;grid-template-rows:auto}#panel[data-size=closed] :is(#body,#handle){display:none}
 #handle{position:relative;display:grid;place-items:center;border:0;min-height:28px;padding:0}#handle::after{content:'';position:absolute;inset:-14px 0 -2px}#handle span{width:44px;height:5px;border-radius:3px;background:var(--ink);opacity:.35}
-#tabs{order:3;border:0;border-top:1px solid var(--line)}#tabs button{min-height:56px}#tabs button[aria-selected=true]::after{inset:-1px 8px auto}
+#tabs{order:3;border:0;border-top:1px solid var(--line)}#tabs button{min-height:56px;padding-inline:0}#tab-monitor .dot{position:absolute;top:8px;right:8px}#tabs button[aria-selected=true]::after{inset:-1px 8px auto}
 #body{padding:8px 16px 20px}
 footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-bottom:88px}
 #toast{bottom:72px;width:calc(100vw - 32px);justify-content:space-between}

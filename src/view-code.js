@@ -18,7 +18,6 @@ onDraw('code', () => {
   $('libs').hidden = !needs();
   $('libs').textContent = needs();
 });
-$('monline').hidden = !navigator.serial;
 $('nomon').hidden = !!navigator.serial;
 
 // Writes an example straight to the board where that's possible. Anything else gets the steps.

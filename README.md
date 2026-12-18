@@ -8,12 +8,13 @@
 
 **Try it: [esp32visualiser.forgeandfigures.co.za](https://esp32visualiser.forgeandfigures.co.za)**
 
-A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel with four tabs (on a phone, a sheet at the bottom of the screen):
+A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel with tabs (on a phone, a sheet at the bottom of the screen):
 
 - **Build**: add parts one at a time, or start from an example. The page picks the pins.
 - **Pin**: what the pin you tapped can do, and how it's used: output (steady or blinking), input, PWM, analog or bus.
 - **Wiring**: anything to fix, then each wire to connect, with a box to tick as you go.
-- **Code**: the matching Arduino sketch or ESPHome file, and the serial monitor.
+- **Code**: the matching Arduino sketch or ESPHome file.
+- **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
 It is a simulation: nothing you set changes a real board.
 
@@ -29,7 +30,7 @@ These parts use real hardware, all in Chrome or Edge on a computer:
 - Every pin has a colour for what it’s for, on its pad and label, with a key under the board: red power, black ground, green easiest to use, blue I2C, SPI or UART, yellow take care, white everything else. The rules are in `pinColor` in `src/boards.js`.
 - Parts mark the pins to connect on the board, with what each goes to, and flash them for 5 seconds when one is added or you press “Show these pins on the board” on the Wiring tab. With reduced motion on, they are marked without flashing.
 - The VEML7700 part reads a VEML7700 light sensor over I2C and prints the light level in lux once a second. It talks to the sensor directly, so it needs no library. It uses gain 1/8 and 100 ms, which Vishay rates at 0.5376 lux per count, with Vishay’s correction formula. Boards without I2C pins (the ESP32-CAM) don’t offer it.
-- “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, a scan of the I2C bus every 3 seconds when I2C is in use (or the light level with the VEML7700 example), a list of nearby Wi-Fi networks and their signal strength every 5 seconds when the Wi-Fi scan is on, “ON” or “OFF” each time the D4184 example switches, or else once a second a “Running: …” line saying what it’s doing.
+- The “Monitor” tab shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, a scan of the I2C bus every 3 seconds when I2C is in use (or the light level with the VEML7700 example), a list of nearby Wi-Fi networks and their signal strength every 5 seconds when the Wi-Fi scan is on, “ON” or “OFF” each time the D4184 example switches, or else once a second a “Running: …” line saying what it’s doing.
 - The serial monitor charts the numbers a board prints over the last two minutes, one small chart per reading: what the examples print, and the `name: value` lines most other sketches use. A Wi-Fi or Bluetooth scan can list dozens, so it charts the strongest six. When an I2C scan finds something, it says what is probably at that address. Addresses are shared between parts, so `src/i2c.js` lists likely matches, never a certain one.
 
 These work anywhere, with no board:

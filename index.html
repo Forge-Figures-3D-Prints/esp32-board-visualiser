@@ -51,7 +51,7 @@
   <section id="panel" aria-label="Your setup" data-size="half">
     <button id="handle"><span aria-hidden="true"></span></button>
     <div id="tabs" role="tablist" aria-label="Steps">
-      <button role="tab" id="tab-build" aria-controls="build">Build</button><button role="tab" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" id="tab-code" aria-controls="code-tab">Code</button>
+      <button role="tab" id="tab-build" aria-controls="build">Build</button><button role="tab" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" id="tab-code" aria-controls="code-tab">Code</button><button role="tab" id="tab-monitor" aria-controls="monitor" hidden>Monitor</button>
     </div>
     <div id="body" tabindex="-1">
       <div role="tabpanel" id="build" aria-labelledby="tab-build">
@@ -67,24 +67,19 @@
       <div role="tabpanel" id="pin" aria-labelledby="tab-pin" hidden></div>
       <div role="tabpanel" id="wiring" aria-labelledby="tab-wiring" hidden></div>
       <div role="tabpanel" id="code-tab" aria-labelledby="tab-code" hidden>
-        <div id="codeview">
-          <div class="chips switch" role="group" aria-label="Kind of code"><button data-code="arduino" aria-pressed="true">Arduino</button><button data-code="esphome" aria-pressed="false">ESPHome</button></div>
-          <p class="note" id="libs" hidden></p>
-          <div class="chips"><button id="put" class="main">Put this on my board</button><button id="copy">Copy</button></div>
-          <pre tabindex="0" aria-label="Code for this setup"><code id="code"></code></pre>
-          <p id="monline"><button class="quiet" id="monopen">Open the serial monitor</button> <span>to see what your board prints.</span></p>
-          <p class="small" id="nomon" hidden>To see what a board prints, or write an example to one, open this page in Chrome or Edge on a computer.</p>
-        </div>
-        <section id="monitor" aria-labelledby="monitortitle" hidden>
-    <button class="quiet" id="monback">← Back to the code</button>
-    <h2 id="monitortitle">Serial monitor</h2>
-    <div class="chips"><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="moncharts" aria-pressed="true">Charts</button><button id="monconnect">Connect</button><button id="monstop">Disconnect</button></div>
-    <p class="small" id="monstate" role="status"></p>
-    <p class="small" id="monhint" hidden>Nothing showing yet? Every example prints something within 10 seconds. On a board with two USB ports, use the one you flashed it through.</p>
-    <div id="i2c" hidden></div>
-    <div id="charts"></div>
-    <pre id="monout" tabindex="0"></pre>
-</section>
+        <div class="chips switch" role="group" aria-label="Kind of code"><button data-code="arduino" aria-pressed="true">Arduino</button><button data-code="esphome" aria-pressed="false">ESPHome</button></div>
+        <p class="note" id="libs" hidden></p>
+        <div class="chips"><button id="put" class="main">Put this on my board</button><button id="copy">Copy</button></div>
+        <pre tabindex="0" aria-label="Code for this setup"><code id="code"></code></pre>
+        <p class="small" id="nomon" hidden>To see what a board prints, or write an example to one, open this page in Chrome or Edge on a computer.</p>
+      </div>
+      <div role="tabpanel" id="monitor" aria-labelledby="tab-monitor" hidden>
+        <div><h2>Serial monitor</h2><p id="monstate" role="status">Shows what your board prints. Plug it in by USB, then choose Connect.</p></div>
+        <div class="chips"><button id="monconnect" class="main">Connect</button><button id="monstop" hidden>Disconnect</button><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="moncharts" aria-pressed="true">Charts</button></div>
+        <p class="small" id="monhint" hidden>Nothing showing yet? Every example prints something within 10 seconds. On a board with two USB ports, use the one you flashed it through.</p>
+        <div id="i2c" hidden></div>
+        <div id="charts"></div>
+        <pre id="monout" tabindex="0" aria-label="What the board prints"></pre>
       </div>
     </div>
   </section>

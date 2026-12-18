@@ -183,8 +183,8 @@ function monState(s) {
   clearTimeout(quiet);
   if (s === 'connected') quiet = setTimeout(() => { $('monhint').hidden = false; }, 4000);
   if (!live(s)) mon = null;
-  // A dot on the Code tab while it's connected, since it keeps running behind the other tabs.
-  $('tab-code').innerHTML = `Code${live(s) ? ' <span class="dot"></span><span class="sr">, serial monitor connected</span>' : ''}`;
+  // A dot on the tab while it's connected, since it keeps running behind the other tabs.
+  $('tab-monitor').innerHTML = `Monitor${live(s) ? ' <span class="dot"></span><span class="sr">, connected</span>' : ''}`;
 }
 function monSay(t) {
   const out = $('monout');
@@ -196,13 +196,8 @@ function monSay(t) {
   if (out.textContent.length > KEEP) out.textContent = out.textContent.slice(-KEEP / 2);
   if ($('monscroll').getAttribute('aria-pressed') === 'true') out.scrollTop = out.scrollHeight;
 }
-function showMonitor() {
-  openTab('code');
-  $('codeview').hidden = true;
-  $('monitor').hidden = false;
-  $('body').scrollTop = 0;
-}
-function hideMonitor() { $('monitor').hidden = true; $('codeview').hidden = false; $('monopen').focus(); }
+// The tab is only there in browsers that can reach a board.
+$('tab-monitor').hidden = !navigator.serial;
 async function stopMonitor() {
   const m = mon;
   if (!m) return;
@@ -214,18 +209,12 @@ async function stopMonitor() {
 }
 async function startMonitor(port) {
   await stopMonitor();
-  showMonitor();
+  openTab('monitor');
   const id = ++run;
   $('monhint').hidden = true;
   mon = monitor(port, { say: t => id === run && monSay(t), state: s => id === run && monState(s) });
 }
 async function connectMonitor() {
-  showMonitor();
-  if (!navigator.serial) {
-    $('monstate').textContent = 'This browser can’t read USB boards. Open this page in Chrome or Edge on a computer.';
-    $('monconnect').hidden = $('monstop').hidden = true;
-    return;
-  }
   if (mon) return;
   if (flashing || reading) { $('monstate').textContent = 'The board is busy. Try again once it has finished.'; return; }
   const port = await choosePort((...t) => { $('monstate').textContent = t.join(' '); });
@@ -242,8 +231,7 @@ document.addEventListener('click', e => {
   else if (btn.id === 'hideplugged') plugged();
   else if (btn.id === 'flashport') flash();
   else if (btn.id === 'flashmon') { $('flasher').close(); if (flashed) startMonitor(flashed); }
-  else if (btn.id === 'monopen' || btn.id === 'monconnect') connectMonitor();
-  else if (btn.id === 'monback') hideMonitor();
+  else if (btn.id === 'monconnect') connectMonitor();
   else if (btn.id === 'monstop') stopMonitor();
   else if (btn.id === 'monclear') { $('monout').textContent = ''; numbers.clear(); drawCharts(); showI2C([]); }
   else if (btn.id === 'moncharts') { flip(btn); drawCharts(); }

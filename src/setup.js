@@ -6,21 +6,22 @@
 // A step is 8 bytes: what to do, which pin, then three numbers, a, b and c.
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
-import { COLORS, FREQS, blinks, boardOf, compose, inBus, list, switches } from './sim.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, inBus, linkOf, list, onLow, switches } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15 };
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
 export const ORDERS = [undefined, 'RGB']; // RGB LED colour orders, with the usual one first
-export const MAX_STEPS = 64, MAX_TEXT = 1000;
+export const MAX_STEPS = 96, MAX_TEXT = 1000;
 // Where the setup goes: the start of the data partition in the “Huge APP” layout.
 export const SETUP_AT = 0x310000;
 const NONE = 0xffff;
+export const LINKED = 0xffff; // in place of how often an RGB LED blinks: something else switches it
 
 // The steps in a setup, in the order its sketch does them.
 export function steps(s) {
-  const b = boardOf(s), { I2C, SPI, UART } = b.bus, out = [], use = g => g !== undefined && inBus(s, g) ? g : NONE;
+  const b = boardOf(s), { I2C, SPI, UART } = b.bus, out = [], at = new Map(), pairs = new Set(), use = g => g !== undefined && inBus(s, g) ? g : NONE;
   const add = (op, pin = 0, a = 0, bb = 0, c = 0) => out.push([STEP[op], pin, a, bb, c]);
   const i2c = I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL);
   if (i2c) add('i2c', I2C.SDA, I2C.SCL);
@@ -28,15 +29,24 @@ export function steps(s) {
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) add('uart', 0, use(UART.RX), use(UART.TX));
   for (const [g, c] of list(s)) {
     const l = b.pins[g].led, every = blinks(c) ? c.blink : 0;
+    at.set(g, out.length);
     if (c.part === 'dht22') add('dht22', g);
     else if (switches(c)) add('load', g, 0, every);
     else if (c.mode === 'output') add('output', g, c.value, every);
     else if (c.mode === 'rgb') {
       const [r, gr, bl] = COLORS[c.color], order = b.leds.find(x => x.rgb && x.gpio === g)?.order;
-      for (const pin of [g, ...(l?.also !== undefined && (s.cfg[l.also]?.mode ?? 'off') === 'off' ? [l.also] : [])]) add('rgb', pin, r << 8 | gr, bl << 8 | ORDERS.indexOf(order), every);
+      for (const pin of [g, ...(l?.also !== undefined && (s.cfg[l.also]?.mode ?? 'off') === 'off' ? [l.also] : [])]) add('rgb', pin, r << 8 | gr, bl << 8 | ORDERS.indexOf(order), linkOf(s, g) ? LINKED : every);
+      if (out.length - at.get(g) > 1) pairs.add(g);
     } else if (c.mode === 'input') add('input', g, ['none', 'up', 'down'].indexOf(c.pull));
     else if (c.mode === 'pwm') add('pwm', g, c.freq, FREQS[c.freq], Math.round(c.duty / 100 * (2 ** FREQS[c.freq] - 1)));
     else if (c.mode === 'analog') add('analog', g);
+  }
+  // Each input that controls something, then what it controls: the step that sets
+  // that output up, 1 to toggle plus 2 if the next step is the same LED, and how long it stays on.
+  for (const [by, outs] of controls(s)) {
+    add('control', by, onLow(s.cfg[by]) ? 1 : 0);
+    const i = out.length - 1;
+    for (const [g, l] of outs) add('link', at.get(g), (l.toggle ? 1 : 0) | (pairs.has(g) ? 2 : 0), l.stay, i);
   }
   if (s.wifi) add('wifi');
   if (s.ble && b.c.ble) add('ble');

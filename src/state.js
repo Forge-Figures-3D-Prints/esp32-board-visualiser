@@ -2,7 +2,7 @@
 // opens and when the setup changes, so nothing here knows about the page.
 import { BOARDS, DEFAULT } from './boards.js';
 import { pathFor, idFromPath } from './page.js';
-import { restore } from './sim.js';
+import { restore, tidy } from './sim.js';
 import { fromHash, isShared } from './share.js';
 
 export const $ = id => document.getElementById(id);
@@ -29,7 +29,7 @@ export function save() {
   saves.forEach(f => f());
 }
 export function remember() { app.past.push(structuredClone(app.s)); if (app.past.length > 50) app.past.shift(); }
-export function change(next) { remember(); app.s = next; save(); draw(); }
+export function change(next) { remember(); app.s = tidy(next); save(); draw(); }
 export function undo() {
   if (app.sent) return unshare();
   if (!app.past.length) return;

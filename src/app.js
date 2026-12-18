@@ -5,7 +5,7 @@ import { ABOUT } from './about.js';
 import { boardList, docs, esc, idFromPath, items, meta, pathFor, specsHtml } from './page.js';
 import { PARTS, partsOf } from './parts.js';
 import { moveSetup } from './pick.js';
-import { connections, wiring } from './sim.js';
+import { connections, linkLines, wiring } from './sim.js';
 import { isShared, toHash } from './share.js';
 import { cardHtml } from './card.js';
 import { $, app, cfg, change, current, go, isEmpty, onDraw, onOpen, open, undo, unshare } from './state.js';
@@ -84,7 +84,7 @@ async function share() {
 // Prints a one-page pinout of this board with what each pin is used for.
 function printCard() {
   const { b, pins, s } = app;
-  $('card').innerHTML = cardHtml(b, s, { use: id => modeName(pins[id], cfg(id).mode), url: location.host + pathFor(b.id), notes: wiring(s).map(([, t]) => t) });
+  $('card').innerHTML = cardHtml(b, s, { use: id => modeName(pins[id], cfg(id).mode), url: location.host + pathFor(b.id), notes: [...linkLines(s).map(esc), ...wiring(s).map(([, t]) => t)] });
   document.documentElement.classList.add('printing');
   const ready = $('card').querySelector('img').decode().catch(() => {});
   ready.then(() => print());

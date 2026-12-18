@@ -2,7 +2,7 @@
 // a setup goes on a different board.
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
-import { modesFor } from './sim.js';
+import { linkOf, modesFor, tidy } from './sim.js';
 
 // Lower is better. Easy pins cost nothing; pins with another job cost more, and
 // the ones that can stop the board starting or uploading cost the most. The UART
@@ -66,9 +66,10 @@ export function moveSetup(s, to) {
     } else if (p.led && ['output', 'rgb'].includes(c.mode) && !c.part) {
       // Prefer the same kind of LED, but never swap a small LED for the ESP32-CAM's bright flash.
       const l = b.leds.find(x => !!x.rgb === (c.mode === 'rgb') && !/flash/i.test(x.name ?? '')) ?? b.leds.find(x => !/flash/i.test(x.name ?? ''));
-      const lit = c.mode === 'rgb' ? c.color !== 'off' : c.blink || c.value === p.led.on, keep = { ...(c.blink ? { blink: c.blink } : {}), ...(c.label ? { label: c.label } : {}) };
+      const linked = !!linkOf(s, g), { by, toggle, stay } = c;
+      const lit = !linked && (c.mode === 'rgb' ? c.color !== 'off' : c.blink || c.value === p.led.on), keep = { ...(c.blink ? { blink: c.blink } : {}), ...(linked ? { by, toggle, stay } : {}), ...(c.label ? { label: c.label } : {}) };
       if (!l || taken.has(String(l.gpio))) later.push([g, { mode: 'output', value: lit ? 1 : 0, ...keep }, `${l ? 'The onboard LED’s pin is already in use here' : 'This board has no LED you can control'}, so add one to this pin.`]);
-      else if (l.rgb) put(g, l.gpio, { mode: 'rgb', color: c.color ?? (lit ? 'blue' : 'off'), ...keep }, c.mode === 'rgb' ? '' : 'The onboard LED is an RGB one here.');
+      else if (l.rgb) put(g, l.gpio, { mode: 'rgb', color: c.color ?? (lit || linked ? 'blue' : 'off'), ...keep }, c.mode === 'rgb' ? '' : 'The onboard LED is an RGB one here.');
       else put(g, l.gpio, { mode: 'output', value: lit ? l.on : 1 - l.on, ...keep }, c.mode === 'rgb' ? 'The onboard LED here has one colour.' : '');
     } else later.push([g, { ...c }, '']);
   }
@@ -81,9 +82,15 @@ export function moveSetup(s, to) {
     if (b.pins[id].inputOnly && c.mode === 'input') c.pull = 'none';
     put(g, id, c, note || (b.pins[id].strap || b.pins[id].led || b.pins[id].console || b.pins[id].usb ? b.pins[id].note : ''));
   }
+  // What controls each output moves with it. tidy() drops a link whose input couldn't move.
+  for (const x of changes) if (x.to && cfg[x.to].by !== undefined) {
+    const input = changes.find(y => y.from === String(cfg[x.to].by))?.to;
+    cfg[x.to] = { ...cfg[x.to], by: input ? +input : undefined };
+    if (!input) x.note = `Nothing controls it now. ${x.note}`.trim();
+  }
   const ble = s.ble && !!b.c.ble;
   if (s.ble && !ble) changes.push({ from: 'Bluetooth', to: null, note: `The ${b.chip} has no Bluetooth.` });
   // Parts on a bus that isn't there have nowhere to go; partsOf names them.
   const lost = changes.filter(x => !x.to && s.cfg[x.from]).flatMap(x => partsOf(s.cfg[x.from])).map(k => PARTS[k].name);
-  return { s: { board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble }, changes, lost };
+  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble }), changes, lost };
 }

@@ -2,7 +2,8 @@
 // the #, which browsers never send to a server:
 //   #pins=3.pwm.50.5000_8.output.0.b500&scan=wifi
 // Each pin is its number, its mode, then that mode's settings in DEFAULTS order,
-// then any extras: b = blink, p = part, n = the name someone gave it.
+// then any extras: b = blink, p = part, n = the name someone gave it, c = the GPIO
+// that controls it, with t to toggle or s and how many seconds it stays on: c5t, c5s30.
 import { DEFAULTS, restore } from './sim.js';
 
 // . and _ separate things here, and encodeURIComponent leaves them alone.
@@ -10,7 +11,7 @@ const text = t => encodeURIComponent(t).replace(/[._]/g, c => c === '.' ? '%2E' 
 
 export function toHash(s) {
   const pins = Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [g, c.mode, ...Object.keys(DEFAULTS[c.mode]).map(k => c[k]),
-    ...(c.blink ? [`b${c.blink}`] : []), ...(c.part ? [`p${c.part}`] : []), ...(c.label ? [`n${text(c.label)}`] : [])].join('.'));
+    ...(c.blink ? [`b${c.blink}`] : []), ...(c.by === undefined ? [] : [`c${c.by}${c.toggle ? 't' : c.stay ? `s${c.stay}` : ''}`]), ...(c.part ? [`p${c.part}`] : []), ...(c.label ? [`n${text(c.label)}`] : [])].join('.'));
   const scan = [s.wifi && 'wifi', s.ble && 'ble'].filter(Boolean);
   return `#pins=${pins.join('_')}${scan.length ? `&scan=${scan.join('.')}` : ''}`;
 }
@@ -31,6 +32,8 @@ export function fromHash(hash, board) {
     for (const x of rest) {
       if (x[0] === 'b') c.blink = num(x.slice(1));
       if (x[0] === 'p') c.part = x.slice(1);
+      const by = x.match(/^c(\d+)(?:(t)|s(\d+))?$/);
+      if (by) { c.by = +by[1]; if (by[2]) c.toggle = true; if (by[3]) c.stay = +by[3]; }
       if (x[0] === 'n') try { c.label = decodeURIComponent(x.slice(1)); } catch { /* a damaged name is left out */ }
     }
     cfg[g] = c;

@@ -21,6 +21,74 @@ export const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'of
 // how to wire it. The sketch for a D4184 also reports each switch.
 export const switches = c => c.part === 'd4184' && blinks(c);
 
+// A button, switch or motion sensor can control an output or an RGB LED. The
+// output's pin holds the link: by is the input's GPIO, then either toggle (each
+// press switches it) or stay (how many seconds it stays on afterwards, if any).
+// Its value is then the level that means off. What's on just now is in s.on, by
+// GPIO, which isn't saved: an output that was toggled on, or is still staying on.
+export const STAYS = [5, 30, 60, 300, 900];
+export const canControl = c => c?.mode === 'input' && c.part !== 'dht22';
+export const canBeControlled = c => c?.mode === 'output' || (c?.mode === 'rgb' && c.color !== 'off');
+export const linkOf = (s, g) => { const c = s.cfg[g]; return canBeControlled(c) && c.by !== undefined && canControl(s.cfg[c.by]) ? { by: c.by, toggle: !!c.toggle, stay: c.stay ?? 0 } : null; };
+// An input with a pull-up is on when it's connected to GND. Any other is on at 3.3 V.
+export const onLow = c => c.pull === 'up';
+export function active(s, g) {
+  const { v } = level(s, String(g));
+  return v !== null && v === (onLow(cfgOf(s, g)) ? 0 : 1);
+}
+const isOn = (s, g) => { const l = linkOf(s, g); return s.run === 'normal' && !!l && (!!s.on?.[g] || (!l.toggle && active(s, l.by))); };
+// What the links do when a setup's inputs change from how they were in before.
+export function react(before, s) {
+  const on = { ...s.on };
+  for (const [g] of list(s)) {
+    const l = linkOf(s, g);
+    if (!l) continue;
+    const was = active(before, l.by), is = active(s, l.by);
+    if (l.toggle) { if (is && !was) on[g] = !on[g]; } else if (is) on[g] = false; else if (was && l.stay) on[g] = true;
+  }
+  return { ...s, on };
+}
+// Presses or lets go of a button, or changes what a switch or sensor says.
+export const signal = (s, g, ext) => react(s, { ...s, cfg: { ...s.cfg, [g]: { ...s.cfg[g], ext } } });
+export const press = (s, g, down) => { const c = s.cfg[g]; return signal(s, g, down ? onLow(c) ? 'low' : 'high' : c.pull === 'none' ? 'low' : 'open'); };
+// Links an output to an input, or with no input sets it free. A relay keeps the level that means off.
+export function link(s, g, by, how = {}) {
+  const { by: _, toggle, stay, blink, ...c } = s.cfg[g], l = boardOf(s).pins[g].led, on = { ...s.on };
+  delete on[g];
+  if (by === null) return { ...s, on, cfg: { ...s.cfg, [g]: c } };
+  if (c.mode === 'output' && s.cfg[g].by === undefined && c.part !== 'relay') c.value = l && !l.rgb ? 1 - l.on : 0;
+  return { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
+}
+// What people expect: a button switches something with each press, and a sensor or switch is followed.
+export const usual = c => ['button', 'touch'].includes(c.part) ? { toggle: true } : {};
+// Drops links to inputs that aren't there any more, and anything a link rules out.
+export function tidy(s) {
+  const cfg = {};
+  for (const [g, c] of Object.entries(s.cfg)) {
+    const { by, toggle, stay, ...rest } = c, l = linkOf(s, g);
+    if (!l) { cfg[g] = rest; continue; }
+    delete rest.blink;
+    cfg[g] = { ...rest, by, ...(toggle === true ? { toggle } : STAYS.includes(stay) ? { stay } : {}) };
+  }
+  return { ...s, cfg };
+}
+export const partOrPin = (s, g) => { const c = s.cfg[g], l = boardOf(s).pins[g].led; return c.label ?? PARTS[c.part]?.name ?? l?.name ?? (l ? l.rgb ? 'RGB LED' : 'Onboard LED' : null); };
+// The same in a sentence: the name someone gave it, “the relay”, or its pin. With two alike, the pin says which.
+export function called(s, g, pin = false) {
+  const n = partOrPin(s, g);
+  if (!n) return `GPIO${g}`;
+  const twin = list(s).some(([x]) => x !== +g && partOrPin(s, x) === n);
+  return `${s.cfg[g].label ? n : `the ${n.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}`}${pin || twin ? ` on GPIO${g}` : ''}`;
+}
+export const upper = t => t[0].toUpperCase() + t.slice(1);
+export const stayText = n => n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`;
+// A link in words, such as “each press of Button on GPIO5 switches it”. It can include names from a link, so escape it.
+export function linkText(s, g) {
+  const l = linkOf(s, g);
+  return !l ? '' : l.toggle ? `${{ touch: 'each touch of', button: 'each press of' }[s.cfg[l.by].part] ?? 'each signal from'} ${called(s, l.by, true)} switches it on or off` : `on with ${called(s, l.by, true)}${l.stay ? `, then for ${stayText(l.stay)}` : ''}`;
+}
+export const linkLines = s => list(s).filter(([g]) => linkOf(s, g)).map(([g]) => `${upper(called(s, g, true))}: ${linkText(s, g)}`);
+
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
 export const boardOf = s => BOARDS[s.board];
 
@@ -70,10 +138,11 @@ export function level(s, id) {
   const high = { v: 1, text: 'High', kind: 'high' }, low = { v: 0, text: 'Low', kind: 'low' };
   if (isBoot && s.boot && !['pwm', 'output'].includes(c.mode)) return low;
   if (blinks(c) && c.mode === 'output') return { v: 0.5, text: 'Blinking', kind: 'pwm' };
+  if (c.mode === 'output' && linkOf(s, p.gpio)) return isOn(s, p.gpio) ? { ...(c.value ? low : high), text: 'On' } : { ...(c.value ? high : low), text: 'Off' };
   if (c.mode === 'output') return c.value ? high : low;
   if (c.mode === 'pwm') return { v: c.duty / 100, text: `${c.duty}%`, kind: 'pwm' };
   if (c.mode === 'analog') return { v: c.mv / 3300, text: `${(c.mv / 1000).toFixed(2)} V`, kind: 'analog' };
-  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' ? 'LED off' : blinks(c) ? 'Blinking' : 'Data', kind: 'bus' };
+  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' || (linkOf(s, p.gpio) && !isOn(s, p.gpio)) ? 'LED off' : blinks(c) ? 'Blinking' : 'Data', kind: 'bus' };
   if (c.mode === 'bus') return { v: null, text: 'In use', kind: 'bus' };
   if (c.mode === 'input') {
     const r = c.ext === 'open' ? c.pull : c.ext;
@@ -93,7 +162,7 @@ export function led(s, i = 0) {
   const d = boardOf(s).leds[i];
   if (!d) return 0;
   const c = cfgOf(s, d.gpio), l = level(s, String(d.gpio));
-  if (d.rgb) return s.run === 'normal' && c.mode === 'rgb' && c.color !== 'off' ? 1 : 0;
+  if (d.rgb) return s.run === 'normal' && c.mode === 'rgb' && c.color !== 'off' && (!linkOf(s, d.gpio) || isOn(s, d.gpio)) ? 1 : 0;
   if (s.run === 'normal' && c.mode === 'output' && blinks(c)) return 1;
   return ['output', 'pwm'].includes(c.mode) && l.v !== null ? (d.on ? l.v : 1 - l.v) : 0;
 }
@@ -103,7 +172,7 @@ export function reset(s) {
   const { pin, other, bad } = boardOf(s).c.boot;
   const ext = g => cfgOf(s, g).mode === 'input' ? cfgOf(s, g).ext : 'open';
   const low = s.boot || ext(pin) === 'low';
-  return { ...s, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' };
+  return { ...s, on: {}, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' };
 }
 
 export const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
@@ -197,6 +266,11 @@ const rgbCall = (b, pin) => {
   return order ? `rgbLedWriteOrdered(${pin}, LED_COLOR_ORDER_${order}, ` : `rgbLedWrite(${pin}, `;
 };
 
+// How long an input has to stay the same before it counts, in ms.
+export const BOUNCE = 30;
+// [input, [[output, its link], ...]] for each input that controls something.
+export const controls = s => [...list(s).reduce((m, [g]) => { const l = linkOf(s, g); return l ? m.set(l.by, [...(m.get(l.by) ?? []), [g, l]]) : m; }, new Map())];
+
 // The pieces of a setup's sketch. scripts/runner.js builds the firmware that runs any
 // setup from the same functions, so the two do the same thing.
 export function compose(s) {
@@ -209,7 +283,7 @@ export function compose(s) {
   }
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) setup.push(`Serial1.begin(115200, SERIAL_8N1, ${use(UART.RX)}, ${use(UART.TX)});  // RX, TX`);
   const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
-  const dht = [];
+  const dht = [], turns = [];
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
     if (c.part === 'dht22') {
@@ -237,6 +311,22 @@ export function compose(s) {
     // Some boards moved their RGB LED between versions, so send the same signal to
     // the other version's pin as well, unless that pin is in use.
     const also = c.mode === 'rgb' && l?.also !== undefined && cfgOf(s, l.also).mode === 'off' ? l.also : null;
+    // An output that something controls starts off. The rest is below, once every pin is set up.
+    if (linkOf(s, g)) {
+      const send = on => c.mode === 'rgb' ? [g, ...(also === null ? [] : [also])].map(p => `${rgbCall(b, p)}${COLORS[c.color].map(v => on && v ? `on ? ${v} : 0` : '0').join(', ')});`) : [`digitalWrite(${g}, ${on ? c.value ? 'on ? LOW : HIGH' : 'on ? HIGH : LOW' : c.value ? 'HIGH' : 'LOW'});`];
+      const what = name ? `the ${name}` : (c.part ? `the ${PARTS[c.part].name.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : `GPIO${g}`);
+      if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`);
+      setup.push(...send(false).map((l, i) => i ? l : `${l}  // ${what} off`));
+      vars.push(`bool on${g} = false;`);
+      turns.push(`// Switches ${what} on or off.
+void turn${g}(bool on) {
+  if (on == on${g}) return;
+  on${g} = on;
+${send(true).map(l => `  ${l}`).join('\n')}
+  Serial.println(on ? "GPIO${g} switched on" : "GPIO${g} switched off");
+}`);
+      continue;
+    }
     if (blinks(c)) {
       const rgb = p => `${rgbCall(b, p)}${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`;
       vars.push(`bool lit${g} = false;`);
@@ -254,7 +344,18 @@ export function compose(s) {
   }
   // Something prints regularly, so a serial monitor shows the sketch is alive:
   // pin readings, an I2C scan, a Wi-Fi or Bluetooth scan, or else a line saying what the sketch is doing.
-  const i2c = top.includes('#include <Wire.h>'), fns = [], jobs = [];
+  const i2c = top.includes('#include <Wire.h>'), fns = [...turns], jobs = [];
+  // Each input that controls something, with what it controls.
+  controls(s).forEach(([by, outs], i) => {
+    const level = onLow(s.cfg[by]) ? 'LOW' : 'HIGH';
+    vars.push(`bool active${by} = false;`, `unsigned long changed${by} = 0;`, ...outs.filter(([, l]) => l.stay).map(([g]) => `unsigned long left${g} = 0;`));
+    if (!i) setup.push('delay(10);  // lets the inputs settle');
+    setup.push(`active${by} = digitalRead(${by}) == ${level};`, ...outs.filter(([, l]) => !l.toggle).map(([g]) => `if (active${by}) turn${g}(true);`));
+    loop.push(`bool now${by} = digitalRead(${by}) == ${level};  // GPIO${by} is on when it reads ${level}`, `if (now${by} == active${by}) changed${by} = millis();`,
+      `else if (millis() - changed${by} >= ${BOUNCE}) {  // steady for ${BOUNCE} ms, so not the flicker as a button is pressed`, `  active${by} = now${by};`,
+      ...outs.flatMap(([g, l]) => l.toggle ? [`  if (active${by}) turn${g}(!on${g});  // each press switches it`] : l.stay ? [`  if (active${by}) turn${g}(true);`, `  else left${g} = millis();`] : [`  turn${g}(active${by});`]), '}',
+      ...outs.filter(([, l]) => l.stay).map(([g, l]) => `if (on${g} && !active${by} && millis() - left${g} >= ${l.stay * 1000}UL) turn${g}(false);  // stays on for ${stayText(l.stay)}`));
+  });
   if (s.wifi) {
     top.push('#include <WiFi.h>');
     vars.push('unsigned long scanStarted = 0;');
@@ -551,7 +652,8 @@ export function restore(raw, board = DEFAULT) {
     const part = cleanParts(c.part, c.mode, pins[g]);
     if (part) d.part = part;
     if (c.mode !== 'off' && cleanLabel(c.label)) d.label = cleanLabel(c.label);
+    if (Number.isInteger(c.by) && canBeControlled(d)) Object.assign(d, { by: c.by, toggle: c.toggle, stay: c.stay });
     out.cfg[g] = d;
   }
-  return out;
+  return tidy(out);
 }

@@ -13,7 +13,7 @@ import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { encode, radio } from '../src/setup.js';
-import { BLINKS, COLORS, FREQS, blank, configure, initial, modesFor, presets, restore, sketch } from '../src/sim.js';
+import { BLINKS, COLORS, FREQS, STAYS, blank, canBeControlled, canControl, configure, initial, link, modesFor, presets, restore, sketch } from '../src/sim.js';
 import { runner } from './runner.js';
 
 const run = promisify(execFile), work = mkdtempSync(join(tmpdir(), 'ff-compare-')), mock = fileURLToPath(new URL('pretend', import.meta.url));
@@ -35,6 +35,11 @@ for (const id of Object.keys(BOARDS)) {
   for (const k of Object.keys(PARTS)) { const { s } = addPart(blank(id), k); if (s) setups.push(s); }
   const full = Object.keys(PARTS).reduce((s, k) => addPart(s, k).s ?? s, blank(id));
   setups.push(full, { ...full, wifi: true, ble: !!BOARDS[id].c.ble });
+  // A button, a touch button or a motion sensor controlling each kind of output, every way.
+  for (const from of ['button', 'touch', 'pir']) for (const to of ['relay', 'led', 'd4184', 'buzzer']) for (const how of [{ toggle: true }, {}, { stay: 5 }]) {
+    const a = addPart(blank(id), from), z = addPart(a.s, to);
+    setups.push(link(z.s, z.at, a.at, how));
+  }
   for (let n = 0; n < 20; n++) {
     const cfg = {}, parts = Object.keys(PARTS);
     for (const [g, p] of Object.entries(BOARDS[id].pins)) {
@@ -42,6 +47,8 @@ for (const id of Object.keys(BOARDS)) {
       if (!mode || mode === 'off') continue;
       cfg[g] = { ...configure(mode, p), value: any([0, 1]), blink: any([undefined, ...BLINKS.map(b => b[0])]), color: any(Object.keys(COLORS)), pull: any(['up', 'down', 'none']), duty: any([0, 1, 33, 50, 100]), freq: +any(Object.keys(FREQS)), part: any([undefined, any(parts), `${any(parts)},${any(parts)}`]) };
     }
+    const inputs = Object.keys(cfg).filter(g => canControl(cfg[g]));
+    for (const c of Object.values(cfg)) if (inputs.length && canBeControlled(c)) Object.assign(c, { by: any([undefined, +any(inputs)]), ...any([{ toggle: true }, {}, { stay: any(STAYS.slice(0, 1)) }]) });
     setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]) }, id));
   }
 }

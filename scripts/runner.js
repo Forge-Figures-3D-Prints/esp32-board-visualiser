@@ -3,8 +3,8 @@
 // the same on a board as the sketch on show would. The setup is written to
 // flash beside it: src/setup.js describes the layout.
 import { BOARDS } from '../src/boards.js';
-import { DEVICES, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
-import { blank, compose } from '../src/sim.js';
+import { DEVICES, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
+import { BOUNCE, blank, compose } from '../src/sim.js';
 
 // Every function a chip's firmware needs, with the globals they use.
 export function runner(chip, radio) {
@@ -28,6 +28,7 @@ struct Job { unsigned long every, last; void (*run)(); };
 
 Step steps[${MAX_STEPS}];
 bool lit[${MAX_STEPS}];
+unsigned long since[${MAX_STEPS}];
 DHT *dhts[${MAX_STEPS}];
 int count = 0, jobCount = 0, busSDA = -1, busSCL = -1;
 bool busy = false;
@@ -46,6 +47,18 @@ void color(const Step &s, bool on) {
 ${ORDERS.map((o, i) => o ? `    case ${i}: rgbLedWriteOrdered(s.pin, LED_COLOR_ORDER_${o}, r, g, b); break;` : '').filter(Boolean).join('\n')}
     default: rgbLedWrite(s.pin, r, g, b);
   }
+}
+
+// Switches an output that something controls.
+void turn(int i, bool on) {
+  const Step &link = steps[i], &s = steps[link.pin];
+  if (on == lit[i]) return;
+  lit[i] = on;
+  if (s.op == ${STEP.rgb}) {
+    color(s, on);
+    if (link.a & 2) color(steps[link.pin + 1], on);
+  } else digitalWrite(s.pin, (on ? !s.a : s.a) ? HIGH : LOW);
+  Serial.printf("GPIO%d switched %s\\n", s.pin, on ? "on" : "off");
 }
 
 void addJob(unsigned long every, void (*run)()) { jobs[jobCount++] = { every, 0, run }; }
@@ -94,7 +107,7 @@ void setup() {
     addJob(2000, sayEmpty);
     return;
   }
-  bool reads = false, sensors = false;
+  bool reads = false, sensors = false, settled = false;
   for (int i = 0; i < count; i++) {
     const Step &s = steps[i];
     switch (s.op) {
@@ -108,13 +121,19 @@ void setup() {
         break;
       case ${STEP.load}: pinMode(s.pin, OUTPUT); digitalWrite(s.pin, LOW); busy = true; break;
       case ${STEP.rgb}:
-        if (s.c) busy = true;
-        else color(s, true);
+        if (s.c && s.c != ${LINKED}) busy = true;
+        else color(s, !s.c);
         break;
       case ${STEP.input}: pinMode(s.pin, s.a == 1 ? INPUT_PULLUP : s.a == 2 ? INPUT_PULLDOWN : INPUT); reads = true; break;
       case ${STEP.pwm}: ledcAttach(s.pin, s.a, s.b); ledcWrite(s.pin, s.c); break;
       case ${STEP.analog}: reads = true; break;
       case ${STEP.dht22}: dhts[i] = new DHT(s.pin, DHT22); dhts[i]->begin(); sensors = true; break;
+      case ${STEP.control}:
+        if (!settled) delay(10);
+        settled = busy = true;
+        lit[i] = digitalRead(s.pin) == (s.a ? LOW : HIGH);
+        break;
+      case ${STEP.link}: if (!(s.a & 1) && lit[s.c]) turn(i, true); break;
 ${air.map(a => `      case ${STEP[a.k]}:\n${body(setupOf(a.k), '        ')}\n        busy = true;\n        break;`).join('\n')}
       case ${STEP.device}:
         if (s.pin == ${DEVICES.indexOf('oled')}) {
@@ -141,10 +160,23 @@ void loop() {
       Serial.printf("D4184 on GPIO%d: %s\\n", s.pin, lit[i] ? "ON" : "OFF");
     }
     if (s.op == ${STEP.output} && s.b) digitalWrite(s.pin, (millis() / s.b % 2 ? !s.a : s.a) ? HIGH : LOW);
-    if (s.op == ${STEP.rgb} && s.c && millis() / s.c % 2 == lit[i]) {
+    if (s.op == ${STEP.rgb} && s.c && s.c != ${LINKED} && millis() / s.c % 2 == lit[i]) {
       lit[i] = !lit[i];
       color(s, lit[i]);
     }
+    if (s.op == ${STEP.control}) {
+      bool now = digitalRead(s.pin) == (s.a ? LOW : HIGH);
+      if (now == lit[i]) since[i] = millis();
+      else if (millis() - since[i] >= ${BOUNCE}) {
+        lit[i] = now;
+        for (int j = i + 1; j < count && steps[j].op == ${STEP.link}; j++) {
+          if (steps[j].a & 1) { if (now) turn(j, !lit[j]); }
+          else if (now || !steps[j].b) turn(j, now);
+          else since[j] = millis();
+        }
+      }
+    }
+    if (s.op == ${STEP.link} && s.b && lit[i] && !lit[s.c] && millis() - since[i] >= s.b * 1000UL) turn(i, false);
 ${air.map(a => `    if (s.op == ${STEP[a.k]}) ${loopOf(a.k)[0]}`).join('\n')}
   }
   if (jobCount == 1 && !busy) {

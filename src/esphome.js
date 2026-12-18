@@ -1,6 +1,6 @@
 // The same setup as an ESPHome file, for people who use Home Assistant.
 import { BOARDS } from './boards.js';
-import { COLORS } from './sim.js';
+import { BOUNCE, COLORS, controls, linkOf } from './sim.js';
 import { PARTS, partsOf } from './parts.js';
 
 const q = t => JSON.stringify(t); // a JSON string is also a quoted YAML one
@@ -14,17 +14,29 @@ export function esphome(s) {
   const counts = {}, used = new Set();
   // Home Assistant needs every name to be different.
   const naming = (c, g, kind) => { let n = c.label ?? kind; if (used.has(n)) n = `${n} (GPIO${g})`; used.add(n); return n; };
+  // What an input switches. An output that stays on afterwards waits in a script of its own, which a new press stops.
+  const automations = by => {
+    const outs = controls(s).find(([x]) => x === +by)?.[1];
+    if (!outs) return [];
+    const call = (g, how) => `  - ${s.cfg[g].mode === 'rgb' ? `light.${how}: pixel` : `switch.${how}: pin`}${g}`;
+    for (const [g, l] of outs) if (l.stay) add('script', `id: off${g}`, 'mode: restart', 'then:', `  - delay: ${l.stay}s`, call(g, 'turn_off'));
+    const ends = outs.filter(([, l]) => !l.toggle);
+    return ['filters:', `  - delayed_on_off: ${BOUNCE}ms  # ignores the flicker as it changes`,
+      ...(ends.length === outs.length ? ['trigger_on_initial_state: true'] : []),
+      'on_press:', ...outs.flatMap(([g, l]) => l.toggle ? [call(g, 'toggle')] : [...(l.stay ? [`  - script.stop: off${g}`] : []), call(g, 'turn_on')]),
+      ...(ends.length ? ['on_release:', ...ends.map(([g, l]) => l.stay ? `  - script.execute: off${g}` : call(g, 'turn_off'))] : [])];
+  };
   for (const [g, c] of pins) {
-    const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = !!l && !l.rgb && !l.on;
+    const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = linkOf(s, g) ? !!c.value : !!l && !l.rgb && !l.on;
     const name = naming(c, g, part && c.mode !== 'bus' ? part.name : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
     if (c.mode === 'output') {
-      const on = c.blink ? false : low ? !c.value : !!c.value;
+      const on = c.blink || linkOf(s, g) ? false : low ? !c.value : !!c.value;
       add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`);
       if (c.blink && (!c.part || c.part === 'led')) add('interval', `interval: ${c.blink}ms`, 'then:', `  - switch.toggle: pin${g}`);
     }
     if (c.mode === 'input' && c.part === 'dht22') add('sensor', 'platform: dht', 'model: DHT22', `pin: GPIO${g}`, 'update_interval: 30s', 'temperature:', `  name: ${q(`${name} temperature`)}`, 'humidity:', `  name: ${q(`${name} humidity`)}`);
     else if (c.mode === 'input') add('binary_sensor', 'platform: gpio', `name: ${q(name)}`, ...(c.part === 'pir' ? ['device_class: motion'] : []), 'pin:', `  number: GPIO${g}`, '  mode:', '    input: true',
-      ...(c.pull === 'none' ? [] : [`    pull${c.pull}: true`]), ...(c.pull === 'up' ? ['  inverted: true  # on when the pin is connected to GND'] : []));
+      ...(c.pull === 'none' ? [] : [`    pull${c.pull}: true`]), ...(c.pull === 'up' ? ['  inverted: true  # on when the pin is connected to GND'] : []), ...automations(g));
     if (c.mode === 'pwm') {
       add('output', 'platform: ledc', `id: pwm${g}`, `pin: GPIO${g}`, `frequency: ${c.freq}Hz`, ...(low ? ['inverted: true'] : []));
       if (c.freq === 50) {
@@ -35,7 +47,7 @@ export function esphome(s) {
     if (c.mode === 'analog') add('sensor', 'platform: adc', `name: ${q(name)}`, `pin: GPIO${g}`, 'attenuation: 12db', 'update_interval: 5s');
     if (c.mode === 'rgb') {
       const [r, gr, bl] = COLORS[c.color].map(v => v ? '100%' : '0%');
-      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', `channel_colors: ${l.order ?? 'GRB'}`, `restore_mode: ${c.color === 'off' || c.blink ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
+      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', `channel_colors: ${l.order ?? 'GRB'}`, `restore_mode: ${c.color === 'off' || c.blink || linkOf(s, g) ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
         ...(c.color === 'off' ? [] : ['initial_state:', '  color_mode: rgb', `  red: ${r}`, `  green: ${gr}`, `  blue: ${bl}`]));
       if (c.blink) add('interval', `interval: ${c.blink}ms`, 'then:', `  - light.toggle: pixel${g}`);
     }

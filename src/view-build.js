@@ -3,11 +3,12 @@ import { PARTS } from './parts.js';
 import { addPart, removePart } from './pick.js';
 import { esc } from './page.js';
 import { quoteHref } from './quote.js';
-import { EXAMPLES, blank, initial, level, presets, wires } from './sim.js';
+import { EXAMPLES, blank, initial, level, linkText, presets, wires } from './sim.js';
 import { $, app, cfg, change, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, openTab, toast } from './panel.js';
 import { flashPins } from './view-board.js';
 import { modeName } from './view-pin.js';
+import './view-try.js';
 
 // The scans need no wiring, but people look for them in the same place.
 const SCANS = {
@@ -21,11 +22,12 @@ function drawHave() {
   const { b, pins, s } = app, parts = wires(s), empty = isEmpty(s), { SDA, SCL } = b.bus.I2C ?? {};
   const held = new Set(parts.flatMap(p => PARTS[p.k].i2c ? [String(SDA), String(SCL)] : [p.g]));
   const own = p => PARTS[p.k].i2c ? '' : esc(cfg(p.g).label ?? '');
+  const linked = g => { const t = esc(linkText(s, g)); return t && `. ${t[0].toUpperCase()}${t.slice(1)}`; };
   $('used').innerHTML = [
-    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : pins[p.g].name}`, `data-drop="${p.k}" data-at="${p.g}"`)),
+    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : `${pins[p.g].name}${linked(p.g)}`}`, `data-drop="${p.k}" data-at="${p.g}"`)),
     ...Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off' && !held.has(id)).map(id => {
       const l = level(s, id).text;
-      return row(id, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}`, `data-free="${id}"`);
+      return row(id, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}${linked(id)}`, `data-free="${id}"`);
     }),
     ...Object.keys(SCANS).filter(k => s[k]).map(k => row(null, SCANS[k].name, SCANS[k].does, `data-scan="${k}"`)),
   ].join('');

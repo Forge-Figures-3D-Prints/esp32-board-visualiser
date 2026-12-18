@@ -166,3 +166,4 @@ header{padding-top:8px}#brand{padding-bottom:8px}#brand a{font-size:18px;gap:8px
 footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-bottom:88px}
 #toast{bottom:72px;width:calc(100vw - 32px);justify-content:space-between}
 }
+.tries{display:grid;gap:10px}.tries[hidden]{display:none}.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.try button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.try p{flex:1 1 150px}.idea{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}

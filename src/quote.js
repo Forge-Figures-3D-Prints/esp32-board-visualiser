@@ -5,7 +5,7 @@ import { BOARDS } from './boards.js';
 import { SITE, pathFor } from './page.js';
 import { PARTS } from './parts.js';
 import { toHash } from './share.js';
-import { wires } from './sim.js';
+import { linkLines, wires } from './sim.js';
 
 const NUMBER = '27826103353';
 const MODES = { output: 'output', input: 'input', pwm: 'PWM', analog: 'analog in', bus: 'bus', rgb: 'RGB LED' };
@@ -17,6 +17,7 @@ export function quoteText(s) {
   const lines = [
     ...parts.map(p => PARTS[p.k].i2c ? `${p.name} (I2C)` : `${p.name} (GPIO${p.g}${called(s.cfg[p.g])})`),
     ...Object.entries(s.cfg).filter(([g, c]) => c.mode !== 'off' && !held.has(g)).map(([g, c]) => `GPIO${g}: ${MODES[c.mode]}${called(c)}`),
+    ...linkLines(s),
     ...(s.wifi ? ['Wi-Fi scan'] : []), ...(s.ble ? ['Bluetooth scan'] : []),
   ];
   return `Hi Forge & Firmware, I’d like a quote to get this built.

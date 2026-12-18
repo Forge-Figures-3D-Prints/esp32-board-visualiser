@@ -26,7 +26,10 @@ inline void note(const char *f, ...) { va_list a; va_start(a, f); printf("%lu ",
 inline void pinMode(int p, int m) { note("pinMode %d %d", p, m); }
 // A blinking pin is written on every loop, so only changes count.
 inline void digitalWrite(int p, int v) { static int last[64]; if (last[p] != v + 1) note("write %d %d", p, v); last[p] = v + 1; }
-inline int digitalRead(int p) { note("read %d", p); return (now_ / 700 + p) % 2; }
+// Every input changes every 700 ms, and flickers for the first 12 as a button does, until
+// 14 seconds in. Then it stays put, long enough for an output to time out.
+// They're read on every loop, so only changes count.
+inline int digitalRead(int p) { static int last[64]; unsigned long t = std::min(now_, 14100ul); int v = (t / 700 + p) % 2 ^ (t % 700 < 12 && t % 3 == 1); if (last[p] != v + 1) note("read %d %d", p, v); last[p] = v + 1; return v; }
 inline uint32_t analogReadMilliVolts(int p) { note("analog %d", p); return (now_ + p * 37) % 3300; }
 inline bool ledcAttach(int p, uint32_t f, int b) { note("ledcAttach %d %u %d", p, f, b); return true; }
 inline bool ledcWrite(int p, uint32_t d) { note("ledcWrite %d %u", p, d); return true; }

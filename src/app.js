@@ -5,7 +5,7 @@ import { FILTERS, matches, readBoard, via } from './detect.js';
 import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
-import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, sketch, restore } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, wiring, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
 const $ = id => document.getElementById(id);
@@ -120,7 +120,7 @@ function drawProject() {
   $('ble').setAttribute('aria-pressed', !!s.ble);
   $('ble').hidden = !b.c.ble;
   $('noble').hidden = !!b.c.ble;
-  const w = warnings(s);
+  const w = [...wiring(s), ...warnings(s)];
   $('warn').innerHTML = w.map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('pinwarn').innerHTML = w.filter(([g]) => String(g) === sel).map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('code').textContent = sketch(s);

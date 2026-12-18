@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, blinking, reset, warnings, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
+import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -129,6 +129,22 @@ test('blinking LEDs and pins', () => {
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 125 } } }).cfg[8].blink, 125);
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 7 } } }).cfg[8].blink, undefined);
   assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, blink: 500 } } }).cfg[3].blink, undefined);
+});
+test('the D4184 example switches one module on and off, starting off', () => {
+  each((id, b) => {
+    const s = initial(id, 'd4184'), [[g, c], ...rest] = Object.entries(s.cfg);
+    assert.equal(rest.length, 0, id);
+    assert.deepEqual(c, { mode: 'output', value: 0, blink: 2000, part: 'd4184' }, id);
+    assert.ok(!b.pins[g].strap && !b.pins[g].led && !b.pins[g].console, `${id} GPIO${g} is safe to switch a load from`);
+    assert.ok(wiring(s).some(([w, t]) => w === +g && /VIN\+/.test(t)), `${id} says how to wire it`);
+    assert.deepEqual(restore(s, id).cfg, s.cfg, `${id} survives a reload`);
+  });
+  assert.deepEqual(wiring(initial(DEFAULT, 'blink')), []);
+  const c = sketch(initial(DEFAULT, 'd4184'));
+  for (const x of ['Serial.begin(115200);', 'pinMode(3, OUTPUT);\n  digitalWrite(3, LOW);', 'if (millis() / 2000 % 2 != load3) {', 'digitalWrite(3, load3 ? HIGH : LOW);', '"D4184 on GPIO3: ON" : "D4184 on GPIO3: OFF"']) assert.ok(c.includes(x), `${x}\n${c}`);
+  assert.doesNotMatch(c, /delay\(|Running:/);
+  assert.equal(restore({ cfg: { 3: { mode: 'output', value: 0, part: 'nope' } } }).cfg[3].part, undefined);
+  assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, part: 'd4184' } } }).cfg[3].part, undefined);
 });
 test('I2C setups scan the bus and print what answers', () => {
   const c = sketch(initial(DEFAULT, 'i2c'));

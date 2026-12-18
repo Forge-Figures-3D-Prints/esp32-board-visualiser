@@ -13,8 +13,12 @@ const DEFAULTS = {
 
 // Outputs and RGB LEDs can blink. blink is how long each on or off lasts, in
 // ms; without it the pin is steady.
-export const BLINKS = [[500, 'Slow'], [125, 'Fast']];
+export const BLINKS = [[2000, 'Every 2 seconds'], [500, 'Slow'], [125, 'Fast']];
 const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && BLINKS.some(([ms]) => ms === c.blink);
+
+// A pin set up by the D4184 example has a MOSFET module on it (part: 'd4184'),
+// so its sketch reports each switch and the page says how to wire it.
+const switches = c => c.part === 'd4184' && blinks(c);
 
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
 export const boardOf = s => BOARDS[s.board];
@@ -32,6 +36,7 @@ export function presets(id) {
   // Blinks a small LED, not the ESP32-CAM's bright flash. Boards without one blink the PWM pin, for an LED you add.
   const small = b.leds.find(l => !/flash/i.test(l.name ?? ''));
   out.blink = ['Blink', small ? { [small.gpio]: small.rgb ? { mode: 'rgb', color: 'blue', blink: 500 } : { mode: 'output', value: small.on, blink: 500 } } : { [p]: { mode: 'output', value: 1, blink: 500 } }];
+  out.d4184 = ['D4184 on/off', { [p]: { mode: 'output', value: 0, blink: 2000, part: 'd4184' } }];
   if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
   out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
@@ -93,6 +98,12 @@ export function reset(s) {
 const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
 const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 
+// How to wire the part an example is for, shown with the setup.
+export const wiring = s => list(s).filter(([, c]) => c.part === 'd4184').flatMap(([g]) => [
+  [g, `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`],
+  [g, 'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.'],
+]);
+
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
   const w = [], pins = list(s), pwm = pins.filter(([, x]) => x.mode === 'pwm');
@@ -133,6 +144,13 @@ export function sketch(s) {
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
     const name = l && (l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : l.rgb ? 'onboard RGB LED' : 'onboard LED');
+    // A load starts off, and each switch is printed so it can be checked against the module.
+    if (switches(c)) {
+      vars.push(`bool load${g} = false;`);
+      setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, LOW);  // D4184 module off`);
+      loop.push(`if (millis() / ${c.blink} % 2 != load${g}) {  // D4184 module switches every ${c.blink} ms`, `  load${g} = !load${g};`, `  digitalWrite(${g}, load${g} ? HIGH : LOW);`, `  Serial.println(load${g} ? "D4184 on GPIO${g}: ON" : "D4184 on GPIO${g}: OFF");`, '}');
+      continue;
+    }
     // A blink works out from the clock whether it should be on, so nothing else in loop() has to wait.
     if (blinks(c) && c.mode === 'output') {
       const [first, then] = c.value ? ['HIGH', 'LOW'] : ['LOW', 'HIGH'];
@@ -237,13 +255,13 @@ void scanI2C() {
   }
   const scans = s.wifi || (s.ble && boardOf(s).c.ble);
   if (!jobs.length && !scans) {
-    const doing = pins.flatMap(([g, c]) => c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
+    const doing = pins.flatMap(([g, c]) => switches(c) ? [] : c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
       : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
     if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
     if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
     if (doing.length) jobs.push([1000, 'printed', [`Serial.println("Running: ${doing.join(', ')}");`]]);
   }
-  if (jobs.length || scans) setup.unshift('Serial.begin(115200);');
+  if (jobs.length || scans || pins.some(([, c]) => switches(c))) setup.unshift('Serial.begin(115200);');
   // One job and nothing blinking can simply pause between runs. Otherwise each
   // runs on its own timer, so nothing has to wait.
   if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);
@@ -268,6 +286,7 @@ export function restore(raw, board = DEFAULT) {
     const d = configure(c.mode, pins[g]);
     for (const k in d) if (k !== 'mode' && ok[k](c[k]) && !(k === 'pull' && pins[g].inputOnly)) d[k] = c[k];
     if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
+    if (c.mode === 'output' && c.part === 'd4184') d.part = c.part;
     out.cfg[g] = d;
   }
   return out;

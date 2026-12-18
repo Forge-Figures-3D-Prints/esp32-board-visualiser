@@ -24,6 +24,7 @@
 </nav>
 <div id="content">
 <div id="plugged" role="status" hidden></div>
+<div id="shared" role="status" hidden><p>This setup came from a link. Your own setup for this board is kept until you change something here.</p><button id="unshare">Go back to mine</button></div>
 <div id="intro">
   <h1 id="title">ESP32 board visualiser</h1>
   <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: nothing you set here changes a real board, and you don’t need one to use it. If you have one, you can flash any of the examples to it.</p>
@@ -55,7 +56,8 @@
     <p class="note" id="noble" hidden>This chip has no Bluetooth, so there is no Bluetooth scan for it.</p>
     <div id="warn"></div>
     <button id="showpins" hidden>Show the pins to connect</button>
-    <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button></div>
+    <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button><button id="share">Copy link to this setup</button><button id="print">Print pinout card</button></div>
+    <p class="small" id="sharestate" role="status"></p>
   </div>
   <div>
     <div class="row"><h2>Arduino sketch</h2><div class="chips"><button id="copy">Copy</button><button id="flash">Flash to my board</button><button id="monopen">Serial monitor</button></div></div>
@@ -64,9 +66,11 @@
   </div>
 </section>
 <section id="monitor" aria-labelledby="monitortitle" hidden>
-  <div class="row"><h2 id="monitortitle">Serial monitor</h2><div class="chips"><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="monconnect">Connect</button><button id="monstop">Disconnect</button></div></div>
+  <div class="row"><h2 id="monitortitle">Serial monitor</h2><div class="chips"><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="moncharts" aria-pressed="true">Charts</button><button id="monconnect">Connect</button><button id="monstop">Disconnect</button></div></div>
   <p class="small" id="monstate" role="status"></p>
   <p class="small" id="monhint" hidden>Nothing showing yet? Every example prints something within 10 seconds. On a board with two USB ports, use the one you flashed it through.</p>
+  <div id="i2c" hidden></div>
+  <div id="charts"></div>
   <pre id="monout" tabindex="0"></pre>
 </section>
 <section id="about" aria-labelledby="abouttitle">
@@ -100,6 +104,7 @@
   <progress id="flashbar" max="1" value="0" hidden></progress>
   <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="closeflasher">Close</button></div>
 </dialog>
+<section id="card" aria-hidden="true"></section>
 <script type="module" src="/src/app.js"></script>
 </body>
 </html>

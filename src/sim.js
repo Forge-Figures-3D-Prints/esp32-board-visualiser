@@ -1,7 +1,7 @@
 import { BOARDS, DEFAULT } from './boards.js';
 
 export const FREQS = { 50: 14, 1000: 12, 5000: 12, 20000: 10 }; // Hz -> duty bits
-const DEFAULTS = {
+export const DEFAULTS = {
   off: {},
   output: { value: 1 },
   input: { pull: 'up', ext: 'open' },
@@ -53,6 +53,10 @@ export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
   return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble };
 }
+
+// The name someone gave a pin, such as “Door sensor”, or undefined. It can come from a link.
+export const LABEL = 24;
+export const cleanLabel = t => typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, LABEL) || undefined : undefined;
 
 const cfgOf = (s, g) => s.cfg[g] ?? { mode: 'off' };
 
@@ -341,6 +345,7 @@ export function restore(raw, board = DEFAULT) {
     for (const k in d) if (k !== 'mode' && ok[k](c[k]) && !(k === 'pull' && pins[g].inputOnly)) d[k] = c[k];
     if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
     if (Object.hasOwn(PARTS, c.part) && PARTS[c.part] === c.mode) d.part = c.part;
+    if (c.mode !== 'off' && cleanLabel(c.label)) d.label = cleanLabel(c.label);
     out.cfg[g] = d;
   }
   return out;

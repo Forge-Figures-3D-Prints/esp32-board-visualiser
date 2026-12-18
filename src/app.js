@@ -1,12 +1,17 @@
 import { BOARDS, DEFAULT, GROUPS, PIN_COLORS, role } from './boards.js';
 import { ABOUT } from './about.js';
-import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs } from './page.js';
+import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs, esc } from './page.js';
 import { FILTERS, matches, readBoard, via } from './detect.js';
 import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
-import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, connections, sketch, restore } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, connections, sketch, restore, cleanLabel, LABEL } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
+import { toHash, fromHash, isShared } from './share.js';
+import { plot } from './plot.js';
+import { charts } from './charts.js';
+import { hex, likely, scanReader } from './i2c.js';
+import { cardHtml } from './card.js';
 
 const $ = id => document.getElementById(id);
 // The SuperMini keeps the key it had when it was the only board, so saved setups survive.
@@ -22,7 +27,11 @@ const modeName = (p, m) => m === 'bus' ? p.bus.join(' ') : MODE[m];
 const cfg = id => s.cfg[id] ?? { mode: 'off' };
 const press = on => `aria-pressed="${!!on}"`;
 
-function save() { try { localStorage.setItem(key(b.id), JSON.stringify({ cfg: s.cfg, wifi: !!s.wifi, ble: !!s.ble })); } catch { /* storage is optional */ } }
+function save() {
+  if (isShared(location.hash)) history.replaceState(null, '', location.pathname);
+  $('shared').hidden = true;
+  try { localStorage.setItem(key(b.id), JSON.stringify({ cfg: s.cfg, wifi: !!s.wifi, ble: !!s.ble })); } catch { /* storage is optional */ }
+}
 function remember() { past.push(structuredClone(s)); if (past.length > 50) past.shift(); }
 function change(next) { remember(); s = next; save(); draw(); }
 
@@ -131,13 +140,13 @@ function drawPanel() {
     rgb: () => choice('color', 'Colour', Object.keys(COLORS).map(k => [k, k[0].toUpperCase() + k.slice(1)]), c.color) + (c.color === 'off' ? '' : blinkChoice()),
   }[c.mode]?.() ?? '';
   $('panel').innerHTML = `<h2>${p.name}</h2><p>${p.note}</p>${tags.length ? `<ul class="tags">${tags.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
-${p.power || p.reserved ? '' : choice('mode', 'Use this pin as', modesFor(p).map(m => [m, modeName(p, m)]), c.mode)}${controls}<div id="wave">${wave(sel)}</div><div id="pinwarn"></div>`;
+${p.power || p.reserved ? '' : choice('mode', 'Use this pin as', modesFor(p).map(m => [m, modeName(p, m)]), c.mode)}${controls}${c.mode === 'off' || p.power || p.reserved ? '' : `<div class="field"><label for="label">Your name for this pin</label><input id="label" maxlength="${LABEL}" autocomplete="off" placeholder="For example, Door sensor" value="${esc(c.label ?? '')}"></div>`}<div id="wave">${wave(sel)}</div><div id="pinwarn"></div>`;
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
 
 function drawProject() {
   const used = Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off');
-  $('used').innerHTML = used.map(id => `<li><button data-pin="${id}"><b>${pins[id].name}</b><span>${modeName(pins[id], cfg(id).mode)}, ${level(s, id).text.replace(/^[A-Z]/, x => x.toLowerCase())}</span></button></li>`).join('')
+  $('used').innerHTML = used.map(id => `<li><button data-pin="${id}"><b>${pins[id].name}${cfg(id).label ? ` · ${esc(cfg(id).label)}` : ''}</b><span>${modeName(pins[id], cfg(id).mode)}, ${level(s, id).text.replace(/^[A-Z]/, x => x.toLowerCase())}</span></button></li>`).join('')
     + (s.wifi ? '<li class="wifi"><b>Wi-Fi</b><span>Scans nearby networks every 5 seconds and prints their signal strength</span></li>' : '')
     + (s.ble ? '<li class="wifi"><b>Bluetooth</b><span>Lists nearby Bluetooth Low Energy devices every 10 seconds, strongest first. It never connects or pairs.</span></li>' : '')
     || '<li>No pins in use yet. Pick one on the board, or load an example.</li>';
@@ -161,6 +170,11 @@ function open(id) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key(id))); } catch { /* start fresh */ }
   s = restore(saved, id);
+  // A setup in the address is shown without replacing the saved one until it's changed.
+  const sent = fromHash(location.hash, id);
+  if (sent) { past = [s]; s = sent; }
+  $('shared').hidden = !sent;
+  $('sharestate').textContent = '';
   sel = String(b.demo[1]);
   const m = meta(id);
   document.title = m.title;
@@ -342,6 +356,19 @@ const STATES = {
   busy: 'Couldn’t open the port. Close anything else using it, such as the Arduino Serial Monitor, then choose Connect.',
   stopped: 'Disconnected. The port is free for the Arduino IDE again.',
 };
+// Charts of the numbers in what the board prints, redrawn at most four times a second.
+const numbers = plot(), drawing = charts($('charts'), x => x.unit || (cfg(x.name.match(/^GPIO(\d+)$/)?.[1]).mode === 'analog' ? 'mV' : ''));
+let chartTimer = 0;
+const drawCharts = () => { chartTimer ||= setTimeout(() => { chartTimer = 0; drawing.draw($('moncharts').getAttribute('aria-pressed') === 'true' ? numbers.shown() : []); }, 250); };
+// What the addresses in an I2C scan probably are.
+const scanned = scanReader();
+let onBus = '';
+function showI2C(found) {
+  if (onBus === found.join()) return;
+  onBus = found.join();
+  $('i2c').hidden = !found.length;
+  $('i2c').innerHTML = `<p><b>On the I2C bus.</b> Parts share addresses, so these are likely matches, not certain ones.</p><ul>${found.map(a => `<li><b>${hex(a)}</b> ${likely(a) ? `Probably ${likely(a)}.` : 'Not one of the common parts. Check the maker’s page for yours.'}</li>`).join('')}</ul>`;
+}
 const KEEP = 100000;
 let mon = null, run = 0, quiet;
 const live = s => ['connecting', 'connected', 'waiting'].includes(s);
@@ -357,6 +384,8 @@ function monSay(t) {
   const out = $('monout');
   clearTimeout(quiet);
   $('monhint').hidden = true;
+  for (const line of numbers.add(t)) { const found = scanned(line); if (found) showI2C(found); }
+  drawCharts();
   out.append(t);
   if (out.textContent.length > KEEP) out.textContent = out.textContent.slice(-KEEP / 2);
   if ($('monscroll').getAttribute('aria-pressed') === 'true') out.scrollTop = out.scrollHeight;
@@ -394,6 +423,25 @@ async function connectMonitor() {
   if (port) startMonitor(port);
 }
 
+// A link that opens this setup. Phones get their own share sheet.
+const linkTo = () => `${location.origin}${pathFor(b.id)}${toHash(s)}`;
+async function share() {
+  const url = linkTo(), done = t => { $('sharestate').textContent = t; };
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: `${b.name} setup`, url });
+    await navigator.clipboard.writeText(url);
+    done('Link copied. Anyone who opens it sees these pins set up the same way.');
+  } catch (e) { if (e.name !== 'AbortError') done(`Couldn’t copy it. The link is ${url}`); }
+}
+// Prints a one-page pinout of this board with what each pin is used for.
+function printCard() {
+  $('card').innerHTML = cardHtml(b, s, { use: id => modeName(pins[id], cfg(id).mode), url: location.host + pathFor(b.id), notes: wiring(s).map(([, t]) => t) });
+  document.documentElement.classList.add('printing');
+  const ready = $('card').querySelector('img').decode().catch(() => {});
+  ready.then(() => print());
+}
+addEventListener('afterprint', () => document.documentElement.classList.remove('printing'));
+
 // Board links are real pages, so they work without the app, but here they switch boards in place.
 function go(id) { if (id !== b.id) { history.pushState(null, '', pathFor(id)); open(id); } scrollTo(0, 0); }
 document.addEventListener('click', e => {
@@ -414,7 +462,7 @@ document.addEventListener('click', e => {
   else if (d.group) {
     showGroup(group === d.group ? null : d.group);
   } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0] ?? sel; change(n); if (joins) flashPins(); }
-  else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
+  else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: { ...configure(d.v, pins[sel]), ...(d.v !== 'off' && cfg(sel).label ? { label: cfg(sel).label } : {}) } } });
   else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
   else if (btn.id === 'showpins') flashPins();
@@ -428,7 +476,11 @@ document.addEventListener('click', e => {
   else if (btn.id === 'flashmon') { $('flasher').close(); if (flashed) startMonitor(flashed); }
   else if (btn.id === 'monopen' || btn.id === 'monconnect') connectMonitor();
   else if (btn.id === 'monstop') stopMonitor();
-  else if (btn.id === 'monclear') $('monout').textContent = '';
+  else if (btn.id === 'monclear') { $('monout').textContent = ''; numbers.clear(); drawCharts(); showI2C([]); }
+  else if (btn.id === 'moncharts') { btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true'); drawCharts(); }
+  else if (btn.id === 'share') share();
+  else if (btn.id === 'unshare') $('undo').click();
+  else if (btn.id === 'print') printCard();
   else if (btn.id === 'monscroll') btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true');
   else if (btn.id === 'menu') menu(!$('side').classList.contains('open'));
   else if (btn.id === 'more') { $('about').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('abouttitle').focus({ preventScroll: true }); }
@@ -443,6 +495,13 @@ document.addEventListener('click', e => {
 let dragging = false;
 $('panel').addEventListener('input', e => {
   const k = e.target.dataset.range;
+  // Typing a name is one undo step too. Nothing but the list is redrawn, so the box keeps its place.
+  if (e.target.id === 'label') {
+    if (!dragging) { remember(); dragging = true; }
+    const { label, ...rest } = cfg(sel), name = cleanLabel(e.target.value);
+    s = { ...s, cfg: { ...s.cfg, [sel]: name ? { ...rest, label: name } : rest } };
+    return drawProject();
+  }
   if (!k) return;
   if (!dragging) { remember(); dragging = true; }
   s = { ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [k]: +e.target.value } } };
@@ -452,7 +511,7 @@ $('panel').addEventListener('input', e => {
 });
 $('autodetect').addEventListener('change', e => { try { localStorage.setItem(AUTO, e.target.checked ? 'on' : 'off'); } catch { /* storage is optional */ } });
 $('panel').addEventListener('change', e => {
-  if (e.target.dataset.range) { dragging = false; save(); }
+  if (e.target.dataset.range || e.target.id === 'label') { dragging = false; save(); }
   if (e.target.id === 'freq') change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), freq: +e.target.value } } });
 });
 
@@ -471,7 +530,7 @@ $('board').addEventListener('keydown', tap);
 new ResizeObserver(drawWires).observe($('rig'));
 document.fonts?.ready.then(drawWires);
 window.addEventListener('popstate', () => open(current()));
-window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (Object.hasOwn(BOARDS, id)) { history.replaceState(null, '', pathFor(id)); open(id); scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (isShared(location.hash)) { open(current()); scrollTo(0, 0); } else if (Object.hasOwn(BOARDS, id)) { history.replaceState(null, '', pathFor(id)); open(id); scrollTo(0, 0); } });
 open(current());
 
 // Light and dark. src/theme.js applies a saved choice before the page draws; with none,

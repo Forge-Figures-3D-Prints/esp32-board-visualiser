@@ -23,6 +23,13 @@ These parts use real hardware, all in Chrome or Edge on a computer:
 - Examples for a part (D4184, VEML7700) mark the pins to connect on the board, with what each goes to, and flash them for 5 seconds when the example loads or you press “Show the pins to connect”. With reduced motion on, they are marked without flashing.
 - The “VEML7700 light” example reads a VEML7700 light sensor over I2C and prints the light level in lux once a second. It talks to the sensor directly, so it needs no library. It uses gain 1/8 and 100 ms, which Vishay rates at 0.5376 lux per count, with Vishay’s correction formula. Boards without I2C pins (the ESP32-CAM) don’t offer it.
 - “Serial monitor” shows what a board prints at 115200 baud, opened on its own or straight after a flash. It releases DTR and RTS so it never holds the board in reset, and follows a board with built-in USB through a restart, when it comes back as a new port. Every example prints something: its readings, a scan of the I2C bus every 3 seconds when I2C is in use (or the light level with the VEML7700 example), a list of nearby Wi-Fi networks and their signal strength every 5 seconds when the Wi-Fi scan is on, “ON” or “OFF” each time the D4184 example switches, or else once a second a “Running: …” line saying what it’s doing.
+- The serial monitor charts the numbers a board prints over the last two minutes, one small chart per reading: what the examples print, and the `name: value` lines most other sketches use. A Wi-Fi or Bluetooth scan can list dozens, so it charts the strongest six. When an I2C scan finds something, it says what is probably at that address. Addresses are shared between parts, so `src/i2c.js` lists likely matches, never a certain one.
+
+These work anywhere, with no board:
+
+- Any pin in use can be given a name, such as “Door sensor”. Names never go into the sketch, so a named example can still be flashed.
+- “Copy link to this setup” puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it.
+- “Print pinout card” prints one A4 page with every pin labelled, what each is used for, and the wiring notes. Choose “Save as PDF” in the print window for a file.
 
 The sun/moon button in the header switches between light and dark. With no choice saved (`localStorage.theme`) the page follows the computer's setting; `src/theme.js` applies a saved choice before the page draws, as its own file because the CSP allows no inline scripts.
 
@@ -63,6 +70,10 @@ npm test
 - `src/flash.js`: writes an example’s image to a connected board
 - `src/monitor.js`: the serial monitor
 - `scripts/firmware.js`: compiles the examples into `firmware/`
+- `src/plot.js` and `src/charts.js`: find the numbers in what a board prints, and chart them
+- `src/i2c.js`: what an I2C address probably is
+- `src/share.js`: a setup as a link, and back
+- `src/card.js`: the printed pinout card
 - `src/draw.js`: the board drawing
 - `src/app.js`: the page
 - `src/page.js`: each board's address, title, description and social tags, shared by the page and the build

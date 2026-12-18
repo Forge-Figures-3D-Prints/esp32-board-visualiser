@@ -28,7 +28,7 @@ export function meta(id) {
   };
 }
 
-const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const items = list => list.map(t => `<li>${t}</li>`).join('');
 export const specsHtml = id => Object.entries({ Chip: BOARDS[id].chip, ...specsFor(BOARDS[id]) }).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 export const boardLink = id => `<a href="${pathFor(id)}"><b>${BOARDS[id].name}</b><span>${BOARDS[id].hint}</span></a>`;

@@ -146,6 +146,24 @@ test('the D4184 example switches one module on and off, starting off', () => {
   assert.equal(restore({ cfg: { 3: { mode: 'output', value: 0, part: 'nope' } } }).cfg[3].part, undefined);
   assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, part: 'd4184' } } }).cfg[3].part, undefined);
 });
+test('the VEML7700 example reads light in lux, on every board with I2C', () => {
+  each((id, b) => {
+    const p = presets(id).veml7700;
+    assert.equal(!!p, !!b.bus.I2C, id);
+    if (!p) return;
+    const s = initial(id, 'veml7700'), { SDA, SCL } = b.bus.I2C;
+    assert.deepEqual(s.cfg, { [SDA]: { mode: 'bus', part: 'veml7700' }, [SCL]: { mode: 'bus' } }, id);
+    assert.ok(wiring(s).some(([g, t]) => g === SDA && t.includes(`GPIO${SDA} to SDA and GPIO${SCL} to SCL`)), id);
+    assert.deepEqual(restore(s, id).cfg, s.cfg, `${id} survives a reload`);
+  });
+  const c = sketch(initial(DEFAULT, 'veml7700'));
+  // Gain 1/8 at 100 ms is 0x1000, sent low byte first, and 0.5376 lux a count (Vishay 84286 rev. 1.8 and 84323).
+  for (const x of ['#include <Wire.h>', 'Wire.begin(8, 9);', 'Wire.beginTransmission(0x10);', 'Wire.write(0x00);  // low byte', 'Wire.write(0x10);  // high byte', 'counts * 0.5376', 'readLight();\n  delay(1000);']) assert.ok(c.includes(x), `${x}\n${c}`);
+  assert.doesNotMatch(c, /scanI2C|Running:/);
+  // Without the clock pin there is no bus to read from.
+  assert.doesNotMatch(sketch(S({ 8: { mode: 'bus', part: 'veml7700' } })), /readLight/);
+  assert.equal(restore({ cfg: { 8: { mode: 'bus', part: 'd4184' } } }).cfg[8].part, undefined);
+});
 test('I2C setups scan the bus and print what answers', () => {
   const c = sketch(initial(DEFAULT, 'i2c'));
   for (const x of ['void scanI2C() {', 'Scanning I2C (SDA GPIO8, SCL GPIO9)', 'Wire.endTransmission() == 0', 'scanI2C();\n  delay(3000);']) assert.ok(c.includes(x), x);

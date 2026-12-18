@@ -18,6 +18,8 @@ const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && B
 
 // A pin set up by the D4184 example has a MOSFET module on it (part: 'd4184'),
 // so its sketch reports each switch and the page says how to wire it.
+// The VEML7700 example marks the SDA pin the same way.
+const PARTS = { d4184: 'output', veml7700: 'bus' }; // part -> the mode it needs
 const switches = c => c.part === 'd4184' && blinks(c);
 
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
@@ -38,6 +40,7 @@ export function presets(id) {
   out.blink = ['Blink', small ? { [small.gpio]: small.rgb ? { mode: 'rgb', color: 'blue', blink: 500 } : { mode: 'output', value: small.on, blink: 500 } } : { [p]: { mode: 'output', value: 1, blink: 500 } }];
   out.d4184 = ['D4184 on/off', { [p]: { mode: 'output', value: 0, blink: 2000, part: 'd4184' } }];
   if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
+  if (I2C) out.veml7700 = ['VEML7700 light', { [I2C.SDA]: { mode: 'bus', part: 'veml7700' }, [I2C.SCL]: { mode: 'bus' } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
   out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
   if (b.c.ble) out.ble = ['Bluetooth devices', {}, { ble: true }];
@@ -99,10 +102,12 @@ const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(
 const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 
 // How to wire the part an example is for, shown with the setup.
-export const wiring = s => list(s).filter(([, c]) => c.part === 'd4184').flatMap(([g]) => [
+export const wiring = s => list(s).flatMap(([g, c]) => c.part === 'veml7700' ? [
+  [g, `VEML7700 light sensor: connect VIN (or VCC) to 3V3, GND to GND, GPIO${g} to SDA and GPIO${boardOf(s).bus.I2C.SCL} to SCL. Most VEML7700 boards already have the pull-up resistors.`],
+] : c.part === 'd4184' ? [
   [g, `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`],
   [g, 'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.'],
-]);
+] : []);
 
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
@@ -236,7 +241,37 @@ void checkBluetooth() {
     loop.push('checkBluetooth();  // lists nearby Bluetooth devices every 10 seconds');
   }
   if (reads.length) jobs.push([500, 'printed', reads]);
-  if (i2c) {
+  if (i2c && cfgOf(s, I2C.SDA).part === 'veml7700') {
+    vars.push('bool lightReady = false;');
+    fns.push(`// Prints the light level in lux from a VEML7700, without needing a library.
+// If the sensor is missing or comes loose, it keeps looking for it.
+void readLight() {
+  if (!lightReady) {
+    Wire.beginTransmission(0x10);
+    Wire.write(0x00);  // settings: on, gain 1/8, 100 ms per reading
+    Wire.write(0x00);  // low byte
+    Wire.write(0x10);  // high byte
+    lightReady = Wire.endTransmission() == 0;
+    Serial.println(lightReady ? "VEML7700 found." : "No VEML7700 found at 0x10. Check the wiring.");
+    return;  // the first reading needs a moment
+  }
+  Wire.beginTransmission(0x10);
+  Wire.write(0x04);  // the light reading
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(0x10, 2) != 2) {
+    lightReady = false;
+    Serial.println("The VEML7700 stopped answering.");
+    return;
+  }
+  uint16_t counts = Wire.read();
+  counts |= Wire.read() << 8;
+  float lux = counts * 0.5376;
+  // Vishay's correction, which matters most above 1000 lux.
+  lux = (((6.0135e-13 * lux - 9.3924e-9) * lux + 8.1488e-5) * lux + 1.0023) * lux;
+  const char *light = counts == 65535 ? "too bright to measure" : lux < 1 ? "dark" : lux < 50 ? "dim" : lux < 1000 ? "indoor light" : lux < 10000 ? "bright" : "daylight";
+  Serial.printf("Light: %.1f lux (%s)\\n", lux, light);
+}`);
+    jobs.push([1000, 'measured', ['readLight();']]);
+  } else if (i2c) {
     fns.push(`// Lists every device that answers on the I2C bus.
 void scanI2C() {
   Serial.println("Scanning I2C (SDA GPIO${I2C.SDA}, SCL GPIO${I2C.SCL})...");
@@ -286,7 +321,7 @@ export function restore(raw, board = DEFAULT) {
     const d = configure(c.mode, pins[g]);
     for (const k in d) if (k !== 'mode' && ok[k](c[k]) && !(k === 'pull' && pins[g].inputOnly)) d[k] = c[k];
     if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
-    if (c.mode === 'output' && c.part === 'd4184') d.part = c.part;
+    if (Object.hasOwn(PARTS, c.part) && PARTS[c.part] === c.mode) d.part = c.part;
     out.cfg[g] = d;
   }
   return out;

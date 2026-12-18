@@ -26,6 +26,11 @@
    "chip": "ESP32",
    "size": 379856
   },
+  "esp32-devkit-v1/veml7700": {
+   "file": "4b9d7beed9aea714.bin",
+   "chip": "ESP32",
+   "size": 379984
+  },
   "esp32-devkit-v1/spi": {
    "file": "7f0e0d30527be723.bin",
    "chip": "ESP32",
@@ -60,6 +65,11 @@
    "file": "14036f826b75251d.bin",
    "chip": "ESP32",
    "size": 379856
+  },
+  "esp32-devkitc-v4/veml7700": {
+   "file": "4b9d7beed9aea714.bin",
+   "chip": "ESP32",
+   "size": 379984
   },
   "esp32-devkitc-v4/spi": {
    "file": "7f0e0d30527be723.bin",
@@ -131,6 +141,11 @@
    "chip": "ESP32-S2",
    "size": 408640
   },
+  "lolin-s2-mini/veml7700": {
+   "file": "8d242e679f8aeeb1.bin",
+   "chip": "ESP32-S2",
+   "size": 391936
+  },
   "lolin-s2-mini/spi": {
    "file": "c70afc35b7624eff.bin",
    "chip": "ESP32-S2",
@@ -191,6 +206,16 @@
    "chip": "ESP32-S3",
    "size": 388608
   },
+  "esp32-s3-devkitc-1/veml7700": {
+   "file": "2f954f7825b83746.bin",
+   "chip": "ESP32-S3",
+   "size": 372688
+  },
+  "esp32-s3-devkitc-1/veml7700/usb": {
+   "file": "f33b06c2bf4af9d0.bin",
+   "chip": "ESP32-S3",
+   "size": 389008
+  },
   "esp32-s3-devkitc-1/spi": {
    "file": "08cc16015f078ba5.bin",
    "chip": "ESP32-S3",
@@ -246,6 +271,11 @@
    "chip": "ESP32-S3",
    "size": 388608
   },
+  "xiao-esp32s3/veml7700": {
+   "file": "78908bbabe4cf0b3.bin",
+   "chip": "ESP32-S3",
+   "size": 389008
+  },
   "xiao-esp32s3/spi": {
    "file": "baae675480503d25.bin",
    "chip": "ESP32-S3",
@@ -286,6 +316,11 @@
    "chip": "ESP32-C3",
    "size": 393760
   },
+  "esp32-c3-supermini/veml7700": {
+   "file": "14e228e5063fd302.bin",
+   "chip": "ESP32-C3",
+   "size": 394128
+  },
   "esp32-c3-supermini/spi": {
    "file": "6f178280800088ba.bin",
    "chip": "ESP32-C3",
@@ -320,6 +355,11 @@
    "file": "2d7169617cc64ead.bin",
    "chip": "ESP32-C3",
    "size": 393760
+  },
+  "xiao-esp32c3/veml7700": {
+   "file": "f80b9cc022943611.bin",
+   "chip": "ESP32-C3",
+   "size": 394128
   },
   "xiao-esp32c3/spi": {
    "file": "d24789403b1a17b7.bin",
@@ -360,6 +400,11 @@
    "file": "8adce5a44677c24f.bin",
    "chip": "ESP32-C3",
    "size": 404000
+  },
+  "esp32-c3-devkitm-1/veml7700": {
+   "file": "d771899082dae0d9.bin",
+   "chip": "ESP32-C3",
+   "size": 391840
   },
   "esp32-c3-devkitm-1/spi": {
    "file": "945738ff75e50ce1.bin",
@@ -426,6 +471,16 @@
    "chip": "ESP32-C6",
    "size": 374048
   },
+  "esp32-c6-devkitc-1/veml7700": {
+   "file": "96fe669b3639ad73.bin",
+   "chip": "ESP32-C6",
+   "size": 374272
+  },
+  "esp32-c6-devkitc-1/veml7700/usb": {
+   "file": "366012e808ba0283.bin",
+   "chip": "ESP32-C6",
+   "size": 374432
+  },
   "esp32-c6-devkitc-1/spi": {
    "file": "3f23dfa0be913366.bin",
    "chip": "ESP32-C6",
@@ -480,6 +535,11 @@
    "file": "f96ddb1d105b0cf9.bin",
    "chip": "ESP32-C6",
    "size": 374048
+  },
+  "xiao-esp32c6/veml7700": {
+   "file": "86c6ddd79e778016.bin",
+   "chip": "ESP32-C6",
+   "size": 374432
   },
   "xiao-esp32c6/spi": {
    "file": "a008a0ed4ba3153c.bin",

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets } from '../src/sim.js';
+import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, PRESET_GROUPS } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -129,6 +129,13 @@ test('blinking LEDs and pins', () => {
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 125 } } }).cfg[8].blink, 125);
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 7 } } }).cfg[8].blink, undefined);
   assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, blink: 500 } } }).cfg[3].blink, undefined);
+});
+test('every example is in exactly one group', () => {
+  const grouped = PRESET_GROUPS.flatMap(([, ks]) => ks);
+  assert.equal(new Set(grouped).size, grouped.length);
+  const all = new Set();
+  each(id => Object.keys(presets(id)).forEach(k => all.add(k)));
+  assert.deepEqual([...all].sort(), [...grouped].sort());
 });
 test('the D4184 example switches one module on and off, starting off', () => {
   each((id, b) => {

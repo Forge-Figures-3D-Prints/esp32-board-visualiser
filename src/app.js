@@ -5,7 +5,7 @@ import { FILTERS, matches, readBoard, via } from './detect.js';
 import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
-import { FREQS, COLORS, BLINKS, blinking, presets, modesFor, configure, initial, level, led, reset, warnings, wiring, sketch, restore } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
 const $ = id => document.getElementById(id);
@@ -145,7 +145,9 @@ function open(id) {
   $('boards').innerHTML = boardList(id);
   menu(false);
   $('groups').innerHTML = Object.entries(GROUPS).filter(([, g]) => Object.values(pins).some(g[1])).map(([k, [t]]) => `<button data-group="${k}" ${press(false)}>${t}</button>`).join('');
-  $('presets').innerHTML = Object.entries(presets(id)).map(([k, [t]]) => `<button data-preset="${k}">${t}</button>`).join('');
+  const ready = presets(id);
+  $('presets').innerHTML = PRESET_GROUPS.map(([t, ks]) => [t, ks.filter(k => ready[k])]).filter(([, ks]) => ks.length)
+    .map(([t, ks]) => `<fieldset><legend>${t}</legend><div class="chips">${ks.map(k => `<button data-preset="${k}">${ready[k][0]}</button>`).join('')}</div></fieldset>`).join('');
   $('rig').className = rows(b) > 16 ? 'tall dense' : b.left.length > 8 ? 'dense' : b.labels ? 'labelled' : '';
   $('rig').style.setProperty('--max', `${b.draw.w > 200 ? 300 : 280}px`);
   $('board').innerHTML = boardSvg(b);

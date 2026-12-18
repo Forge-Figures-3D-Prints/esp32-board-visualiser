@@ -46,6 +46,8 @@ export function presets(id) {
   if (b.c.ble) out.ble = ['Bluetooth devices', {}, { ble: true }];
   return out;
 }
+// How the page groups the examples. Every example belongs to one group.
+export const PRESET_GROUPS = [['Basics', ['led', 'blink', 'mixed']], ['Sensors', ['i2c', 'veml7700']], ['Relays and switches', ['d4184']], ['Displays', ['spi']], ['Wireless', ['wifi', 'ble']]];
 // An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];

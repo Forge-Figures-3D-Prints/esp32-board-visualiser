@@ -167,9 +167,23 @@ function makePin(b, id) {
   return p;
 }
 
+// One colour per pin, by what it's for. The first that fits wins, so a pin to be careful with
+// is yellow even if it's also an I2C or SPI pin. Shown on the pads, the labels and the key.
+export const PIN_COLORS = {
+  red: ['Power, 3.3 V or 5 V', '#e5383b'],
+  black: ['Ground (GND)', '#111111'],
+  green: ['Easiest to use', '#2fa84f'],
+  blue: ['I2C, SPI or UART', '#2f6bff'],
+  yellow: ['Take care: used at startup, for uploads or by the board', '#ffd21f'],
+  white: ['Everything else: pick one to see its job', '#ffffff'],
+};
+export const pinColor = (p, id) => p.power ? (id === 'GND' ? 'black' : ['5V', 'VIN', 'VBUS', '3V3', 'VCC'].includes(id) ? 'red' : 'white')
+  : p.reserved || p.strap || p.usb || p.console ? 'yellow' : p.easy ? 'green' : p.bus ? 'blue' : 'white';
+
 export const BOARDS = Object.fromEntries(Object.entries(DEFS).map(([id, d]) => {
   const b = { id, extra: [], ...d };
   b.pins = Object.fromEntries([...b.left, ...b.right, ...b.extra].map(p => [p, makePin(b, p)]));
+  for (const [k, p] of Object.entries(b.pins)) p.color = pinColor(p, k);
   b.c = CHIPS[b.chip];
   return [id, b];
 }));

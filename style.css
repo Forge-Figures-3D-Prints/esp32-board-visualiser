@@ -40,7 +40,7 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 #wires .high,#wires .pwm,#wires .analog,#wires .bus{stroke:var(--blue);stroke-width:4;opacity:1}
 #wires .low{stroke-width:4;opacity:1}#wires .float{stroke-dasharray:4 5;opacity:1}#wires .dim{opacity:.12}
 /* Pins to wire to a part: marked on the header, the wire and the pad, and flashed when the example loads. */
-#wires path.join{stroke:var(--blue);stroke-width:4;opacity:1}#wires circle{fill:none;stroke:#91a9ff;stroke-width:4}.pin.join{border-color:var(--blue);border-width:2.5px}.pin.join span{color:var(--blue);font-weight:600}
+#wires path.join{stroke:var(--blue);stroke-width:4;opacity:1}#wires circle{fill:none;stroke:#91a9ff;stroke-width:3}.pin.join{border-color:var(--blue);border-width:2.5px}.pin.join span{color:var(--blue);font-weight:600}
 #about-group,#join{max-width:none}#join{scroll-margin-top:16px}#showpins{justify-self:start}
 /* While a part is on show, a pin that is only pulled up shouldn't look like one to wire. */
 .joined #wires path.idle:not(.join){stroke:var(--ink);stroke-width:2;opacity:.4}.joined .pin.idle:not(.join) span{color:inherit;font-weight:400}
@@ -50,6 +50,11 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 #extras{display:grid;gap:6px;justify-items:start}#extras[hidden]{display:none}#extras p{font-size:14px}#extra{display:flex;gap:8px}#extra .pin{width:auto}
 .pin{display:flex;align-items:center;gap:8px;width:100%;padding:4px 10px;background:var(--paper);border-color:transparent;white-space:nowrap;transition:opacity .15s}
 #left .pin{flex-direction:row-reverse}
+/* The pin's colour, on the edge nearest the board. The grey outline keeps black and white visible in both themes. */
+.pin{position:relative}#left .pin{padding-right:20px}#right .pin,#extra .pin{padding-left:20px}
+.pin::before{content:"";position:absolute;inset-block:6px;left:5px;width:8px;border-radius:2px;background:var(--pin);border:1px solid #8a8f94}#left .pin::before{left:auto;right:5px}
+#colors{display:grid;gap:8px;font-size:14px}#key{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:6px 20px}
+#key li{display:flex;gap:8px;align-items:baseline}#key li::before{content:"";flex:none;width:12px;height:12px;border-radius:2px;background:var(--pin);border:1px solid #8a8f94;transform:translateY(1px)}
 .pin b{font:600 16px Inter,system-ui,sans-serif}.pin i{font-style:normal;font-size:14px;opacity:.75}
 .pin span{font-size:14px;margin-inline:0 auto}#right .pin span{margin-inline:auto 0}
 .pin.high span,.pin.pwm span,.pin.analog span,.pin.bus span{color:var(--blue);font-weight:600}
@@ -86,8 +91,8 @@ dialog[open]{display:grid;gap:18px}#finding{display:grid;gap:12px}.found a{borde
 @container content (max-width:980px){main,#project{grid-template-columns:minmax(0,1fr)}#rig{--w:clamp(112px,34cqi,var(--max,300px))}}
 @container content (max-width:700px){#aboutgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}#aboutgrid>div:nth-child(n){grid-row:auto;grid-column:auto}#about{padding-inline:0}}
 @media(max-width:860px){#layout{grid-template-columns:minmax(0,1fr);gap:24px}#side{position:static;max-height:none;overflow:visible}#menu{display:flex;align-items:center}#detect{display:none;margin:6px 0 0}.open #detect{display:block}#boards{display:none;background:var(--paper);border-radius:4px;padding:14px 6px;margin-top:6px}.open #boards{display:block}}
-@media(max-width:600px){.pin{padding:4px 8px;gap:4px;justify-content:space-between}.pin i{display:none}.pin span{font-size:13px}#rig{column-gap:16px}#panel,#project,#monitor{padding:18px}}
-@media(max-width:420px){#rig:not(.dense) .pin{flex-direction:column;gap:0;justify-content:center}#rig:not(.dense) .pin span{margin:0;line-height:1.1}.dense .pin{padding-inline:6px}.dense .pin b{font-size:14px}.dense .pin span{font-size:12px}.dense .pin.off span{display:none}}
+@media(max-width:600px){.pin{padding-block:4px;gap:4px;justify-content:space-between}#left .pin{padding-left:6px;padding-right:17px}#right .pin{padding-right:6px;padding-left:17px}.pin i{display:none}.pin span{font-size:13px}#rig{column-gap:16px}#panel,#project,#monitor{padding:18px}}
+@media(max-width:420px){#rig:not(.dense) .pin{flex-direction:column;gap:0;justify-content:center}#rig:not(.dense) .pin span{margin:0;line-height:1.1}#left.pins .pin{padding-left:3px;padding-right:15px}#right.pins .pin{padding-right:3px;padding-left:15px}.dense .pin::before{width:6px;left:3px}#left .pin::before{right:3px}.dense .pin b{font-size:14px}.dense .pin span{font-size:12px}.dense .pin.off span{display:none}}
 @container(max-width:165px){#rig:not(.labelled) .pin i{display:none}}
 @container(max-width:140px){.pin i{display:none}}
 .labelled .pin{gap:6px}

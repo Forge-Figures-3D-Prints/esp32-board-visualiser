@@ -1,4 +1,4 @@
-import { BOARDS, DEFAULT, GROUPS, role } from './boards.js';
+import { BOARDS, DEFAULT, GROUPS, PIN_COLORS, role } from './boards.js';
 import { ABOUT } from './about.js';
 import { meta, pathFor, idFromPath, boardList, boardLink, specsHtml, items, howto, docs } from './page.js';
 import { FILTERS, matches, readBoard, via } from './detect.js';
@@ -31,7 +31,7 @@ const pinButton = (id, slot) => {
   const join = joins?.pins.find(j => j.slot === slot);
   const p = pins[id], l = level(s, id), dim = group && !GROUPS[group][1](p);
   const shown = p.label ?? (p.power ? id : `IO${id}`);
-  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${join ? ' join' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}${join ? `, connect to ${join.to} on the ${joins.part}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${join ? `→ ${join.to}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
+  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${join ? ' join' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}${join ? `, connect to ${join.to} on the ${joins.part}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${join ? `→ ${join.to}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
 };
 function drawPins() {
   joins = connections(s);
@@ -54,7 +54,7 @@ function drawWires() {
     const x1 = p.x + dir * p.step, y1 = p.y + p.step;
     const x2 = (dir < 0 ? r.right : r.left) - o.left, y2 = r.top + r.height / 2 - o.top, m = (x1 + x2) / 2;
     const c = [...el.classList].filter(n => n !== 'pin').join(' ');
-    return `<path class="${c}" d="M${p.x} ${p.y}L${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>${el.classList.contains('join') ? `<circle class="join" cx="${p.x}" cy="${p.y}" r="8"/>` : ''}`;
+    return `<path class="${c}" d="M${p.x} ${p.y}L${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>${el.classList.contains('join') ? `<circle class="join" cx="${p.x}" cy="${p.y}" r="${9 * svg.width / b.draw.w + 2}"/>` : ''}`;
   })).join('');
 }
 
@@ -172,6 +172,8 @@ function open(id) {
   menu(false);
   $('groups').innerHTML = Object.entries(GROUPS).filter(([, g]) => Object.values(pins).some(g[1])).map(([k, [t]]) => `<button data-group="${k}" ${press(false)}>${t}</button>`).join('');
   aboutGroup();
+  $('key').innerHTML = Object.entries(PIN_COLORS).filter(([k]) => Object.values(pins).some(p => p.color === k))
+    .map(([k, [t, c]]) => `<li style="--pin:${c}"><span><b>${k[0].toUpperCase() + k.slice(1)}:</b> ${t}</span></li>`).join('');
   const ready = presets(id);
   $('presets').innerHTML = PRESET_GROUPS.map(([t, ks]) => [t, ks.filter(k => ready[k])]).filter(([, ks]) => ks.length)
     .map(([t, ks]) => `<fieldset><legend>${t}</legend><div class="chips">${ks.map(k => `<button data-preset="${k}">${ready[k][0]}</button>`).join('')}</div></fieldset>`).join('');

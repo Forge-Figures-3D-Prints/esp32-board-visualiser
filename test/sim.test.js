@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
+import { BOARDS, DEFAULT, GROUPS, PIN_COLORS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
 import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, PRESET_GROUPS, connections } from '../src/sim.js';
 
@@ -250,4 +250,15 @@ test('every board has specs, uses, pros and cons', () => {
 
 test('every pin group button explains itself', () => {
   for (const [k, [, , about]] of Object.entries(GROUPS)) assert.ok(about?.length > 40, `${k} has no explanation`);
+});
+
+test('pin colours match what each pin is for', () => {
+  for (const b of Object.values(BOARDS)) for (const [id, p] of Object.entries(b.pins)) {
+    assert.ok(PIN_COLORS[p.color], `${b.id} ${id} has no colour`);
+    assert.equal(p.color === 'black', id === 'GND', `${b.id} ${id}`);
+    assert.equal(p.color === 'red', !!p.power && id !== 'GND' && /V/.test(p.text), `${b.id} ${id}`);
+    if (p.strap || p.reserved) assert.equal(p.color, 'yellow', `${b.id} ${id}`);
+  }
+  const c3 = BOARDS['esp32-c3-supermini'].pins;
+  assert.deepEqual(['5V', 'GND', 3, 4, 9].map(id => c3[id].color), ['red', 'black', 'green', 'blue', 'yellow']);
 });

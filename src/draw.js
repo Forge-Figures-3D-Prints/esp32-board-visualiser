@@ -1,3 +1,5 @@
+import { PIN_COLORS } from './boards.js';
+
 // Draws a board from its `draw` data. Units are tenths of a millimetre.
 const PITCH = 25.4, TOP = -20;
 
@@ -15,7 +17,7 @@ export function boardSvg(b) {
   const short = t => ({ GND: 'G', '3V3': '3.3' })[t] ?? b.pins[t].label ?? t;
   const side = k => b[k].map((t, i) => {
     const { x, y } = pad(b, k, i), tx = k === 'left' ? 29 : d.w - 29;
-    return `<circle cx="${x}" cy="${y}" r="8" fill="#d9ab4c"/><circle cx="${x}" cy="${y}" r="4.3" fill="var(--bg)"/>${b.double || d.plain ? '' : text(tx, y + fs * .36, short(t))}`;
+    return `<circle cx="${x}" cy="${y}" r="8" fill="${PIN_COLORS[b.pins[t].color][1]}" stroke="#d9ab4c" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="4.3" fill="var(--bg)"/>${b.double || d.plain ? '' : text(tx, y + fs * .36, short(t))}`;
   }).join('');
   const usb = ([x, w, t]) => `<rect x="${x - w / 2}" y="-14" width="${w}" height="66" rx="6" fill="#c6cacd"/><rect x="${x - w / 2}" y="-14" width="${w}" height="9" rx="4" fill="#e9ebec"/><rect x="${x - w / 2 + 6}" y="40" width="${w - 12}" height="3" fill="#959b9f"/>${t ? text(x, 64, t) : ''}`;
   const button = (id, at, label) => {

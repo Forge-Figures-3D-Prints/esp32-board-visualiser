@@ -46,7 +46,7 @@
     </div>
     <div id="extras" hidden><p>On the board, but not on the header</p><div id="extra"></div></div>
     <ul id="key" aria-label="What the pin colours mean on this page"></ul>
-    <div id="state"><p>This is a simulation: nothing here changes a real board.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
+    <div id="state"><p>This is a simulation. A real board only changes when you put something on it from the Code tab.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
   </section>
   <section id="panel" aria-label="Your setup" data-size="half">
     <button id="handle"><span aria-hidden="true"></span></button>
@@ -72,7 +72,7 @@
         <p class="note" id="libs" hidden></p>
         <div class="chips"><button id="put" class="main">Put this on my board</button><button id="copy">Copy</button></div>
         <pre tabindex="0" aria-label="Code for this setup"><code id="code"></code></pre>
-        <p class="small" id="nomon" hidden>To see what a board prints, or write an example to one, open this page in Chrome or Edge on a computer.</p>
+        <p class="small" id="nomon" hidden>To see what a board prints, or put this on one, open this page in Chrome or Edge on a computer.</p>
       </div>
       <div role="tabpanel" id="monitor" aria-labelledby="tab-monitor" hidden>
         <div><h2>Serial monitor</h2><p id="monstate" role="status">Shows what your board prints. Plug it in by USB, then choose Connect.</p></div>
@@ -121,10 +121,10 @@
   <div class="chips"><button id="pickport">Choose port</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="flasher" aria-labelledby="flashertitle">
-  <h2 id="flashertitle">Flash to my board</h2>
+  <h2 id="flashertitle">Put this on my board</h2>
   <div id="flashing" role="status"></div>
   <progress id="flashbar" max="1" value="0" hidden></progress>
-  <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button data-close>Close</button></div>
+  <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="byhand">Use the Arduino IDE instead</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="mover" aria-labelledby="movertitle">
   <h2 id="movertitle">Move to another board</h2>

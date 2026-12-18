@@ -1,5 +1,10 @@
 {
  "core": "esp32:esp32@4.0.0",
+ "libraries": [
+  "DHT sensor library@1.4.7",
+  "Adafruit SSD1306@2.5.18",
+  "Adafruit BME280 Library@2.3.0"
+ ],
  "images": {
   "esp32-devkit-v1/mixed": {
    "file": "63367f3d8b4301dd.bin",
@@ -735,6 +740,88 @@
    "file": "6ab361cf4ab8bf00.bin",
    "chip": "ESP32-C6",
    "size": 805712
+  }
+ },
+ "runners": {
+  "ESP32/uart/basic": {
+   "file": "56e66df17e60a652.bin",
+   "chip": "ESP32",
+   "size": 435552
+  },
+  "ESP32/uart/radio": {
+   "file": "9c4eb03ba3909aa2.bin",
+   "chip": "ESP32",
+   "size": 1821680
+  },
+  "ESP32-S2/usb/basic": {
+   "file": "6aec80073d0d2752.bin",
+   "chip": "ESP32-S2",
+   "size": 466576
+  },
+  "ESP32-S2/usb/radio": {
+   "file": "26618bb3f463ea56.bin",
+   "chip": "ESP32-S2",
+   "size": 1094192
+  },
+  "ESP32-S3/uart/basic": {
+   "file": "463106db6ea98f56.bin",
+   "chip": "ESP32-S3",
+   "size": 443152
+  },
+  "ESP32-S3/uart/radio": {
+   "file": "9675907d6b42a81a.bin",
+   "chip": "ESP32-S3",
+   "size": 1316656
+  },
+  "ESP32-S3/usb/basic": {
+   "file": "d4be59f94e131db2.bin",
+   "chip": "ESP32-S3",
+   "size": 449056
+  },
+  "ESP32-S3/usb/radio": {
+   "file": "c4e2d3deea3223ca.bin",
+   "chip": "ESP32-S3",
+   "size": 1321856
+  },
+  "ESP32-C3/usb/basic": {
+   "file": "e495ff0952d32f30.bin",
+   "chip": "ESP32-C3",
+   "size": 456704
+  },
+  "ESP32-C3/usb/radio": {
+   "file": "56f16f69e113cdc0.bin",
+   "chip": "ESP32-C3",
+   "size": 1434720
+  },
+  "ESP32-C3/uart/basic": {
+   "file": "ba4480842a9402d1.bin",
+   "chip": "ESP32-C3",
+   "size": 449792
+  },
+  "ESP32-C3/uart/radio": {
+   "file": "952ded158e27609e.bin",
+   "chip": "ESP32-C3",
+   "size": 1428816
+  },
+  "ESP32-C6/uart/basic": {
+   "file": "1bb781a5a3d067c1.bin",
+   "chip": "ESP32-C6",
+   "size": 432528
+  },
+  "ESP32-C6/uart/radio": {
+   "file": "268399b691b37044.bin",
+   "chip": "ESP32-C6",
+   "size": 1604800
+  },
+  "ESP32-C6/usb/basic": {
+   "file": "440e79b9311f1120.bin",
+   "chip": "ESP32-C6",
+   "size": 439392
+  },
+  "ESP32-C6/usb/radio": {
+   "file": "49bc58c026f4a327.bin",
+   "chip": "ESP32-C6",
+   "size": 1610832
   }
  }
 }

@@ -16,15 +16,15 @@ A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool:
 - **Code**: the matching Arduino sketch or ESPHome file.
 - **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
-It is a simulation: nothing you set changes a real board.
+It is a simulation: nothing you set changes a real board until you choose “Put this on my board”.
 
 These parts use real hardware, all in Chrome or Edge on a computer:
 
 - “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
 - Once a board has been picked in any of the USB dialogs, Chrome lets the page see it again, so it's read automatically when plugged in (and on page load, if it's already plugged in). A bar at the top names the chip and links to the boards that fit; it doesn't switch boards by itself. It never reads a board that is being flashed or monitored, and ignores reconnects for 8 seconds after the page restarted or released a board, since a board with built-in USB reconnects after every restart. A checkbox in “Detect my board” turns it off (`localStorage.autodetect`).
-- “Put this on my board” on the Code tab writes the example on show to a board plugged in by USB. Only the examples can be flashed, from images built ahead of time, and it refuses a board whose chip doesn’t match. A setup counts as an example while its sketch is the same as one. For any other setup, or in another browser, the same button gives the steps for the Arduino IDE.
-- “Wi-Fi scan” in the parts list adds a scan to any setup. On its own it can be flashed. It needs no network name or password: it only listens for networks and never joins one.
-- “Bluetooth scan” in the parts list adds a Bluetooth Low Energy scan to any setup. On its own it can be flashed. Every 10 seconds it lists nearby devices with their address, name (if they send one) and signal strength, strongest first. It only listens and never connects or pairs. The ESP32-S2 has no Bluetooth, so its boards don't offer it. With the Wi-Fi scan as well, the sketch is too big for the default partition on the ESP32 and ESP32-C6, so the page says to pick Huge APP in the Arduino IDE; the built-in examples never combine the two.
+- “Put this on my board” on the Code tab writes the setup on show to a board plugged in by USB, and refuses a board whose chip doesn’t match. An example is written as its own sketch, from an image built ahead of time; a setup counts as an example while its sketch is the same as one. Any other setup is written as data beside ready-built firmware that runs it (see below), so nothing is compiled and nothing leaves the visitor’s computer. The window also leads to the steps for the Arduino IDE, which other browsers get straight away.
+- “Wi-Fi scan” in the parts list adds a scan to any setup. It needs no network name or password: it only listens for networks and never joins one.
+- “Bluetooth scan” in the parts list adds a Bluetooth Low Energy scan to any setup. Every 10 seconds it lists nearby devices with their address, name (if they send one) and signal strength, strongest first. It only listens and never connects or pairs. The ESP32-S2 has no Bluetooth, so its boards don't offer it. With the Wi-Fi scan as well, the sketch is too big for the default partition on the ESP32 and ESP32-C6, so the page says to pick Huge APP in the Arduino IDE; the firmware the page writes already uses it.
 - A D4184 MOSFET module added to an empty board is a flashable test of it: it starts off, then switches the load on and off every 2 seconds and prints each change. The page shows how to wire it.
 - “Highlight pins” above the board (“Analog in”, “I2C”, “Read at boot” and so on) picks out those pins and says in plain words what they’re for. The text lives with each group in `GROUPS` in `src/boards.js`.
 - Every pin has a colour for what it’s for, on its pad and label, with a key under the board: red power, black ground, green easiest to use, blue I2C, SPI or UART, yellow take care, white everything else. The rules are in `pinColor` in `src/boards.js`.
@@ -66,7 +66,21 @@ Each example is compiled from exactly the sketch the page shows into `firmware/`
 npm run firmware
 ```
 
-It needs `arduino-cli` and the ESP32 core (`brew install arduino-cli`, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index` and `arduino-cli core install esp32:esp32`). Only changed sketches are rebuilt. Images use the plain chip targets with 4 MB DIO flash and the default partitions, so they start on any board with that chip, not just the one drawn; native-USB boards get USB CDC on boot, so their serial output comes over USB. The two boards with two USB ports (`TWO_PORTS` in `src/firmware.js`) get an image for each port, and the page writes the one for the port the board is plugged into, so serial output always comes back the way it was flashed. Each image holds the bootloader, partition table and sketch and is written from 0x0.
+### Firmware that runs any setup
+
+There is one image per chip and serial port, with and without Wi-Fi and Bluetooth (which make it about four times the size), listed under `runners` in the manifest. `scripts/runner.js` makes its sketch from the same functions as the page’s sketches (`compose()` in `src/sim.js`), so a new or changed part is picked up by itself; a new I2C part also needs adding to the end of `DEVICES` in `src/setup.js`. The page turns a setup into a short list of steps with a checksum (`src/setup.js` describes the layout) and writes it to the start of the data partition at 0x310000. When it starts, the firmware reads that list. If there isn’t a whole one, it leaves the pins alone and says so over serial.
+
+The firmware has to do what the sketch on show does, so check that after changing either:
+
+```bash
+npm run compare
+```
+
+It builds both for your computer against a pretend Arduino (`scripts/pretend`), runs several hundred setups, with parts that answer and parts that don’t, and compares every pin write, bus message and printed line. It needs `clang++`.
+
+### What building needs
+
+`npm run firmware` needs `arduino-cli`, three Arduino libraries (`arduino-cli lib install "DHT sensor library" "Adafruit SSD1306" "Adafruit BME280 Library"`; their licences are in `firmware/LICENSES.txt`) and the ESP32 core (`brew install arduino-cli`, then `arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json`, `arduino-cli core update-index` and `arduino-cli core install esp32:esp32`). Only changed sketches are rebuilt. Images use the plain chip targets with 4 MB DIO flash, and the default partitions for examples or “Huge APP” for the firmware that runs any setup, so they start on any board with that chip, not just the one drawn; native-USB boards get USB CDC on boot, so their serial output comes over USB. The two boards with two USB ports (`TWO_PORTS` in `src/firmware.js`) get an image for each port, and the page writes the one for the port the board is plugged into, so serial output always comes back the way it was flashed. Each image holds the bootloader, partition table and sketch and is written from 0x0.
 
 ## Test it
 
@@ -82,9 +96,12 @@ npm test
 - `src/sim.js`: simulator, warnings and sketch generator
 - `src/detect.js`: reads a connected board over Web Serial and works out which boards fit
 - `src/firmware.js`: the build settings for each board, and which example a setup is
-- `src/flash.js`: writes an example’s image to a connected board
+- `src/flash.js`: writes an image, and a setup, to a connected board
+- `src/setup.js`: a setup as data, for the firmware that runs any setup
 - `src/monitor.js`: the serial monitor
-- `scripts/firmware.js`: compiles the examples into `firmware/`
+- `scripts/firmware.js`: compiles the images into `firmware/`
+- `scripts/runner.js`: makes the sketch of the firmware that runs any setup
+- `scripts/compare.js` and `scripts/pretend/`: check that firmware against the page’s sketches
 - `src/plot.js` and `src/charts.js`: find the numbers in what a board prints, and chart them
 - `src/i2c.js`: what an I2C address probably is
 - `src/parts.js`: the parts people can connect, with wiring and the pin setup for each

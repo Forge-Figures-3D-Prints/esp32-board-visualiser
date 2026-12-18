@@ -1,0 +1,93 @@
+// A pretend Arduino for scripts/compare.js. Every call that would reach a pin, a
+// bus or the serial port is printed with the time, and time only moves when the
+// sketch waits or loops.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#define HIGH 1
+#define LOW 0
+#define OUTPUT 3
+#define INPUT 1
+#define INPUT_PULLUP 5
+#define INPUT_PULLDOWN 9
+#define SERIAL_8N1 0x800001c
+inline unsigned long now_ = 0;
+inline bool answers_ = getenv("ANSWERS") != nullptr;
+inline unsigned long millis() { return now_; }
+inline void delay(unsigned long ms) { now_ += ms; }
+inline void note(const char *f, ...) { va_list a; va_start(a, f); printf("%lu ", now_); vprintf(f, a); printf("\n"); va_end(a); }
+inline void pinMode(int p, int m) { note("pinMode %d %d", p, m); }
+// A blinking pin is written on every loop, so only changes count.
+inline void digitalWrite(int p, int v) { static int last[64]; if (last[p] != v + 1) note("write %d %d", p, v); last[p] = v + 1; }
+inline int digitalRead(int p) { note("read %d", p); return (now_ / 700 + p) % 2; }
+inline uint32_t analogReadMilliVolts(int p) { note("analog %d", p); return (now_ + p * 37) % 3300; }
+inline bool ledcAttach(int p, uint32_t f, int b) { note("ledcAttach %d %u %d", p, f, b); return true; }
+inline bool ledcWrite(int p, uint32_t d) { note("ledcWrite %d %u", p, d); return true; }
+enum { LED_COLOR_ORDER_RGB, LED_COLOR_ORDER_GRB };
+inline void rgbLedWriteOrdered(int p, int o, int r, int g, int b) { note("rgb %d order %d: %d %d %d", p, o, r, g, b); }
+inline void rgbLedWrite(int p, int r, int g, int b) { rgbLedWriteOrdered(p, LED_COLOR_ORDER_GRB, r, g, b); }
+struct Printer {
+  const char *name;
+  void begin(unsigned long baud, int mode = 0, int rx = -2, int tx = -2) { note("%s.begin %lu %d %d %d", name, baud, mode, rx, tx); }
+  void println(const char *t) { note("%s: %s", name, t); }
+  void printf(const char *f, ...) { char t[2000]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); if (*t && t[strlen(t) - 1] == '\n') t[strlen(t) - 1] = 0; note("%s: %s", name, t); }
+};
+inline Printer Serial{"Serial"}, Serial1{"Serial1"};
+struct Text : std::string { using std::string::string; Text(std::string s) : std::string(s) {} };
+struct TwoWire {
+  int to = 0;
+  void begin(int a, int b) { note("Wire.begin %d %d", a, b); }
+  void beginTransmission(int a) { to = a; note("to %d", a); }
+  void write(int v) { note("send %d", v); }
+  int endTransmission(bool stop = true) { note("end %d", stop); return answers_ && to > 8 && now_ % 5000 < 4000 ? 0 : 2; }
+  int requestFrom(int a, int n) { note("ask %d %d", a, n); return answers_ ? n : 0; }
+  int read() { static int v = 3; return v = (v * 73 + 41) & 127; }
+};
+inline TwoWire Wire;
+struct SPIClass { void begin(int a, int b, int c, int d) { note("SPI.begin %d %d %d %d", a, b, c, d); } };
+inline SPIClass SPI;
+enum { DHT22 = 22 };
+struct DHT { int p; DHT(int pin, int) : p(pin) {} void begin() { note("dht %d", p); } float readHumidity() { return answers_ ? 50 + p : NAN; } float readTemperature() { return answers_ ? 20 + p : NAN; } };
+struct Adafruit_BME280 { bool begin(int a) { note("bme %d", a); return answers_; } float readTemperature() { return 21; } float readHumidity() { return 40; } float readPressure() { return 101300; } };
+enum { SSD1306_WHITE = 1, SSD1306_SWITCHCAPVCC = 2 };
+struct Adafruit_SSD1306 : Printer {
+  Adafruit_SSD1306(int, int, TwoWire *, int) : Printer{"oled"} {}
+  bool begin(int, int) { note("oled.begin"); return true; }
+  void clearDisplay() {} void setTextColor(int) {} void setTextSize(int n) { note("size %d", n); } void setCursor(int x, int y) { note("at %d %d", x, y); } void display() { note("show"); }
+};
+enum { WIFI_STA = 1, WIFI_SCAN_RUNNING = -1 };
+struct WiFiClass {
+  unsigned long at = 0; bool going = false;
+  void mode(int m) { note("wifi %d", m); } int scanComplete() { return !going ? -2 : now_ - at < 2000 ? -1 : answers_ ? 2 : 0; } void scanDelete() { going = false; note("wifi done"); }
+  void scanNetworks(bool b) { at = now_; going = true; note("wifi scan %d", b); } int RSSI(int i) { return -40 - i * 25; } Text SSID(int i) { return i ? Text("two") : Text("one"); } int channel(int i) { return i + 1; }
+};
+inline WiFiClass WiFi;
+struct BLEAdvertisedDevice { int i; int getRSSI() const { return -50 - i * 9 % 40; } struct A { int i; Text toString() const { return Text("aa:bb:0") + std::to_string(i); } }; A getAddress() const { return {i}; } bool haveName() const { return i % 2; } Text getName() const { return Text("device"); } };
+inline unsigned long bleAt_ = 0;
+struct BLEScan {
+  using Results = std::vector<BLEAdvertisedDevice>;
+  void setActiveScan(bool b) { note("ble active %d", b); } void setFilterDuplicates(bool b) { note("ble filter %d", b); }
+  bool isScanning() { return bleAt_ && now_ - bleAt_ < 4000; } void start(int ms) { bleAt_ = now_ + 1; note("ble scan %d", ms); }
+  Results getResults() { Results r; if (answers_) for (int i = 0; i < 18; i++) r.push_back({i}); return r; }
+};
+struct BLEClass { void begin() { note("ble"); } BLEScan getScan() { return {}; } };
+inline BLEClass BLE;
+// The data partition is the file named in SETUP.
+struct esp_partition_t { int x; };
+enum { ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, ESP_OK = 0 };
+inline const esp_partition_t *esp_partition_find_first(int, int, const char *) { static esp_partition_t p; return &p; }
+inline int esp_partition_read(const esp_partition_t *, size_t at, void *to, size_t n) {
+  memset(to, 0xff, n);
+  if (FILE *f = fopen(getenv("SETUP") ? getenv("SETUP") : "", "rb")) { fseek(f, at, SEEK_SET); (void)!fread(to, 1, n, f); fclose(f); }
+  return ESP_OK;
+}
+void setup();
+void loop();
+int main() { setup(); while (now_ < 26000) { loop(); now_++; } }

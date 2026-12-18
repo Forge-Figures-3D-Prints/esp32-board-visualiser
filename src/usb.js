@@ -1,14 +1,16 @@
-// Everything that talks to a real board over Web Serial: detecting it, writing an
-// example to it, and the serial monitor.
+// Everything that talks to a real board over Web Serial: detecting it, writing a
+// setup to it, and the serial monitor.
 import { BOARDS } from './boards.js';
 import { boardLink, pathFor } from './page.js';
 import { FILTERS, matches, readBoard, via } from './detect.js';
-import { imageKey } from './firmware.js';
+import { exampleFor, imageKey, runnerKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
 import { plot } from './plot.js';
 import { charts } from './charts.js';
 import { hex, likely, scanReader } from './i2c.js';
+import { SETUP_AT, encode, radio } from './setup.js';
+import { warnings } from './sim.js';
 import { $, app, cfg, go } from './state.js';
 import { openTab } from './panel.js';
 
@@ -95,20 +97,23 @@ if (navigator.serial) {
   navigator.serial.addEventListener('connect', e => setTimeout(() => autoDetect(e.target), 1000));
   navigator.serial.getPorts().then(ports => ports[0] && autoDetect(ports[0])).catch(() => {});
 }
-// Flash to my board: writes the example on show, built ahead of time, to a real board.
+// Put this on my board: writes the setup on show to a real board. An example has an
+// image of its own sketch. Anything else goes on as data, beside firmware that runs it.
 const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
 let flashing = false, manifest = null, chosen = null, flashed = null;
-// ex is the example the setup is, from exampleFor().
-export function openFlasher(ex) {
+export function openFlasher() {
   $('flasher').showModal();
   if (flashing) return;
   const { b } = app;
-  chosen = { ...ex, board: b.id };
+  const ex = exampleFor(app.s), fix = warnings(app.s).filter(([, t, kind]) => kind === 'problem' && !t.includes('Partition Scheme'));
+  chosen = { ...ex, setup: ex ? null : structuredClone(app.s), what: ex ? `the ${ex.name} example` : 'your setup', board: b.id };
   $('flashport').textContent = 'Choose port';
   $('flashbar').hidden = true;
   $('flashmon').hidden = true;
-  tell(`This writes the <b>${chosen.name}</b> example for the <b>${b.name}</b> to a board plugged in by USB. It needs an ${b.chip}.`,
-    'Whatever is on the board now is replaced, including any settings it saved. The pins in this example switch on as soon as it starts, so disconnect anything wired to them that could be harmed.',
+  tell(`This writes ${ex ? `the <b>${ex.name}</b> example` : 'your setup'} for the <b>${b.name}</b> to a board plugged in by USB. It needs an ${b.chip}.`,
+    ...(fix.length ? [`<b>Fix ${fix.length === 1 ? 'this' : 'these'} first, on the Wiring tab:</b> ${fix.map(f => f[1]).join(' ')}`] : []),
+    ...(ex ? [] : ['It goes on with ready-built firmware that does the same as the sketch on this page, so there’s nothing to install. To change the code itself, use the Arduino IDE.']),
+    `Whatever is on the board now is replaced, including any settings it saved. The pins ${ex ? 'in this example' : 'you’ve set up'} switch on as soon as it starts, so disconnect anything wired to them that could be harmed.`,
     'Plug the board in with a USB data cable, then choose its port.');
 }
 async function flash() {
@@ -119,29 +124,30 @@ async function flash() {
   flashed = null;
   flashing = true;
   $('flashport').disabled = true;
-  tell('Getting the example ready.');
+  tell('Getting everything ready.');
   let started = false;
   try {
     manifest ??= await fetch('/firmware/manifest.json').then(r => r.ok ? r.json() : Promise.reject(new Error('manifest')));
     // A two-port board prints on whichever port it was flashed through.
-    const entry = manifest.images[imageKey(ex.board, ex.preset, via(port.getInfo().usbVendorId) === 'direct' ? 'usb' : 'uart')];
+    const on = via(port.getInfo().usbVendorId) === 'direct' ? 'usb' : 'uart';
+    const entry = ex.setup ? manifest.runners?.[runnerKey(ex.board, radio(ex.setup), on)] : manifest.images[imageKey(ex.board, ex.preset, on)];
     if (!entry) throw new Error('manifest');
     const image = new Uint8Array(await fetch(`/firmware/${entry.file}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('manifest'))));
     tell('Connecting to the board. Keep it plugged in until this finishes.');
     $('flashbar').value = 0;
     $('flashbar').hidden = false;
     await flashBoard(port, await import('../vendor/esptool-js/bundle.js'), {
-      image, chip: board.chip, progress: f => { started = true; $('flashbar').value = f; tell(`Writing the ${ex.name} example: ${Math.round(f * 100)}%. Keep the board plugged in.`); },
+      files: [{ data: image, address: 0 }, ...(ex.setup ? [{ data: encode(ex.setup), address: SETUP_AT }] : [])], chip: board.chip, progress: f => { started = true; $('flashbar').value = f; tell(`Writing ${ex.what}: ${Math.round(f * 100)}%. Keep the board plugged in.`); },
     });
     flashed = port;
     $('flashmon').hidden = false;
-    tell(`Done. The board has restarted and is running the <b>${ex.name}</b> example.`, 'Open the serial monitor to see what it prints.');
+    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, put it on the board again.'] : []), 'Open the serial monitor to see what it prints.');
   } catch (e) {
     $('flashbar').hidden = true;
     if (e.name === 'WrongChip') {
       const same = Object.values(BOARDS).filter(x => x.chip === e.found).map(x => x.id);
-      tell(`That board has an <b>${e.found}</b>, but this example is built for the ${board.chip}, so nothing was written.`, ...(same.length ? ['Pick your board here, then flash one of its examples.', links(same)] : []));
-    } else if (e.message === 'manifest') tell('Couldn’t download the example. Check your connection, then try again.');
+      tell(`That board has an <b>${e.found}</b>, but ${ex.what} is for the ${board.chip}, so nothing was written.`, ...(same.length ? [ex.setup ? 'Use “Move this setup to another board”, under the board’s name, or pick your board here.' : 'Pick your board here, then flash one of its examples.', links(same)] : []));
+    } else if (e.message === 'manifest') tell('Couldn’t download the firmware. Check your connection, then try again.');
     else if (started) tell('Writing stopped part-way, so the board won’t start a sketch until it’s flashed again. That doesn’t harm it.', 'Check the cable, then choose the port and try again. If the board doesn’t show up, hold BOOT while you plug it in.');
     else if (e.name === 'InvalidStateError' || e.name === 'NetworkError') tell(portBusy);
     else tell(...noAnswer);

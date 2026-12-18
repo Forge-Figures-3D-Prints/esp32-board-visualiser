@@ -15,11 +15,11 @@ export const DEFAULTS = {
 // Outputs and RGB LEDs can blink. blink is how long each on or off lasts, in
 // ms; without it the pin is steady.
 export const BLINKS = [[2000, 'Every 2 seconds'], [500, 'Slow'], [125, 'Fast']];
-const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && BLINKS.some(([ms]) => ms === c.blink);
+export const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && BLINKS.some(([ms]) => ms === c.blink);
 
 // A pin can have a part from src/parts.js on it (part: 'd4184'), so the page says
 // how to wire it. The sketch for a D4184 also reports each switch.
-const switches = c => c.part === 'd4184' && blinks(c);
+export const switches = c => c.part === 'd4184' && blinks(c);
 
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
 export const boardOf = s => BOARDS[s.board];
@@ -106,8 +106,8 @@ export function reset(s) {
   return { ...s, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' };
 }
 
-const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
-const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
+export const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
+export const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 
 // Each part in a setup, as [signal GPIO, part]. Only pins on the header can be wired.
 const fitted = s => {
@@ -197,7 +197,9 @@ const rgbCall = (b, pin) => {
   return order ? `rgbLedWriteOrdered(${pin}, LED_COLOR_ORDER_${order}, ` : `rgbLedWrite(${pin}, `;
 };
 
-export function sketch(s) {
+// The pieces of a setup's sketch. scripts/runner.js builds the firmware that runs any
+// setup from the same functions, so the two do the same thing.
+export function compose(s) {
   const b = boardOf(s), { I2C, SPI, UART } = b.bus, top = [], vars = [], setup = [], loop = [], reads = [], pins = list(s);
   const use = g => g !== undefined && inBus(s, g) ? g : -1;
   if (I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL)) { top.push('#include <Wire.h>'); setup.push(`Wire.begin(${I2C.SDA}, ${I2C.SCL});  // SDA, SCL`); }
@@ -508,15 +510,20 @@ void scanI2C() {
 }`);
     jobs.push([3000, 'scanned', ['scanI2C();']]);
   }
-  const scans = s.wifi || (s.ble && boardOf(s).c.ble);
+  const scans = s.wifi || (s.ble && boardOf(s).c.ble), doing = [];
   if (!jobs.length && !scans) {
-    const doing = pins.flatMap(([g, c]) => switches(c) ? [] : c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
-      : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []);
+    doing.push(...pins.flatMap(([g, c]) => switches(c) ? [] : c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
+      : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []));
     if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
     if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
     if (doing.length) jobs.push([1000, 'printed', [`Serial.println("Running: ${doing.join(', ')}");`]]);
   }
-  if (jobs.length || scans || pins.some(([, c]) => switches(c))) setup.unshift('Serial.begin(115200);');
+  return { top, vars, fns, jobs, setup, loop, doing };
+}
+
+export function sketch(s) {
+  const { top, vars, fns, jobs, setup, loop } = compose(s), scans = s.wifi || (s.ble && boardOf(s).c.ble);
+  if (jobs.length || scans || list(s).some(([, c]) => switches(c))) setup.unshift('Serial.begin(115200);');
   // One job and nothing blinking can simply pause between runs. Otherwise each
   // runs on its own timer, so nothing has to wait.
   if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);

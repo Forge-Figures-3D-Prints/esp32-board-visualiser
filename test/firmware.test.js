@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { examples, exampleFor, imageKey, TWO_PORTS } from '../src/firmware.js';
+import { inflateSync } from 'node:zlib';
+import { examples, exampleFor, imageKey, runnerKey, runners, TWO_PORTS } from '../src/firmware.js';
 import { flashBoard } from '../src/flash.js';
 import { initial, presets } from '../src/sim.js';
 import { BOARDS } from '../src/boards.js';
 import { imageName } from '../scripts/image-name.js';
+import { runner } from '../scripts/runner.js';
+import { SETUP_AT, encode } from '../src/setup.js';
 import { fakePort } from './fake-port.js';
 import * as esptool from '../vendor/esptool-js/bundle.js';
 
@@ -25,9 +28,28 @@ test('every example has an image built from the sketch the page shows', () => {
     assert.equal(image[BOOT[ex.chip]], 0xe9, `${key} doesn't start with a bootloader`);
     assert.ok(image.length < 4 * 1024 * 1024, key);
   }
-  const used = new Set(Object.values(manifest.images).map(e => e.file));
+  const used = new Set([...Object.values(manifest.images), ...Object.values(manifest.runners)].map(e => e.file));
   assert.deepEqual(readdirSync(dir).filter(f => f.endsWith('.bin')).sort(), [...used].sort(), 'only images in use are kept');
   assert.equal(Object.keys(manifest.images).length, examples().length);
+});
+
+test('every board has firmware that runs any setup, built from the current sketch functions', () => {
+  for (const r of runners()) {
+    const entry = manifest.runners[r.key];
+    assert.ok(entry, `${r.key} has no image. Run npm run firmware.`);
+    assert.equal(entry.file, `${imageName(r.fqbn, runner(r.chip, r.radio))}.bin`, `${r.key} is out of date. Run npm run firmware.`);
+    const image = readFileSync(new URL(entry.file, dir));
+    assert.equal(image.length, entry.size, r.key);
+    assert.equal(image[BOOT[r.chip]], 0xe9, r.key);
+    // The partition table is at 0x8000: 32 bytes each, with the type, subtype, offset and size first.
+    const parts = [...Array(8).keys()].map(i => image.subarray(0x8000 + i * 32)).filter(p => p[0] === 0xaa && p[1] === 0x50);
+    const data = parts.find(p => p[2] === 1 && p[3] === 0x82);
+    assert.equal(data?.readUInt32LE(4), SETUP_AT, `${r.key} looks for the setup where it's written`);
+    assert.ok(image.length <= SETUP_AT, `${r.key} would overwrite the setup`);
+  }
+  assert.equal(Object.keys(manifest.runners).length, runners().length);
+  for (const id of Object.keys(BOARDS)) for (const radio of [true, false]) for (const port of ['usb', 'uart']) assert.equal(manifest.runners[runnerKey(id, radio, port)]?.chip, BOARDS[id].chip, id);
+  for (const id of TWO_PORTS) assert.notEqual(runnerKey(id, false, 'usb'), runnerKey(id, false, 'uart'));
 });
 
 test('two-port boards get an image for each port, printing where they were flashed', () => {
@@ -59,10 +81,11 @@ const WRITES_FLASH = [0x10, 0x11, 0x12];
 
 test('an image is written to the board and the board restarted', async () => {
   const port = fakePort({ vid: 0x303a, chipId: 13, flashId: 0x164020 }), seen = [];
-  const ok = await flashBoard(port, esptool, { image: new Uint8Array(50000).fill(7), chip: 'ESP32-C6', progress: f => seen.push(f) });
+  const ok = await flashBoard(port, esptool, { files: [{ data: new Uint8Array(50000).fill(7), address: 0 }, { data: new Uint8Array(40).fill(9), address: 0x310000 }], chip: 'ESP32-C6', progress: f => seen.push(f) });
   assert.equal(ok, true);
   assert.ok(WRITES_FLASH.every(op => port.ops.has(op)));
   assert.equal(seen.at(-1), 1);
+  assert.ok(seen.every((f, i) => f <= 1 && (!i || f >= seen[i - 1])), 'progress only goes up');
   assert.ok(port.closed);
   // Reset is held and then let go, with GPIO9 released, so the new sketch starts by itself.
   let dtr = null, held = false, released = false;
@@ -75,9 +98,17 @@ test('an image is written to the board and the board restarted', async () => {
   assert.ok(held && released, 'board was reset into its sketch');
 });
 
+test('a setup is written beside the firmware that runs it', async () => {
+  const setup = encode(initial('esp32-c3-supermini', 'mixed')), image = new Uint8Array(30000).map((_, i) => i * 7);
+  const port = fakePort({ vid: 0x303a, chipId: 5, flashId: 0x164020 });
+  await flashBoard(port, esptool, { files: [{ data: image, address: 0 }, { data: setup, address: SETUP_AT }], chip: 'ESP32-C3' });
+  assert.deepEqual(port.flashed.map(f => f.address), [0, SETUP_AT]);
+  assert.deepEqual(port.flashed.map(f => inflateSync(Buffer.from(f.data))), [Buffer.from(image), Buffer.from(setup)]);
+});
+
 test('an S2 on its own USB is restarted by its watchdog', async () => {
   const port = fakePort({ vid: 0x303a, pid: 0x0002, regs: { 0x40001000: 0x000007c6 }, flashId: 0x164020 });
-  await flashBoard(port, esptool, { image: new Uint8Array(1000).fill(7), chip: 'ESP32-S2' });
+  await flashBoard(port, esptool, { files: [{ data: new Uint8Array(1000).fill(7), address: 0 }], chip: 'ESP32-S2' });
   const base = 0x3f408000;
   assert.deepEqual(port.writes.filter(([a]) => a >= base + 0x94 && a <= base + 0xac).map(([a, v]) => [a - base, v]),
     [[0xac, 0x50d83aa1], [0x98, 2000], [0x94, 0xd0000102], [0xac, 0]]);
@@ -85,7 +116,7 @@ test('an S2 on its own USB is restarted by its watchdog', async () => {
 
 test('nothing is written to a board with a different chip', async () => {
   const port = fakePort({ vid: 0x303a, chipId: 5, flashId: 0x164020 });
-  await assert.rejects(flashBoard(port, esptool, { image: new Uint8Array(100), chip: 'ESP32-C6' }), { name: 'WrongChip', found: 'ESP32-C3' });
+  await assert.rejects(flashBoard(port, esptool, { files: [{ data: new Uint8Array(100), address: 0 }], chip: 'ESP32-C6' }), { name: 'WrongChip', found: 'ESP32-C3' });
   assert.ok(WRITES_FLASH.every(op => !port.ops.has(op)));
   assert.ok(port.closed);
 });

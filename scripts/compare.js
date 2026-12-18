@@ -1,0 +1,81 @@
+// Checks that the firmware that runs any setup does exactly what the page's own
+// sketch does. Both are built for this computer with a pretend Arduino
+// (scripts/pretend) and run for 26 pretend seconds, with parts that answer and
+// parts that don't. Every pin write, bus message and printed line has to match.
+// Needs clang++, which comes with Apple's command line tools. Run: npm run compare
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { BOARDS } from '../src/boards.js';
+import { PARTS } from '../src/parts.js';
+import { addPart } from '../src/pick.js';
+import { encode, radio } from '../src/setup.js';
+import { BLINKS, COLORS, FREQS, blank, configure, initial, modesFor, presets, restore, sketch } from '../src/sim.js';
+import { runner } from './runner.js';
+
+const run = promisify(execFile), work = mkdtempSync(join(tmpdir(), 'ff-compare-')), mock = fileURLToPath(new URL('pretend', import.meta.url));
+// The libraries a sketch includes are all in the one pretend header.
+mkdirSync(join(work, 'inc'));
+for (const h of ['Wire', 'SPI', 'DHT', 'Adafruit_BME280', 'Adafruit_SSD1306', 'WiFi', 'BLE', 'esp_partition']) writeFileSync(join(work, 'inc', `${h}.h`), '#include <Arduino.h>\n');
+const build = async (name, code) => {
+  writeFileSync(join(work, `${name}.cpp`), `#include <Arduino.h>\n${code}`);
+  await run('clang++', ['-std=c++17', '-w', '-fsanitize=address,undefined', '-I', mock, '-I', join(work, 'inc'), '-o', join(work, name), join(work, `${name}.cpp`)]);
+  return join(work, name);
+};
+
+// Every example and part on every board, everything at once, and a few hundred at random.
+let seed = 7;
+const any = a => a[(seed = (seed * 1103515245 + 12345) % 2147483648) % a.length];
+const setups = [];
+for (const id of Object.keys(BOARDS)) {
+  for (const k of Object.keys(presets(id))) setups.push(initial(id, k));
+  for (const k of Object.keys(PARTS)) { const { s } = addPart(blank(id), k); if (s) setups.push(s); }
+  const full = Object.keys(PARTS).reduce((s, k) => addPart(s, k).s ?? s, blank(id));
+  setups.push(full, { ...full, wifi: true, ble: !!BOARDS[id].c.ble });
+  for (let n = 0; n < 20; n++) {
+    const cfg = {}, parts = Object.keys(PARTS);
+    for (const [g, p] of Object.entries(BOARDS[id].pins)) {
+      const mode = any(['off', ...modesFor(p)]);
+      if (!mode || mode === 'off') continue;
+      cfg[g] = { ...configure(mode, p), value: any([0, 1]), blink: any([undefined, ...BLINKS.map(b => b[0])]), color: any(Object.keys(COLORS)), pull: any(['up', 'down', 'none']), duty: any([0, 1, 33, 50, 100]), freq: +any(Object.keys(FREQS)), part: any([undefined, any(parts), `${any(parts)},${any(parts)}`]) };
+    }
+    setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]) }, id));
+  }
+}
+
+const runners = new Map(), key = s => `${BOARDS[s.board].chip}-${radio(s) ? 'radio' : 'basic'}`;
+for (const s of setups) if (!runners.has(key(s))) runners.set(key(s), await build(key(s), runner(BOARDS[s.board].chip, radio(s))));
+const trace = async (file, env) => (await run(file, { env: { ...process.env, ...env }, maxBuffer: 1 << 28 })).stdout;
+const jobs = [...new Map(setups.map(s => [`${key(s)}\n${sketch(s)}`, s])).values()];
+let next = 0, lines = 0;
+const wrong = [];
+await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  while (next < jobs.length) {
+    const i = next++, s = jobs[i], blob = join(work, `${i}.bin`), own = await build(`s${i}`, sketch(s));
+    writeFileSync(blob, encode(s));
+    for (const env of [{}, { ANSWERS: '1' }]) {
+      // The sketch leaves the serial port shut when it has nothing to say; the firmware always opens it.
+      const clean = t => t.split('\n').filter(l => l !== '0 Serial.begin 115200 0 -2 -2');
+      const a = clean(await trace(own, env)), b = clean(await trace(runners.get(key(s)), { ...env, SETUP: blob }));
+      lines += a.length;
+      const at = a.findIndex((l, j) => l !== b[j]);
+      if (at >= 0 || a.length !== b.length) wrong.push({ s, at, sketch: a.slice(Math.max(0, at - 2), at + 3), firmware: b.slice(Math.max(0, at - 2), at + 3) });
+    }
+    rmSync(own);
+  }
+}));
+// Without a setup, or with a damaged one, it says so and leaves the pins alone.
+const s = initial('esp32-c3-supermini', 'mixed'), bad = encode(s);
+bad[12] ^= 1;
+writeFileSync(join(work, 'bad.bin'), bad);
+for (const SETUP of ['', join(work, 'bad.bin')]) {
+  const t = await trace(await runners.get('ESP32-C3-basic'), { SETUP });
+  if (!t.includes('There is no setup on this board') || /pinMode|write|ledc/.test(t)) wrong.push({ s: SETUP || 'no setup', sketch: [], firmware: t.split('\n').slice(0, 4) });
+}
+rmSync(work, { recursive: true, force: true });
+for (const w of wrong.slice(0, 5)) console.log(JSON.stringify(w, null, 1));
+console.log(`${jobs.length} setups, ${lines} lines compared, ${wrong.length} different`);
+process.exitCode = wrong.length ? 1 : 0;

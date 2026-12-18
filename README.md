@@ -12,7 +12,7 @@ A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool:
 
 - **Build**: add parts one at a time, or start from an example. The page picks the pins.
 - **Pin**: what the pin you tapped can do, and how it's used: output (steady or blinking), input, PWM, analog or bus.
-- **Wiring**: anything to fix, then each wire to connect, with a box to tick as you go.
+- **Wiring**: anything to fix, then each part drawn beside the board with its wires, and a box to tick for each wire as you go.
 - **Code**: the matching Arduino sketch or ESPHome file.
 - **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
@@ -38,6 +38,8 @@ These work anywhere, with no board:
 - Any pin in use can be given a name, such as “Door sensor”. Names never go into the sketch, so a named example can still be flashed.
 - “Copy link to this setup” in the Share menu puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it. A link with parts in it opens on the Wiring tab.
 - Adding a part (an LED, a relay, a DHT22, an OLED display and so on) picks good pins for it, keeps everything already set up, shows the wiring and writes the sketch. “Undo” takes back any change. Parts and their wiring notes live in `src/parts.js`. Some sketches need an Arduino library, and the page says which.
+- The drawings on the Wiring tab come from `src/diagram.js`. The part goes on the side of the board with most of its pins, and its own pins are put in an order that keeps wires from crossing, which the tests check for every part on every board. Real parts order their pins differently, so the page says to go by the printed names.
+- “Get this built” on the Build tab opens WhatsApp with a quote request for the setup: the board, the parts and their pins, any names given to pins, a link that opens the setup, and a few questions to fill in. The visitor sends it; the page sends nothing. The text is in `src/quote.js`.
 - Wiring ticks are kept on the visitor's device for each board (`ff-wired-<board>`). They're never part of a link, and a part's ticks go when its pins change.
 - “Move this setup to another board”, under the board's name, carries a setup over, finding each pin's nearest match, and lists what changes and what that board can't do before anything moves.
 - “ESPHome” on the Code tab gives the same setup as an ESPHome file for Home Assistant. Wi-Fi details stay in ESPHome's own secrets file.
@@ -88,6 +90,8 @@ npm test
 - `src/parts.js`: the parts people can connect, with wiring and the pin setup for each
 - `src/pick.js`: chooses pins for parts, and for a setup moving to another board
 - `src/esphome.js`: the setup as an ESPHome file
+- `src/diagram.js`: the drawing of a part wired to the board
+- `src/quote.js`: the “Get this built” message
 - `src/battery.js`: the battery life sums
 - `src/share.js`: a setup as a link, and back
 - `src/card.js`: the printed pinout card
@@ -108,6 +112,6 @@ npm test
 
 ## Boards
 
-ESP32 DevKit V1 (30-pin), ESP32-DevKitC V4, ESP32-CAM, LOLIN S2 Mini, ESP32-S3-DevKitC-1, XIAO ESP32S3, ESP32-C3 SuperMini, XIAO ESP32C3, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1 and XIAO ESP32C6. Each has its own page, such as `/xiao-esp32c3`, with its title, description, specs and pros and cons already in the HTML so search engines can read them. The SuperMini is at `/`. Old `#xiao-esp32c3` links still open the right board and move to its new address. Titles must stay within 62 characters and descriptions within 158, which the tests check.
+ESP32 DevKit V1 (30-pin), ESP32-DevKitC V4, ESP32-CAM, LOLIN S2 Mini, ESP32-S3-DevKitC-1, XIAO ESP32S3, ESP32-S3 SuperMini, Waveshare ESP32-S3-Zero, ESP32-C3 SuperMini, XIAO ESP32C3, LOLIN C3 Mini, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1, ESP32-C6 SuperMini and XIAO ESP32C6. Each has its own page, such as `/xiao-esp32c3`, with its title, description, specs and pros and cons already in the HTML so search engines can read them. The SuperMini is at `/`. Old `#xiao-esp32c3` links still open the right board and move to its new address. Titles must stay within 62 characters and descriptions within 158, which the tests check.
 
-To add a board, add an entry to `DEFS` in `src/boards.js` (component side up, USB at the top) and its pin count to the first test, its specs and advice to `src/about.js`, and the flash and USB it has to `FITS` in `src/detect.js`. If it has native USB, add it to `CDC` in `src/firmware.js`, then run `npm run firmware`. Take the pin order from the maker's diagram, and put the link in `source`. Boards vary between makers, so check the labels on yours.
+To add a board, add an entry to `DEFS` in `src/boards.js` (component side up, USB at the top) and its pin count to the first test, its specs and advice to `src/about.js`, and the flash and USB it has to `FITS` in `src/detect.js`. If it has native USB, add it to `CDC` in `src/firmware.js`, then run `npm run firmware`. If its RGB LED takes colours in an order other than green, red, blue, set `order` on that LED. Take the pin order from the maker's diagram, and put the link in `source`. Boards vary between makers, so check the labels on yours.

@@ -2,6 +2,7 @@
 import { PARTS } from './parts.js';
 import { addPart, removePart } from './pick.js';
 import { esc } from './page.js';
+import { quoteHref } from './quote.js';
 import { EXAMPLES, blank, initial, level, presets, wires } from './sim.js';
 import { $, app, cfg, change, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, openTab, toast } from './panel.js';
@@ -28,7 +29,8 @@ function drawHave() {
     }),
     ...Object.keys(SCANS).filter(k => s[k]).map(k => row(null, SCANS[k].name, SCANS[k].does, `data-scan="${k}"`)),
   ].join('');
-  $('have').hidden = empty;
+  $('have').hidden = $('built').hidden = empty;
+  if (!empty) $('quote').href = quoteHref(s);
   $('adding').hidden = !empty && !adding;
   $('addpart').hidden = adding;
   $('addpart').setAttribute('aria-expanded', adding);

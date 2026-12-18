@@ -9,6 +9,7 @@ const L = s => s.trim().split(/\s+/);
 const doc = (chip, page) => `https://docs.espressif.com/projects/esp-dev-kits/en/latest/${chip}/${page}`;
 const VSPI = { I2C: { SDA: 21, SCL: 22 }, SPI: { SCK: 18, MISO: 19, MOSI: 23, SS: 5 }, UART: { RX: 16, TX: 17 } };
 const C3BUS = { I2C: { SDA: 8, SCL: 9 }, SPI: { SCK: 4, MISO: 5, MOSI: 6, SS: 7 } };
+const S3BUS = { I2C: { SDA: 8, SCL: 9 }, SPI: { SCK: 12, MISO: 13, MOSI: 11, SS: 10 }, UART: { RX: 44, TX: 43 } };
 const xiao = { w: 178, top: 29, bot: 29, plain: true, usb: [[89, 88]], can: [26, 68, 126, 102] };
 const native = 'Turn on “USB CDC On Boot” to see serial output over USB.';
 
@@ -80,6 +81,23 @@ const DEFS = {
     facts: 'The D numbers are printed on the board; sketches here use the GPIO numbers. The orange LED is on GPIO21, which is not on the header.',
     source: 'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/',
   },
+  'esp32-s3-supermini': {
+    name: 'ESP32-S3 SuperMini', hint: '18 pins, USB-C', chip: 'ESP32-S3', arduino: 'ESP32S3 Dev Module',
+    left: L('43 44 1 2 3 4 5 6 7'), right: L('5V GND 3V3 13 12 11 10 9 8'), extra: ['48'],
+    bus: S3BUS, leds: [{ gpio: 48, rgb: true }], demo: [1, 2, 4],
+    notes: { 48: 'Drives the onboard RGB LED. On most of these boards a small red LED shares the pin, so it flickers too.' },
+    draw: { w: 180, top: 15, bot: 17, usb: [[90, 88]], chip: [90, 152, 40, 45], boot: [45, 86], rst: [135, 86], leds: [[132, 183]] },
+    facts: 'More GPIO are on pads underneath, which aren’t shown here. SuperMini boards come from several makers: check the labels on yours.',
+    serial: native, source: 'https://www.espboards.dev/esp32/esp32-s3-super-mini/',
+  },
+  'esp32-s3-zero': {
+    name: 'ESP32-S3-Zero', hint: 'Waveshare, 18 pins, USB-C', chip: 'ESP32-S3', arduino: 'Waveshare ESP32-S3-Zero',
+    left: L('5V GND 3V3 1 2 3 4 5 6'), right: L('43 44 13 12 11 10 9 8 7'), extra: ['21'],
+    bus: S3BUS, leds: [{ gpio: 21, rgb: true, order: 'RGB' }], demo: [1, 2, 4],
+    draw: { w: 180, top: 15, bot: 17, usb: [[90, 88]], chip: [90, 152, 40, 45], boot: [48, 83, 'B'], rst: [132, 83, 'R'], leds: [[90, 83]] },
+    facts: 'Waveshare’s small ESP32-S3 board. More GPIO are on pads, which aren’t shown here. If red and green come out swapped in another sketch, that’s because its RGB LED takes them in a different order from most.',
+    source: 'https://docs.waveshare.com/ESP32-S3-Zero',
+  },
   'esp32-c3-supermini': {
     name: 'ESP32-C3 SuperMini', hint: '16 pins, USB-C', chip: 'ESP32-C3', arduino: 'ESP32C3 Dev Module',
     left: L('5 6 7 8 9 10 20 21'), right: L('5V GND 3V3 4 3 2 1 0'),
@@ -101,6 +119,14 @@ const DEFS = {
     facts: 'The D numbers are printed on the board; sketches here use the GPIO numbers. It has no LED you can control, only a charge light.',
     source: 'https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/',
   },
+  'lolin-c3-mini': {
+    name: 'LOLIN C3 Mini', hint: '16 pins, USB-C', chip: 'ESP32-C3', arduino: 'LOLIN C3 Mini',
+    left: L('VBUS GND 6 7 8 10 20 21'), right: L('3V3 5 4 0 1 2 3 EN'),
+    bus: { I2C: { SDA: 8, SCL: 10 }, SPI: { SCK: 2, MISO: 3, MOSI: 4, SS: 5 }, UART: { RX: 20, TX: 21 } }, leds: [{ gpio: 7, rgb: true }], demo: [0, 1, 6],
+    draw: { w: 256, top: 88, bot: 77, usb: [[128, 88]], chip: [118, 200, 50], ceramic: true, boot: [24, 36, '9'], rst: [232, 36], leds: [[64, 30]] },
+    facts: 'Drawn as version 2.1.0. Version 1.0.0 has its pins in a different order and a plain LED, so compare the labels with yours.',
+    source: 'https://www.wemos.cc/en/latest/c3/c3_mini.html',
+  },
   'esp32-c3-devkitm-1': {
     name: 'ESP32-C3-DevKitM-1', hint: '30 pins, Micro-USB', chip: 'ESP32-C3', arduino: 'ESP32C3 Dev Module',
     left: L('GND 19 18 GND 4 5 6 7 GND 8 9 GND 20 21 GND'), right: L('GND 5V 5V GND 10 1 0 GND RST GND 3 2 3V3 3V3 GND'),
@@ -117,6 +143,15 @@ const DEFS = {
     draw: { w: 254, top: 121, bot: 16, usb: [[55, 78, 'USB'], [199, 78, 'UART']], can: [45, 335, 164, 178], ant: 60, boot: [79, 133], rst: [178, 133], leds: [[190, 180]] },
     facts: 'Espressif’s own ESP32-C6 board, with Wi-Fi 6, Zigbee and Thread. Examples flashed from this page print on whichever USB port you used. From the Arduino IDE, serial output goes to the UART port unless you turn on “USB CDC On Boot”.',
     source: doc('esp32c6', 'esp32-c6-devkitc-1/user_guide.html'),
+  },
+  'esp32-c6-supermini': {
+    name: 'ESP32-C6 SuperMini', hint: '20 pins, USB-C', chip: 'ESP32-C6', arduino: 'MakerGO ESP32 C6 SuperMini',
+    left: L('16 17 0 1 2 3 4 5 6 7'), right: L('5V GND 3V3 20 19 18 15 14 9 8'),
+    bus: { I2C: { SDA: 20, SCL: 19 }, SPI: { SCK: 7, MISO: 6, MOSI: 5, SS: 4 }, UART: { RX: 17, TX: 16 } },
+    leds: [{ gpio: 15, on: 1, color: '#4f74ff', name: 'Blue LED' }, { gpio: 8, rgb: true }], demo: [2, 3, 14],
+    draw: { w: 180, top: 14, bot: 14, usb: [[90, 88]], chip: [90, 150, 40, 45], boot: [45, 89], rst: [135, 89], leds: [[134, 180], [50, 182]] },
+    facts: 'GPIO12, 13, 21, 22 and 23 are on pads, which aren’t shown here. SuperMini boards come from several makers: check the labels on yours.',
+    serial: native, source: 'https://www.espboards.dev/esp32/esp32-c6-super-mini/',
   },
   'xiao-esp32c6': {
     name: 'XIAO ESP32C6', hint: '14 pins, USB-C', chip: 'ESP32-C6', arduino: 'XIAO_ESP32C6',

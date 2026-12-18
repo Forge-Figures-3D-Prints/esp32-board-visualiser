@@ -14,7 +14,7 @@ export function pad(b, side, i) {
 export function boardSvg(b) {
   const d = b.draw, h = height(b), big = d.w > 200, fs = big ? 10 : 6.5, total = h + (d.ant && d.bot < 20 ? d.ant : 0) + 24;
   const text = (x, y, t, s = fs) => `<text x="${x}" y="${y}" style="font-size:${s}px">${t}</text>`;
-  const short = t => ({ GND: 'G', '3V3': '3.3' })[t] ?? b.pins[t].label ?? t;
+  const short = t => ({ GND: 'G', '3V3': '3.3', VBUS: 'VB' })[t] ?? b.pins[t].label ?? t;
   const side = k => b[k].map((t, i) => {
     const { x, y } = pad(b, k, i), tx = k === 'left' ? 29 : d.w - 29;
     return `<circle cx="${x}" cy="${y}" r="8" fill="${PIN_COLORS[b.pins[t].color][1]}" stroke="#d9ab4c" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="4.3" fill="var(--bg)"/>${b.double || d.plain ? '' : text(tx, y + fs * .36, short(t))}`;
@@ -40,7 +40,8 @@ export function boardSvg(b) {
   } else if (d.chip) {
     const [x, y, z, rot = 0] = d.chip;
     mid = `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - z / 2 - 2}" y="${y - z / 2 - 2}" width="${z + 4}" height="${z + 4}" fill="none" stroke="#b9bdc0" stroke-width="5" stroke-dasharray="2 3"/><rect x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}" rx="2" fill="#2c2f33"/></g>${text(x, y - 1, 'ESP32')}${text(x, y + fs + 1, b.chip.slice(6))}`;
-    if (!big) mid += `<rect x="58" y="202" width="64" height="16" rx="1" fill="#f1d4c8"/><rect x="58" y="202" width="9" height="16" fill="#c9cdd0"/><rect x="113" y="202" width="9" height="16" fill="#c9cdd0"/>`;
+    const ax = d.w / 2 - 32, ay = Math.round(h - 23);
+    if (!big || d.ceramic) mid += `<rect x="${ax}" y="${ay}" width="64" height="16" rx="1" fill="#f1d4c8"/><rect x="${ax}" y="${ay}" width="9" height="16" fill="#c9cdd0"/><rect x="${ax + 55}" y="${ay}" width="9" height="16" fill="#c9cdd0"/>`;
     else mid += ant(60, h - 52, 136, 46);
   } else if (d.camera) {
     mid = `<rect x="56" y="-10" width="159" height="150" rx="4" fill="#c6cacd" stroke="#9aa0a4"/><rect x="109" y="138" width="52" height="92" fill="#b9772f"/><rect x="62" y="226" width="146" height="50" rx="2" fill="#34373b"/><rect x="94" y="62" width="82" height="82" rx="4" fill="#26292d"/><circle cx="135" cy="103" r="26" fill="#0c0d0e" stroke="#555b61" stroke-width="4"/><circle cx="135" cy="103" r="9" fill="#3c4a66"/>${text(135, 384, 'ESP32-CAM', 17)}`;

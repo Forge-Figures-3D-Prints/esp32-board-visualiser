@@ -9,17 +9,17 @@ const m = (chip, flash, via, psram = null) => matches({ chip, flash, psram, via 
 
 test('a chip, its flash and its USB narrow down the board', () => {
   assert.deepEqual(m('ESP32-C6', 8, 'direct'), ['esp32-c6-devkitc-1']);
-  assert.deepEqual(m('ESP32-C6', 4, 'direct'), ['xiao-esp32c6']);
+  assert.deepEqual(m('ESP32-C6', 4, 'direct'), ['esp32-c6-supermini', 'xiao-esp32c6']);
   assert.deepEqual(m('ESP32-S2', 4, 'direct'), ['lolin-s2-mini']);
   assert.deepEqual(m('ESP32-S3', 16, 'direct', 8), ['esp32-s3-devkitc-1']);
   assert.deepEqual(m('ESP32-S3', 8, 'serial', 8), ['esp32-s3-devkitc-1']);
   assert.deepEqual(m('ESP32-S3', 8, 'direct', 8), ['xiao-esp32s3', 'esp32-s3-devkitc-1']);
   assert.deepEqual(m('ESP32-C3', 4, 'serial'), ['esp32-c3-devkitm-1']);
-  assert.deepEqual(m('ESP32-C3', 4, 'direct'), ['esp32-c3-supermini', 'xiao-esp32c3']);
+  assert.deepEqual(m('ESP32-C3', 4, 'direct'), ['esp32-c3-supermini', 'xiao-esp32c3', 'lolin-c3-mini']);
   assert.equal(m('ESP32', 4, 'serial').length, 3);
   assert.deepEqual(m('ESP32', 8, 'serial'), ['esp32-devkitc-v4']);
   assert.deepEqual(m('ESP32-H2', 4, 'direct'), []);
-  assert.deepEqual(m('ESP32-S3', 4, 'direct', 2), []);
+  assert.deepEqual(m('ESP32-S3', 4, 'direct', 2), ['esp32-s3-supermini', 'esp32-s3-zero']);
 });
 
 test('with only the chip known, every board using it is offered', () => {

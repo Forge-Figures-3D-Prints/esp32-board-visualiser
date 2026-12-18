@@ -16,10 +16,14 @@ const FITS = {
   'lolin-s2-mini': f => is(f.flash, 4) && is(f.via, 'direct'),
   'xiao-esp32s3': f => is(f.flash, 8) && is(f.psram, 8) && is(f.via, 'direct'),
   'esp32-s3-devkitc-1': f => is(f.flash, 8, 16, 32),
+  'esp32-s3-supermini': f => is(f.flash, 4) && is(f.psram, 2) && is(f.via, 'direct'),
+  'esp32-s3-zero': f => is(f.flash, 4) && is(f.psram, 2) && is(f.via, 'direct'),
   'esp32-c3-supermini': f => is(f.flash, 4) && is(f.via, 'direct'),
   'xiao-esp32c3': f => is(f.flash, 4) && is(f.via, 'direct'),
+  'lolin-c3-mini': f => is(f.flash, 4) && is(f.via, 'direct'),
   'esp32-c3-devkitm-1': f => is(f.flash, 4) && is(f.via, 'serial'),
   'esp32-c6-devkitc-1': f => is(f.flash, 8),
+  'esp32-c6-supermini': f => is(f.flash, 4) && is(f.via, 'direct'),
   'xiao-esp32c6': f => is(f.flash, 4) && is(f.via, 'direct'),
 };
 export const matches = f => Object.keys(FITS).filter(id => BOARDS[id].chip === f.chip && FITS[id](f));

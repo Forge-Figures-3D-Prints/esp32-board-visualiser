@@ -1,0 +1,82 @@
+// The wiring drawing: the board with one part beside it and a line for each wire.
+// The part goes on whichever side has most of its pins. Wires from that side climb
+// to the part; wires from the other side go round the bottom of the board. The
+// order of the pins on the part is chosen so that no two lines cross.
+import { boardSvg, height, pad } from './draw.js';
+import { PARTS } from './parts.js';
+import { esc } from './page.js';
+import { tickKey } from './ticks.js';
+
+const GAP = 25.4, LANE = 13, BOX = 152;
+const box = (x, y, w, h, fill, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${more}/>`;
+const dot = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`;
+const line = (d, stroke, w = 3) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const chip = (t, size = 12) => box(8, 14, 48, 36, '#17181a', 'rx="2" stroke="#b9bdc0" stroke-width="3" stroke-dasharray="3 4"') + `<text class="on" x="32" y="36" style="font-size:${size}px">${t}</text>`;
+
+// A simple picture of each part in a 64 by 64 square, and the colour of its circuit
+// board. Parts without one, such as a bare LED, have none.
+const LOOK = {
+  led: [null, `<path d="M16 44V26a16 16 0 0 1 32 0v18z" fill="#ff6a5e"/>${box(12, 44, 40, 7, '#d9473c', 'rx="2"')}${line('M24 52v9M40 52v6', '#8a8f94')}`],
+  button: [null, box(8, 8, 48, 48, '#3a3d41', 'rx="4"') + dot(32, 32, 15, '#c4c8ca')],
+  relay: ['#1d4f91', box(8, 10, 48, 44, '#3f8ee0', 'rx="2"') + '<text class="on" x="32" y="36" style="font-size:11px">RELAY</text>'],
+  d4184: ['#9c2a2a', box(18, 6, 28, 10, '#c9cdd0') + box(14, 16, 36, 26, '#17181a') + box(8, 48, 48, 14, '#3d7fd6') + dot(20, 55, 4, '#dfe3e6') + dot(44, 55, 4, '#dfe3e6')],
+  servo: [null, box(4, 24, 56, 32, '#2f6fc4', 'rx="3"') + box(0, 30, 64, 6, '#2f6fc4') + dot(22, 22, 10, '#e9ebec') + box(19, 2, 6, 24, '#e9ebec', 'rx="3"')],
+  pot: [null, dot(32, 32, 26, '#3a3d41') + dot(32, 32, 16, '#c4c8ca') + line('M32 32V18', '#17181a', 4)],
+  pir: ['#256b3c', dot(32, 32, 25, '#f3f3f0') + line('M32 8v48M8 32h48M15 15l34 34M49 15L15 49', '#c9cdd0', 1.5)],
+  dht22: [null, box(12, 2, 40, 60, '#f3f3f0', 'rx="3" stroke="#b9bdc0"') + [0, 1, 2, 3].map(i => box(18, 12 + i * 12, 12, 6, '#a9adb0') + box(34, 12 + i * 12, 12, 6, '#a9adb0')).join('')],
+  buzzer: ['#256b3c', dot(32, 32, 24, '#17181a') + dot(32, 32, 5, '#8a8f94')],
+  touch: ['#b52b2b', dot(32, 32, 24, 'none', 'stroke="#f3f3f0" stroke-width="2"') + dot(32, 32, 16, 'none', 'stroke="#f3f3f0" stroke-width="2"') + dot(32, 32, 8, '#f3f3f0')],
+  ldr: [null, dot(32, 32, 24, '#f1d4c8', 'stroke="#8a8f94" stroke-width="2"') + line('M18 22h26c5 0 5 7 0 7H20c-5 0-5 7 0 7h24c5 0 5 7 0 7H18', '#b5532f')],
+  soil: [null, '<path d="M14 2h36v34L34 62h-4L14 36z" fill="#17181a"/>' + line('M22 14v18M32 14v34M42 14v18', '#8a8f94')],
+  oled: ['#1c3f7a', box(2, 10, 60, 40, '#050607', 'rx="2" stroke="#8a8f94"') + '<text x="32" y="35" style="font-size:12px;fill:#8fd3ff">Hello</text>'],
+  bme280: ['#6b2a86', box(18, 18, 28, 28, '#c9cdd0', 'rx="2"') + dot(26, 26, 2.5, '#17181a')],
+  veml7700: ['#1d4f91', chip('LUX')],
+  aht20: ['#1c3f7a', box(16, 16, 32, 32, '#17181a', 'rx="2"') + dot(32, 32, 8, '#c9cdd0')],
+  bh1750: ['#1d4f91', chip('LUX')],
+  mpu6050: ['#1d4f91', chip('X Y Z')],
+  ina219: ['#6b2a86', chip('V  A') + box(16, 52, 32, 10, '#2e8b57')],
+};
+const DOTTED = new Set(['3V3', '5V', 'VIN', 'VBUS', 'VCC']);
+const SIGNAL = ['sig1', 'sig2'];
+
+// What one wire carries: red for power, black (white in the dark) for ground, and
+// a colour of its own for each signal.
+const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow' : w.id === 'GND' ? 'gnd' : SIGNAL[n++ % 2]); };
+
+export function diagramSvg(b, part, ticks = new Set()) {
+  const kind = kinds(part.pins), h = height(b), w = b.draw.w;
+  const ends = part.pins.map((p, i) => {
+    const [side, n] = p.slot.split('-'), at = pad(b, side, +n);
+    // Inner pads step down between the outer ones first, like the lines on the main drawing.
+    return { ...p, side, kind: kind[i], x: at.x, y: at.y, y2: at.y + (at.inner ? GAP / 2 : 0), done: ticks.has(tickKey(part, p)) };
+  });
+  const right = ends.filter(e => e.side === 'right').length * 2 >= ends.length, near = right ? 'right' : 'left';
+  const a = ends.filter(e => e.side === near).sort((x, y) => x.y2 - y.y2), far = ends.filter(e => e.side !== near).sort((x, y) => y.y2 - x.y2), order = [...a, ...far];
+  // Everything below is worked out for a part on the right, and mirrored with X() for one on the left.
+  const X = x => right ? x : w - x, inX = e => right ? e.x : w - e.x;
+  const inline = PARTS[part.k].inline, label = 58, lane0 = w + label, laneX = i => lane0 + i * LANE, boxX = laneX(order.length) + (inline ? 62 : 12);
+  const first = a.length ? Math.min(...a.map((e, i) => e.y2 - i * GAP)) : Math.max(20, h / 2 - order.length * GAP / 2);
+  const tall = Math.max(84, order.length * GAP + 14), ty = i => first + i * GAP, mid = (ty(0) + ty(order.length - 1)) / 2, top = mid - tall / 2;
+  const board = boardSvg(b), [, , bw, bh] = board.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  const floor = Math.max(h, bh - 20) + 14, outer = -label;
+  const text = (x, y, t, c, anchor) => `<text class="${c}" x="${X(x)}" y="${y}" style="text-anchor:${right ? anchor : { start: 'end', end: 'start' }[anchor]}">${esc(t)}</text>`;
+  const shown = id => b.pins[id].power ? id : b.pins[id].label ?? `IO${id}`;
+  const lines = order.map((e, i) => {
+    const y = ty(i), mine = i < a.length, down = i - a.length, x = laneX(i);
+    const route = mine ? `H${X(x)}V${y}` : `H${X(outer - down * LANE)}V${floor + down * LANE}H${X(x)}V${y}`;
+    const d = `M${e.x} ${e.y}${e.y2 === e.y ? '' : `L${X(inX(e) + (mine ? 1 : -1) * GAP / 2)} ${e.y2}`}${route}H${X(boxX + 10)}`;
+    const r = inline && kind[part.pins.findIndex(p => p.to === e.to)]?.startsWith('sig') ? `<rect class="res" x="${X(boxX - 52) - (right ? 0 : 38)}" y="${y - 7}" width="38" height="14" rx="4"/><text class="rt" x="${X(boxX - 33)}" y="${y - 12}">${inline}</text>` : '';
+    return `<g class="${e.kind}${e.done ? ' done' : ''}"><path class="edge" d="${d}"/><path d="${d}"/><circle cx="${e.x}" cy="${e.y}" r="8"/>${r}${text(mine ? w + 5 : -5, e.y2 - 6, shown(e.id), 'pn', mine ? 'start' : 'end')}</g>`;
+  }).join('');
+  const [pcb, art] = LOOK[part.k], bx = right ? boxX : w - boxX - BOX, artX = right ? boxX + BOX - 72 : bx + 8;
+  const module = `<rect class="${pcb ? '' : 'bare'}" x="${bx}" y="${top}" width="${BOX}" height="${tall}" rx="5"${pcb ? ` fill="${pcb}"` : ''}/><g transform="translate(${PARTS[part.k].divider ? (right ? artX + 6 : artX - 4) : artX} ${mid - 32})">${art}</g>`;
+  const holes = order.map((e, i) => `<circle class="hole ${e.kind}" cx="${X(boxX + 10)}" cy="${ty(i)}" r="5"/>${text(boxX + 19, ty(i) + 4.5, e.to, pcb ? 'on' : 'off', 'start')}`).join('');
+  // A divider's resistor joins the ground wire to the signal wire.
+  const at = k => ty(order.findIndex(e => e.kind === k)), [j0, j1] = [at('gnd'), at('sig1')], jx = X(boxX + 74), jm = (j0 + j1) / 2;
+  const joined = PARTS[part.k].divider ? `${line(`M${X(boxX + 66)} ${j0}H${jx}V${j1}H${X(boxX + 58)}`, '#8a8f94', 2)}<rect class="res" x="${jx - 5}" y="${jm - 15}" width="10" height="30" rx="3"/>` : '';
+  const x0 = far.length ? outer - (far.length - 1) * LANE - 8 : -8, x1 = boxX + BOX + 6, y0 = Math.min(-20, top - 4), y1 = Math.max(far.length ? floor + (far.length - 1) * LANE + 8 : floor - 6, top + tall + 4);
+  const mini = board.replace(/<svg [^>]*>/, `<svg class="mini" x="0" y="-20" width="${bw}" height="${bh}" viewBox="0 -20 ${bw} ${bh}">`).replace(/ role="button" tabindex="0"| data-tap="\w+"/g, '').replace(/class="tap"/g, '');
+  const says = `${part.name} beside the ${b.name}. ${part.pins.map(p => `${shown(p.id)} to ${p.to}`).join(', ')}.`;
+  const left = right ? x0 : w - x1;
+  return `<svg class="diagram" viewBox="${left} ${y0} ${x1 - x0} ${y1 - y0}" style="--wide:${Math.round((x1 - x0) * 1.05)}px" role="img" aria-label="${esc(says)}">${mini}${module}<g class="lines">${lines}</g>${joined}${holes}</svg>`;
+}

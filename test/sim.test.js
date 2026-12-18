@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS, PIN_COLORS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, connections } from '../src/sim.js';
+import { blank, level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, connections } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -10,7 +10,7 @@ const gpios = (id, k) => Object.values(BOARDS[id].pins).filter(GROUPS[k][1]).map
 const each = fn => Object.keys(BOARDS).forEach(id => fn(id, BOARDS[id]));
 
 test('every header has the right number of pins and no GPIO twice', () => {
-  const total = { 'esp32-devkit-v1': 30, 'esp32-devkitc-v4': 38, 'esp32-cam': 16, 'lolin-s2-mini': 32, 'esp32-s3-devkitc-1': 44, 'xiao-esp32s3': 14, 'esp32-c3-supermini': 16, 'xiao-esp32c3': 14, 'esp32-c3-devkitm-1': 30, 'esp32-c6-devkitc-1': 32, 'xiao-esp32c6': 14 };
+  const total = { 'esp32-devkit-v1': 30, 'esp32-devkitc-v4': 38, 'esp32-cam': 16, 'lolin-s2-mini': 32, 'esp32-s3-devkitc-1': 44, 'xiao-esp32s3': 14, 'esp32-c3-supermini': 16, 'xiao-esp32c3': 14, 'esp32-c3-devkitm-1': 30, 'esp32-c6-devkitc-1': 32, 'xiao-esp32c6': 14, 'esp32-s3-supermini': 18, 'esp32-s3-zero': 18, 'lolin-c3-mini': 16, 'esp32-c6-supermini': 20 };
   assert.deepEqual(Object.keys(BOARDS).sort(), Object.keys(total).sort());
   each((id, b) => {
     const all = [...b.left, ...b.right, ...b.extra], io = all.filter(p => !b.pins[p].power);
@@ -253,4 +253,10 @@ test('pin colours match what each pin is for', () => {
   }
   const c3 = BOARDS['esp32-c3-supermini'].pins;
   assert.deepEqual(['5V', 'GND', 3, 4, 9].map(id => c3[id].color), ['red', 'black', 'green', 'blue', 'yellow']);
+});
+
+test('a board whose RGB LED takes its colours in another order says so in the sketch', () => {
+  const rgb = (id, g) => { const s = blank(id); s.cfg[g] = { ...s.cfg[g], mode: 'rgb', color: 'red' }; return sketch(s); };
+  assert.match(rgb('esp32-s3-zero', 21), /rgbLedWriteOrdered\(21, LED_COLOR_ORDER_RGB, \d+, 0, 0\);/);
+  assert.match(rgb('esp32-s3-supermini', 48), /rgbLedWrite\(48, \d+, 0, 0\);/);
 });

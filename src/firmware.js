@@ -8,7 +8,7 @@ import { presets, sketch, initial } from './sim.js';
 // any board with that chip: 4 MB, DIO flash and the default partitions work on
 // every board here and on most clones. Native-USB boards send Serial over USB.
 const CHIP = { ESP32: 'esp32', 'ESP32-S2': 'esp32s2', 'ESP32-S3': 'esp32s3', 'ESP32-C3': 'esp32c3', 'ESP32-C6': 'esp32c6' };
-const CDC = ['lolin-s2-mini', 'xiao-esp32s3', 'esp32-c3-supermini', 'xiao-esp32c3', 'xiao-esp32c6'];
+const CDC = ['lolin-s2-mini', 'xiao-esp32s3', 'esp32-s3-supermini', 'esp32-s3-zero', 'esp32-c3-supermini', 'xiao-esp32c3', 'lolin-c3-mini', 'xiao-esp32c6', 'esp32-c6-supermini'];
 // Boards with two USB ports: one through a serial chip (UART) and one straight
 // to the chip's own USB. Serial can only go to one, so these get an image for
 // each, and the page picks the one for the port the board was flashed through.

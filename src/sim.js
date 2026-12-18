@@ -190,6 +190,13 @@ export function warnings(s) {
   return w;
 }
 
+// Most RGB LEDs take green first. A board whose LED doesn't says so, and its sketch
+// names the order, so the colours are right whichever board the IDE is set to.
+const rgbCall = (b, pin) => {
+  const { order } = b.leds.find(l => l.rgb && String(l.gpio) === String(pin)) ?? {};
+  return order ? `rgbLedWriteOrdered(${pin}, LED_COLOR_ORDER_${order}, ` : `rgbLedWrite(${pin}, `;
+};
+
 export function sketch(s) {
   const b = boardOf(s), { I2C, SPI, UART } = b.bus, top = [], vars = [], setup = [], loop = [], reads = [], pins = list(s);
   const use = g => g !== undefined && inBus(s, g) ? g : -1;
@@ -222,20 +229,20 @@ export function sketch(s) {
     if (blinks(c) && c.mode === 'output') {
       const [first, then] = c.value ? ['HIGH', 'LOW'] : ['LOW', 'HIGH'];
       setup.push(`pinMode(${g}, OUTPUT);`);
-      loop.push(`digitalWrite(${g}, millis() / ${c.blink} % 2 ? ${then} : ${first});  // ${l && !l.rgb ? `${name} blinks` : `an LED wired to GPIO${g} blinks`}, ${c.blink} ms each way`);
+      loop.push(`digitalWrite(${g}, millis() / ${c.blink} % 2 ? ${then} : ${first});  // ${l && !l.rgb ? `${name} blinks` : c.part && c.part !== 'led' ? `the ${PARTS[c.part].name.toLowerCase()} switches on and off` : `an LED wired to GPIO${g} blinks`}, ${c.blink} ms each way`);
       continue;
     }
     // Some boards moved their RGB LED between versions, so send the same signal to
     // the other version's pin as well, unless that pin is in use.
     const also = c.mode === 'rgb' && l?.also !== undefined && cfgOf(s, l.also).mode === 'off' ? l.also : null;
     if (blinks(c)) {
-      const rgb = p => `rgbLedWrite(${p}, ${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`;
+      const rgb = p => `${rgbCall(b, p)}${COLORS[c.color].map(v => v ? `lit${g} ? ${v} : 0` : '0').join(', ')});`;
       vars.push(`bool lit${g} = false;`);
       loop.push(`if (millis() / ${c.blink} % 2 == lit${g}) {  // ${name} blinks ${c.color}, ${c.blink} ms each way`, `  lit${g} = !lit${g};`, `  ${rgb(g)}`, ...(also === null ? [] : [`  ${rgb(also)}  // the same LED on ${l.alsoOn}`]), '}');
       continue;
     }
     if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, ${c.value ? 'HIGH' : 'LOW'});${l && !l.rgb ? `  // ${l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : 'onboard LED'} ${c.value === l.on ? 'on' : 'off'}` : ''}`);
-    if (c.mode === 'rgb') setup.push(`rgbLedWrite(${g}, ${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`, ...(also === null ? [] : [`rgbLedWrite(${also}, ${COLORS[c.color].join(', ')});  // the same LED on ${l.alsoOn}`]));
+    if (c.mode === 'rgb') setup.push(`${rgbCall(b, g)}${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`, ...(also === null ? [] : [`${rgbCall(b, also)}${COLORS[c.color].join(', ')});  // the same LED on ${l.alsoOn}`]));
     if (c.mode === 'input') { setup.push(`pinMode(${g}, ${{ up: 'INPUT_PULLUP', down: 'INPUT_PULLDOWN', none: 'INPUT' }[c.pull]});`); read(g, `digitalRead(${g})`); }
     if (c.mode === 'pwm') {
       const bits = FREQS[c.freq];
@@ -379,6 +386,110 @@ void readLight() {
   Serial.printf("Light: %.1f lux (%s)\\n", lux, light);
 }`);
     jobs.push([1000, 'measured', ['readLight();']]);
+  }
+  if (onBus.includes('aht20')) {
+    vars.push('bool ahtAsked = false;');
+    fns.push(`// Prints the temperature and humidity from an AHT20, without needing a library.
+// Each time, it reads the answer to the last request and then asks again.
+void readAHT20() {
+  if (!ahtAsked) {
+    Wire.beginTransmission(0x38);
+    Wire.write(0xBE);  // set the sensor up
+    Wire.write(0x08);
+    Wire.write(0x00);
+    Wire.endTransmission();
+    delay(10);
+  } else if (Wire.requestFrom(0x38, 6) == 6) {
+    uint8_t d[6];
+    for (uint8_t &b : d) b = Wire.read();
+    uint32_t humidity = (uint32_t)d[1] << 12 | (uint32_t)d[2] << 4 | d[3] >> 4;
+    uint32_t temperature = (uint32_t)(d[3] & 0x0F) << 16 | (uint32_t)d[4] << 8 | d[5];
+    if (!(d[0] & 0x80)) Serial.printf("AHT20 temperature: %.1f C, humidity: %.0f %%\\n", temperature * 200.0 / 1048576 - 50, humidity * 100.0 / 1048576);
+  }
+  Wire.beginTransmission(0x38);
+  Wire.write(0xAC);  // take a reading, ready in 80 ms
+  Wire.write(0x33);
+  Wire.write(0x00);
+  ahtAsked = Wire.endTransmission() == 0;
+  if (!ahtAsked) Serial.println("No AHT20 found at 0x38. Check the wiring.");
+}`);
+    jobs.push([2000, 'ahtRead', ['readAHT20();']]);
+  }
+  if (onBus.includes('bh1750')) {
+    vars.push('bool luxReady = false;');
+    fns.push(`// Prints the light level in lux from a BH1750, without needing a library.
+// If the sensor is missing or comes loose, it keeps looking for it.
+void readBH1750() {
+  if (!luxReady) {
+    Wire.beginTransmission(0x23);
+    Wire.write(0x10);  // measure all the time, to the nearest lux
+    luxReady = Wire.endTransmission() == 0;
+    Serial.println(luxReady ? "BH1750 found." : "No BH1750 found at 0x23. Check the wiring.");
+    return;  // the first reading needs a moment
+  }
+  if (Wire.requestFrom(0x23, 2) != 2) {
+    luxReady = false;
+    Serial.println("The BH1750 stopped answering.");
+    return;
+  }
+  uint16_t counts = Wire.read() << 8;
+  counts |= Wire.read();
+  Serial.printf("BH1750 light: %.1f lux\\n", counts / 1.2);
+}`);
+    jobs.push([1000, 'luxRead', ['readBH1750();']]);
+  }
+  if (onBus.includes('mpu6050')) {
+    vars.push('bool motionReady = false;');
+    fns.push(`// Prints which way is down from an MPU6050, in g, without needing a library.
+// If the sensor is missing or comes loose, it keeps looking for it.
+void readMotion() {
+  if (!motionReady) {
+    Wire.beginTransmission(0x68);
+    Wire.write(0x6B);  // it starts asleep, so wake it
+    Wire.write(0x00);
+    motionReady = Wire.endTransmission() == 0;
+    Serial.println(motionReady ? "MPU6050 found." : "No MPU6050 found at 0x68. Check the wiring.");
+    return;  // the first reading needs a moment
+  }
+  Wire.beginTransmission(0x68);
+  Wire.write(0x3B);  // the three acceleration readings
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(0x68, 6) != 6) {
+    motionReady = false;
+    Serial.println("The MPU6050 stopped answering.");
+    return;
+  }
+  float g[3];
+  for (float &axis : g) {
+    uint16_t raw = Wire.read() << 8;
+    raw |= Wire.read();
+    axis = (int16_t)raw / 16384.0;
+  }
+  Serial.printf("MPU6050 X: %.2f g, Y: %.2f g, Z: %.2f g\\n", g[0], g[1], g[2]);
+}`);
+    jobs.push([500, 'motionRead', ['readMotion();']]);
+  }
+  if (onBus.includes('ina219')) {
+    fns.push(`// Reads one of the INA219's registers. Returns false if it doesn't answer.
+bool readINA219(uint8_t address, uint16_t &value) {
+  Wire.beginTransmission(0x40);
+  Wire.write(address);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(0x40, 2) != 2) return false;
+  value = Wire.read() << 8;
+  value |= Wire.read();
+  return true;
+}
+
+// Prints the voltage and current from an INA219, without needing a library.
+// The sums are for the usual module, with a 0.1 ohm resistor marked R100.
+void readPower() {
+  uint16_t shunt, bus;
+  if (!readINA219(0x01, shunt) || !readINA219(0x02, bus)) {
+    Serial.println("No INA219 found at 0x40. Check the wiring.");
+    return;
+  }
+  Serial.printf("INA219 voltage: %.2f V, current: %.1f mA\\n", (bus >> 3) * 0.004, (int16_t)shunt * 0.1);
+}`);
+    jobs.push([1000, 'powerRead', ['readPower();']]);
   }
   if (i2c && !onBus.length) {
     fns.push(`// Lists every device that answers on the I2C bus.

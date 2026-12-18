@@ -52,6 +52,20 @@ export const ABOUT = {
     pros: ['S3 performance in a thumb-sized board', 'Battery charging built in', 'Very low deep-sleep current'],
     cons: ['Only 11 pins on the header', 'Antenna has to be attached and given room in the case', 'Battery has to be soldered on', 'No voltage on the 5V pin when running from a battery'],
   },
+  'esp32-s3-supermini': {
+    best: 'ESP32-S3 speed in a tiny, low-cost board.',
+    uses: ['Small gadgets with a display', 'USB keyboards and macro pads', 'Compact sensors with many inputs'],
+    specs: { Flash: '4 MB', 'Extra memory': '2 MB PSRAM', USB: 'USB-C, direct to the chip', Antenna: 'Ceramic, on the board', Battery: 'Pads underneath for a lithium cell', Size: '23.5 × 18 mm' },
+    pros: ['Two fast cores for very little money', '15 pins on the header, 13 of them analog', 'Can act as a USB device'],
+    cons: ['Weak Wi-Fi range from the small antenna', 'Less memory than other S3 boards here', 'Made by many factories, so quality and labels vary'],
+  },
+  'esp32-s3-zero': {
+    best: 'A small ESP32-S3 board from a known maker, to solder onto your own board or use with headers.',
+    uses: ['Compact products with a display', 'USB devices that also need wireless', 'Soldering straight onto a custom circuit board'],
+    specs: { Flash: '4 MB', 'Extra memory': '2 MB PSRAM', USB: 'USB-C, direct to the chip', Antenna: 'Ceramic, on the board', Size: '23.5 × 18 mm' },
+    pros: ['Documented by its maker', '15 pins on the header, 13 of them analog', 'Edges made for soldering flat onto another board'],
+    cons: ['No battery charging', 'Weak Wi-Fi range from the small antenna', 'Less memory than other S3 boards here'],
+  },
   'esp32-c3-supermini': {
     best: 'Small, cheap Wi-Fi or Bluetooth gadgets that only need a few pins.',
     uses: ['Single-purpose sensors and switches', 'Smart buttons and LED controllers', 'Tight enclosures'],
@@ -66,6 +80,13 @@ export const ABOUT = {
     pros: ['Battery charging built in', 'External antenna included', 'Well documented by its maker'],
     cons: ['Only 11 pins, and three of them are read at boot', 'No LED you can control', 'Antenna has to be attached and given room in the case', 'Battery has to be soldered on'],
   },
+  'lolin-c3-mini': {
+    best: 'Moving D1 Mini projects and shields to a newer chip with Bluetooth.',
+    uses: ['Reusing D1 Mini shields', 'Simple Wi-Fi or Bluetooth sensors', 'Status lights, using the onboard RGB LED'],
+    specs: { Flash: '4 MB', USB: 'USB-C, direct to the chip', Antenna: 'Ceramic, on the board', Size: '34.3 × 25.4 mm' },
+    pros: ['Fits LOLIN D1 Mini shields', 'RGB LED on the board', 'Documented by its maker'],
+    cons: ['The two versions have different pin orders', 'No battery charging', 'One core, so not for heavy graphics or audio'],
+  },
   'esp32-c3-devkitm-1': {
     best: 'Developing firmware for a product based on the ESP32-C3.',
     uses: ['Testing before moving to a custom board', 'Learning the C3 on a breadboard', 'Low-cost Wi-Fi and Bluetooth devices'],
@@ -79,6 +100,13 @@ export const ABOUT = {
     specs: { Flash: '8 MB', USB: 'Two USB-C ports: one direct, one through a serial chip', Antenna: 'On the board' },
     pros: ['Wi-Fi, Bluetooth, Zigbee and Thread in one chip', 'Separate ports for USB and for debugging', 'Has a jumper for measuring the module’s current'],
     cons: ['Newer chip, so fewer examples and some libraries lag behind', 'One main core at 160 MHz', 'No extra memory for large displays or cameras', 'Must be powered from only one source at a time'],
+  },
+  'esp32-c6-supermini': {
+    best: 'A low-cost way into Zigbee, Thread and Matter, in a tiny board.',
+    uses: ['Zigbee or Thread sensors', 'Matter devices', 'Tight enclosures'],
+    specs: { Flash: '4 MB', USB: 'USB-C, direct to the chip', Antenna: 'Ceramic, on the board', Battery: 'Pads underneath for a lithium cell' },
+    pros: ['All the smart home radios at a low price', 'Seven analog pins on the header', 'Two onboard LEDs, one of them RGB'],
+    cons: ['Newer chip, so fewer examples and some libraries lag behind', 'Five header pins are read at boot', 'Made by many factories, so quality and labels vary'],
   },
   'xiao-esp32c6': {
     best: 'Small battery-powered smart home devices using Matter, Zigbee or Thread.',

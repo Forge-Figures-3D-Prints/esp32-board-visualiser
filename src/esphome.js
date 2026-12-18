@@ -35,7 +35,7 @@ export function esphome(s) {
     if (c.mode === 'analog') add('sensor', 'platform: adc', `name: ${q(name)}`, `pin: GPIO${g}`, 'attenuation: 12db', 'update_interval: 5s');
     if (c.mode === 'rgb') {
       const [r, gr, bl] = COLORS[c.color].map(v => v ? '100%' : '0%');
-      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', 'channel_colors: GRB', `restore_mode: ${c.color === 'off' || c.blink ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
+      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', `channel_colors: ${l.order ?? 'GRB'}`, `restore_mode: ${c.color === 'off' || c.blink ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
         ...(c.color === 'off' ? [] : ['initial_state:', '  color_mode: rgb', `  red: ${r}`, `  green: ${gr}`, `  blue: ${bl}`]));
       if (c.blink) add('interval', `interval: ${c.blink}ms`, 'then:', `  - light.toggle: pixel${g}`);
     }
@@ -45,6 +45,10 @@ export function esphome(s) {
     const on = partsOf(s.cfg[I2C.SDA]);
     if (on.includes('veml7700')) add('sensor', 'platform: veml7700', 'address: 0x10', 'update_interval: 10s', 'ambient_light:', `  name: "Light level"`);
     if (on.includes('bme280')) add('sensor', 'platform: bme280_i2c', 'address: 0x76  # or 0x77', 'update_interval: 30s', 'temperature:', '  name: "BME280 temperature"', 'humidity:', '  name: "BME280 humidity"', 'pressure:', '  name: "BME280 pressure"');
+    if (on.includes('aht20')) add('sensor', 'platform: aht10', 'variant: AHT20', 'update_interval: 30s', 'temperature:', '  name: "AHT20 temperature"', 'humidity:', '  name: "AHT20 humidity"');
+    if (on.includes('bh1750')) add('sensor', 'platform: bh1750', 'address: 0x23', 'name: "BH1750 light level"', 'update_interval: 10s');
+    if (on.includes('mpu6050')) add('sensor', 'platform: mpu6050', 'address: 0x68', 'update_interval: 5s', ...['X', 'Y', 'Z'].flatMap(a => [`accel_${a.toLowerCase()}:`, `  name: "MPU6050 ${a}"`]));
+    if (on.includes('ina219')) add('sensor', 'platform: ina219', 'address: 0x40', 'shunt_resistance: 0.1 ohm', 'max_voltage: 26V', 'max_current: 3.2A', 'update_interval: 10s', 'bus_voltage:', '  name: "INA219 voltage"', 'current:', '  name: "INA219 current"');
     if (on.includes('oled')) {
       add('font', 'file: "gfonts://Roboto"', 'id: screen_font', 'size: 18');
       add('display', 'platform: ssd1306_i2c', 'model: "SSD1306 128x64"', 'address: 0x3C', 'lambda: |-', '  it.print(0, 0, id(screen_font), "It works!");', '  it.printf(0, 24, id(screen_font), "Up %u s", (unsigned) (millis() / 1000));');

@@ -291,6 +291,96 @@
    "chip": "ESP32-S3",
    "size": 663552
   },
+  "esp32-s3-supermini/mixed": {
+   "file": "abd27f700e238e08.bin",
+   "chip": "ESP32-S3",
+   "size": 385408
+  },
+  "esp32-s3-supermini/led": {
+   "file": "4803992ab8dc591f.bin",
+   "chip": "ESP32-S3",
+   "size": 365088
+  },
+  "esp32-s3-supermini/blink": {
+   "file": "94fbb9a3367b2a60.bin",
+   "chip": "ESP32-S3",
+   "size": 365168
+  },
+  "esp32-s3-supermini/d4184": {
+   "file": "a1cd9a26be1efb26.bin",
+   "chip": "ESP32-S3",
+   "size": 365152
+  },
+  "esp32-s3-supermini/i2c": {
+   "file": "cf290362b439ea8f.bin",
+   "chip": "ESP32-S3",
+   "size": 388608
+  },
+  "esp32-s3-supermini/veml7700": {
+   "file": "f33b06c2bf4af9d0.bin",
+   "chip": "ESP32-S3",
+   "size": 389008
+  },
+  "esp32-s3-supermini/spi": {
+   "file": "1a1c124032eb4a60.bin",
+   "chip": "ESP32-S3",
+   "size": 376368
+  },
+  "esp32-s3-supermini/wifi": {
+   "file": "f4c23283cf8cdc4d.bin",
+   "chip": "ESP32-S3",
+   "size": 996096
+  },
+  "esp32-s3-supermini/ble": {
+   "file": "6b6e85f41f03b5b6.bin",
+   "chip": "ESP32-S3",
+   "size": 663552
+  },
+  "esp32-s3-zero/mixed": {
+   "file": "50ad57dfffb7c637.bin",
+   "chip": "ESP32-S3",
+   "size": 385408
+  },
+  "esp32-s3-zero/led": {
+   "file": "5318dcfc527861de.bin",
+   "chip": "ESP32-S3",
+   "size": 365088
+  },
+  "esp32-s3-zero/blink": {
+   "file": "c798fd89978aa8d1.bin",
+   "chip": "ESP32-S3",
+   "size": 365168
+  },
+  "esp32-s3-zero/d4184": {
+   "file": "a1cd9a26be1efb26.bin",
+   "chip": "ESP32-S3",
+   "size": 365152
+  },
+  "esp32-s3-zero/i2c": {
+   "file": "cf290362b439ea8f.bin",
+   "chip": "ESP32-S3",
+   "size": 388608
+  },
+  "esp32-s3-zero/veml7700": {
+   "file": "f33b06c2bf4af9d0.bin",
+   "chip": "ESP32-S3",
+   "size": 389008
+  },
+  "esp32-s3-zero/spi": {
+   "file": "1a1c124032eb4a60.bin",
+   "chip": "ESP32-S3",
+   "size": 376368
+  },
+  "esp32-s3-zero/wifi": {
+   "file": "f4c23283cf8cdc4d.bin",
+   "chip": "ESP32-S3",
+   "size": 996096
+  },
+  "esp32-s3-zero/ble": {
+   "file": "6b6e85f41f03b5b6.bin",
+   "chip": "ESP32-S3",
+   "size": 663552
+  },
   "esp32-c3-supermini/mixed": {
    "file": "cab35bd94337b038.bin",
    "chip": "ESP32-C3",
@@ -372,6 +462,51 @@
    "size": 1070336
   },
   "xiao-esp32c3/ble": {
+   "file": "3adbfcd216bb5d1c.bin",
+   "chip": "ESP32-C3",
+   "size": 698480
+  },
+  "lolin-c3-mini/mixed": {
+   "file": "67c1e9189258de2c.bin",
+   "chip": "ESP32-C3",
+   "size": 390528
+  },
+  "lolin-c3-mini/led": {
+   "file": "5f0f26d2b3eef9c1.bin",
+   "chip": "ESP32-C3",
+   "size": 374512
+  },
+  "lolin-c3-mini/blink": {
+   "file": "a0f85c98f73131ec.bin",
+   "chip": "ESP32-C3",
+   "size": 374560
+  },
+  "lolin-c3-mini/d4184": {
+   "file": "d88cbb589fadd176.bin",
+   "chip": "ESP32-C3",
+   "size": 374576
+  },
+  "lolin-c3-mini/i2c": {
+   "file": "5da6553479cdd2c1.bin",
+   "chip": "ESP32-C3",
+   "size": 393760
+  },
+  "lolin-c3-mini/veml7700": {
+   "file": "eca6de4419d4cdd6.bin",
+   "chip": "ESP32-C3",
+   "size": 394128
+  },
+  "lolin-c3-mini/spi": {
+   "file": "19832fa701ac9588.bin",
+   "chip": "ESP32-C3",
+   "size": 384816
+  },
+  "lolin-c3-mini/wifi": {
+   "file": "0c31d7473283f280.bin",
+   "chip": "ESP32-C3",
+   "size": 1070336
+  },
+  "lolin-c3-mini/ble": {
    "file": "3adbfcd216bb5d1c.bin",
    "chip": "ESP32-C3",
    "size": 698480
@@ -507,6 +642,51 @@
    "size": 799648
   },
   "esp32-c6-devkitc-1/ble/usb": {
+   "file": "6ab361cf4ab8bf00.bin",
+   "chip": "ESP32-C6",
+   "size": 805712
+  },
+  "esp32-c6-supermini/mixed": {
+   "file": "3bf0dd8e9509f683.bin",
+   "chip": "ESP32-C6",
+   "size": 369680
+  },
+  "esp32-c6-supermini/led": {
+   "file": "e11621eb8bfffc0a.bin",
+   "chip": "ESP32-C6",
+   "size": 338960
+  },
+  "esp32-c6-supermini/blink": {
+   "file": "40855f21b28caf9e.bin",
+   "chip": "ESP32-C6",
+   "size": 339040
+  },
+  "esp32-c6-supermini/d4184": {
+   "file": "ed0b3fe5c0a99d7e.bin",
+   "chip": "ESP32-C6",
+   "size": 339056
+  },
+  "esp32-c6-supermini/i2c": {
+   "file": "45b192848faf8c54.bin",
+   "chip": "ESP32-C6",
+   "size": 374048
+  },
+  "esp32-c6-supermini/veml7700": {
+   "file": "b982310c25c7fa2e.bin",
+   "chip": "ESP32-C6",
+   "size": 374432
+  },
+  "esp32-c6-supermini/spi": {
+   "file": "510c1364b2b41599.bin",
+   "chip": "ESP32-C6",
+   "size": 364000
+  },
+  "esp32-c6-supermini/wifi": {
+   "file": "09478cf4bc7f1ced.bin",
+   "chip": "ESP32-C6",
+   "size": 1102192
+  },
+  "esp32-c6-supermini/ble": {
    "file": "6ab361cf4ab8bf00.bin",
    "chip": "ESP32-C6",
    "size": 805712

@@ -2,11 +2,13 @@
 // with the part's key in cfg.part. I2C parts share the bus, so they are listed
 // together on the SDA pin: 'oled,bme280'.
 // find: other words people might search for.
+// inline: a resistor that goes in the signal wire, for the drawing.
+// divider: a resistor that joins the signal pin to GND, for the drawing.
 // wires: [header pin, the pin on the part]. 'pin' is the signal pin, '5V' is
 // whatever this board calls its 5 V pin.
 const I2C = [['3V3', 'VCC'], ['GND', 'GND'], ['SDA', 'SDA'], ['SCL', 'SCL']];
 export const PARTS = {
-  led: { name: 'LED', about: 'A light you add yourself', find: 'light lamp', max: 4, cfg: { mode: 'output', value: 1, blink: 500 }, wires: [['pin', '+'], ['GND', '−']],
+  led: { name: 'LED', inline: '220 Ω', about: 'A light you add yourself', find: 'light lamp', max: 4, cfg: { mode: 'output', value: 1, blink: 500 }, wires: [['pin', '+'], ['GND', '−']],
     note: 'LED: put a 220 to 330 Ω resistor between {pin} and the LED’s long leg (+). The short leg (−) goes to GND.' },
   button: { name: 'Button', about: 'A push button or a reed switch', find: 'switch key door window reed', max: 4, cfg: { mode: 'input', pull: 'up', ext: 'open' }, wires: [['pin', 'leg 1'], ['GND', 'leg 2']],
     note: 'Button: connect one leg to {pin} and the other to GND. The pin reads 1 until it’s pressed, then 0.' },
@@ -19,6 +21,14 @@ export const PARTS = {
     note: 'Dial: connect the two outer legs to 3V3 and GND, and the middle one to {pin}. Never use 5 V here.' },
   pir: { name: 'Motion sensor', about: 'A PIR sensor, such as the HC-SR501', find: 'movement presence hc-sr501', max: 2, cfg: { mode: 'input', pull: 'none', ext: 'low' }, wires: [['5V', 'VCC'], ['GND', 'GND'], ['pin', 'OUT']],
     note: 'Motion sensor: connect VCC to {5V}, GND to GND and OUT to {pin}. An HC-SR501 runs on 5 V but its OUT is 3.3 V, so it’s safe for the board. Check that on other models. It needs about a minute to settle.' },
+  buzzer: { name: 'Buzzer', about: 'An active buzzer module that beeps', find: 'sound alarm beeper speaker noise', max: 2, cfg: { mode: 'output', value: 1, blink: 500 }, wires: [['3V3', 'VCC'], ['GND', 'GND'], ['pin', 'I/O']],
+    note: 'Buzzer: connect VCC to 3V3, GND to GND and I/O to {pin}. This is for an active buzzer, which beeps by itself when switched on. Many modules sound when I/O is low. A passive one only clicks here, because it needs a tone.' },
+  touch: { name: 'Touch button', about: 'A touch sensor, such as the TTP223', find: 'ttp223 capacitive switch finger', max: 4, cfg: { mode: 'input', pull: 'none', ext: 'low' }, wires: [['3V3', 'VCC'], ['GND', 'GND'], ['pin', 'I/O']],
+    note: 'Touch button: connect VCC to 3V3, GND to GND and I/O (or SIG) to {pin}. The pin reads 1 while it’s touched. It also works through thin plastic, such as a printed case.' },
+  ldr: { name: 'Light sensor', divider: true, about: 'A light-dependent resistor (LDR)', find: 'photoresistor dark brightness day night analog', max: 2, cfg: { mode: 'analog', mv: 1650 }, wires: [['3V3', 'leg 1'], ['pin', 'leg 2'], ['GND', '10 kΩ']],
+    note: 'Light sensor: connect one leg to 3V3 and the other to {pin}, then a 10 kΩ resistor from {pin} to GND. Brighter light gives a higher reading. It doesn’t matter which leg is which.' },
+  soil: { name: 'Soil moisture sensor', about: 'The capacitive kind, for pot plants', find: 'plant garden water humidity analog irrigation', max: 4, cfg: { mode: 'analog', mv: 1650 }, wires: [['3V3', 'VCC'], ['GND', 'GND'], ['pin', 'AOUT']],
+    note: 'Soil moisture sensor: connect VCC to 3V3, GND to GND and AOUT to {pin}. Wetter soil gives a lower reading. Note what yours reads in dry soil and in water, since they all differ, and keep the electronics at the top out of the wet.' },
   dht22: { name: 'DHT22', about: 'Temperature and humidity', find: 'thermometer weather am2302 climate', max: 2, cfg: { mode: 'input', pull: 'up', ext: 'open' }, wires: [['3V3', '+'], ['GND', '−'], ['pin', 'DATA']], library: 'DHT sensor library, by Adafruit',
     note: 'DHT22: connect + (or VCC) to 3V3, − to GND and DATA (or OUT) to {pin}. A bare sensor without a circuit board also needs a 10 kΩ resistor from DATA to 3V3.' },
   oled: { name: 'OLED display', about: '0.96 inch, 128 × 64, SSD1306, I2C', find: 'screen lcd ssd1306', max: 1, i2c: true, wires: I2C, library: 'Adafruit SSD1306',
@@ -26,6 +36,14 @@ export const PARTS = {
   bme280: { name: 'BME280', about: 'Temperature, humidity and air pressure, I2C', find: 'thermometer weather climate bmp280', max: 1, i2c: true, wires: [['3V3', 'VIN'], ...I2C.slice(1)], library: 'Adafruit BME280 Library',
     note: 'BME280: connect VIN (or VCC) to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. Many cheap ones are really a BMP280, which has no humidity sensor and won’t be found by this sketch.' },
   veml7700: { name: 'VEML7700', about: 'Light level in lux, I2C', find: 'lux brightness sensor light', max: 1, i2c: true, wires: [['3V3', 'VIN'], ...I2C.slice(1)] },
+  aht20: { name: 'AHT20', about: 'Temperature and humidity, I2C', find: 'thermometer weather climate aht10 aht21', max: 1, i2c: true, wires: I2C,
+    note: 'AHT20: connect VCC (or VIN) to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. It’s often sold on one board with a BMP280 or an ENS160.' },
+  bh1750: { name: 'BH1750', about: 'Light level in lux, I2C, also sold as the GY-302', find: 'lux brightness sensor light gy-302', max: 1, i2c: true, wires: I2C,
+    note: 'BH1750: connect VCC to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. Leave ADDR unconnected: connected to 3V3, the sensor moves to a different address.' },
+  mpu6050: { name: 'MPU6050', about: 'Movement and tilt, I2C, also sold as the GY-521', find: 'accelerometer gyroscope motion tilt imu gy-521', max: 1, i2c: true, wires: I2C,
+    note: 'MPU6050: connect VCC to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. Leave the other pins unconnected. Lying flat and still, it should read about 1 g on Z.' },
+  ina219: { name: 'INA219', about: 'Measures voltage and current, I2C', find: 'power meter amps volts battery solar', max: 1, i2c: true, wires: I2C,
+    note: 'INA219: connect VCC to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. The supply you’re measuring goes to VIN+ and the load to VIN−, with its ground joined to the board’s GND. Keep it under 26 V and 3.2 A, and never use it on mains.' },
 };
 export const partsOf = c => c?.part ? c.part.split(',') : [];
 

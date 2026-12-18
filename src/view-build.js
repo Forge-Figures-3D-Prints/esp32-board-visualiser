@@ -1,0 +1,91 @@
+// The Build tab: what's in the setup, the parts to add, and the examples.
+import { PARTS } from './parts.js';
+import { addPart, removePart } from './pick.js';
+import { esc } from './page.js';
+import { EXAMPLES, blank, initial, level, presets, wires } from './sim.js';
+import { $, app, cfg, change, isEmpty, onDraw, onOpen } from './state.js';
+import { glide, openTab, toast } from './panel.js';
+import { flashPins } from './view-board.js';
+import { modeName } from './view-pin.js';
+
+// The scans need no wiring, but people look for them in the same place.
+const SCANS = {
+  wifi: { name: 'Wi-Fi scan', about: 'Lists nearby networks and their signal strength', find: 'wireless signal strength rssi network', does: 'Prints nearby networks every 5 seconds' },
+  ble: { name: 'Bluetooth scan', about: 'Lists nearby Bluetooth Low Energy devices', find: 'wireless ble devices beacon', does: 'Prints nearby devices every 10 seconds. It never connects or pairs' },
+};
+let adding = true;  // whether the parts list is open, once there's a setup
+
+const row = (open, name, text, off) => `<li>${open ? `<button class="item" data-pin="${open}">` : '<div class="item">'}<b>${name}</b><span>${text}</span>${open ? '</button>' : '</div>'}<button ${off} aria-label="Remove ${name}">Remove</button></li>`;
+function drawHave() {
+  const { b, pins, s } = app, parts = wires(s), empty = isEmpty(s), { SDA, SCL } = b.bus.I2C ?? {};
+  const held = new Set(parts.flatMap(p => PARTS[p.k].i2c ? [String(SDA), String(SCL)] : [p.g]));
+  const own = p => PARTS[p.k].i2c ? '' : esc(cfg(p.g).label ?? '');
+  $('used').innerHTML = [
+    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : pins[p.g].name}`, `data-drop="${p.k}" data-at="${p.g}"`)),
+    ...Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off' && !held.has(id)).map(id => {
+      const l = level(s, id).text;
+      return row(id, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}`, `data-free="${id}"`);
+    }),
+    ...Object.keys(SCANS).filter(k => s[k]).map(k => row(null, SCANS[k].name, SCANS[k].does, `data-scan="${k}"`)),
+  ].join('');
+  $('have').hidden = empty;
+  $('adding').hidden = !empty && !adding;
+  $('addpart').hidden = adding;
+  $('addpart').setAttribute('aria-expanded', adding);
+  $('asking').textContent = empty ? 'What are you connecting?' : 'Add a part';
+  $('extitle').textContent = empty ? 'Or start from an example' : 'Examples';
+  $('justpin').hidden = $('orexample').hidden = !empty;
+  $('clear').hidden = empty;
+}
+function drawParts() {
+  const { b, s } = app, words = $('find').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const match = p => { const t = `${p.name} ${p.about} ${p.find}`.toLowerCase(); return words.every(w => t.includes(w)); };
+  const focus = document.activeElement?.dataset?.add;
+  const parts = Object.entries(PARTS).filter(([, p]) => match(p)).map(([k, p]) => [k, p, addPart(s, k).why]);
+  const scans = Object.entries(SCANS).filter(([, p]) => match(p)).map(([k, p]) => [k, p, s[k] ? 'Already in your setup' : k === 'ble' && !b.c.ble ? `The ${b.chip} has no Bluetooth` : '']);
+  $('catalogue').innerHTML = [...parts, ...scans].map(([k, p, why]) => `<li><div class="item"><b>${p.name}</b><span>${why || p.about}</span></div><button data-add="${k}" aria-label="Add ${p.name}"${why ? ' disabled' : ''}>Add</button></li>`).join('');
+  $('nofind').hidden = !!(parts.length + scans.length);
+  if (focus) $('catalogue').querySelector(`[data-add="${focus}"]:enabled`)?.focus({ preventScroll: true });
+}
+onDraw('build', () => { drawHave(); drawParts(); });
+onOpen(() => {
+  const ready = presets(app.b.id);
+  adding = isEmpty(app.s);
+  $('find').value = '';
+  $('presets').innerHTML = EXAMPLES.filter(k => ready[k]).map(k => `<button data-preset="${k}">${ready[k][0]}</button>`).join('');
+});
+$('find').addEventListener('input', drawParts);
+
+// Shows what a change did: the list from the top, with the board in view on a phone.
+function shown() { openTab('build'); $('body').scrollTop = 0; }
+function add(k) {
+  $('find').value = '';
+  adding = true;
+  if (SCANS[k]) { change({ ...app.s, [k]: true }); shown(); return toast(`${SCANS[k].name} added. It needs no wiring.`, true); }
+  const { s, at } = addPart(app.s, k);
+  if (!s) return;
+  change(s);
+  shown();
+  flashPins(at);
+  toast(`${PARTS[k].name} added on ${PARTS[k].i2c ? 'the I2C pins' : app.pins[at].name}.`, true);
+}
+function load(k) {
+  const had = !isEmpty(app.s), n = initial(app.b.id, k);
+  adding = false;
+  change(n);
+  shown();
+  flashPins(Object.keys(n.cfg)[0]);
+  toast(had ? `${presets(app.b.id)[k][0]} loaded. It replaced your setup.` : `${presets(app.b.id)[k][0]} loaded.`, true);
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest('button'), d = btn?.dataset;
+  if (!btn) return;
+  if (d.add) add(d.add);
+  else if (d.preset) load(d.preset);
+  else if (d.drop) { change(removePart(app.s, d.at, d.drop)); toast(`${PARTS[d.drop].name} removed.`, true); $('body').focus(); }
+  else if (d.free) { const { [d.free]: _, ...rest } = app.s.cfg; change({ ...app.s, cfg: rest }); toast(`${app.pins[d.free].name} is unused again.`, true); $('body').focus(); }
+  else if (d.scan) { change({ ...app.s, [d.scan]: false }); toast(`${SCANS[d.scan].name} removed.`, true); $('body').focus(); }
+  else if (btn.id === 'addpart') { adding = true; drawHave(); $('asking').scrollIntoView({ block: 'start' }); if (!matchMedia('(pointer:coarse)').matches) $('find').focus({ preventScroll: true }); else $('catalogue').querySelector('button:enabled')?.focus({ preventScroll: true }); }
+  else if (btn.id === 'toexamples') { $('extitle').scrollIntoView({ block: 'start', behavior: glide() }); $('presets').firstElementChild.focus({ preventScroll: true }); }
+  else if (btn.id === 'clear') { adding = true; change(blank(app.b.id)); shown(); toast('Everything cleared.', true); }
+});

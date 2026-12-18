@@ -16,66 +16,127 @@
     <div id="tools"><span>Part of Forge &amp; Figures</span><button id="theme" type="button" aria-label="Switch theme"></button></div>
   </div>
 </header>
-<div id="layout">
-<nav id="side" aria-label="Boards">
-  <button id="menu" aria-expanded="false" aria-controls="boards"><span>Board: <b id="current"></b></span><span>Change</span></button>
-  <button id="detect">Detect my board</button>
-  <div id="boards"></div>
-</nav>
-<div id="content">
-<div id="plugged" role="status" hidden></div>
-<div id="shared" role="status" hidden><p>This setup came from a link. Your own setup for this board is kept until you change something here.</p><button id="unshare">Go back to mine</button></div>
-<div id="intro">
-  <h1 id="title">ESP32 board visualiser</h1>
-  <p>Pick a pin to see what it does, then set it up and watch the drawing respond. This is a simulation: nothing you set here changes a real board, and you don’t need one to use it. If you have one, you can flash any of the examples to it.</p>
-  <p id="best"><b>Best for:</b> <span id="bestfor"></span> <button id="more">See specs, pros and cons</button></p>
+<div id="bar">
+  <button id="pick" aria-haspopup="dialog"><span class="sr">Board: </span><b id="current"></b><span class="caret" aria-hidden="true"></span></button>
+  <button id="detect" data-detect>Detect my board</button>
+  <button id="undo">Undo</button>
+  <div class="menu"><button id="sharing" data-menu="sharemenu" aria-expanded="false" aria-controls="sharemenu" aria-label="Share"><span class="long">Share<span class="caret"></span></span><span class="short" aria-hidden="true">•••</span></button>
+    <div id="sharemenu" class="pop" hidden><button id="share"><b>Copy link to this setup</b><span>Anyone who opens it sees these pins</span></button><button id="print"><b>Print pinout card</b><span>One page, with your wiring on it</span></button></div></div>
 </div>
-<main>
+<div id="notices">
+  <div id="plugged" role="status" hidden></div>
+  <div id="shared" role="status" hidden><p>This setup came from a link. Your own setup for this board is kept until you change something here.</p><button id="unshare">Go back to mine</button></div>
+</div>
+<main id="work">
   <section id="bench" aria-label="Board">
-    <div id="groups" class="chips" role="group" aria-label="Highlight pins"></div>
-    <p id="about-group" class="note" role="status"></p>
-    <p id="join" class="note" hidden></p>
+    <div id="intro">
+      <h1 id="title">ESP32 board visualiser</h1>
+      <p>Tap a pin to see what it does, or add a part and this works out the wiring. <button class="quiet" id="more">About this board</button></p>
+    </div>
+    <div id="lights">
+      <div class="menu"><button id="highlight" data-menu="groups" aria-expanded="false" aria-controls="groups">Highlight pins<span class="caret" aria-hidden="true"></span></button>
+        <div id="groups" class="pop" hidden></div></div>
+      <p id="about-group" role="status" hidden></p>
+    </div>
     <div id="rig">
       <svg id="wires" aria-hidden="true"></svg>
       <div id="left" class="pins"></div>
       <div id="board"></div>
       <div id="right" class="pins"></div>
     </div>
-    <div id="colors"><p>Pin colours, as a guide on this page. The pins on a real board aren’t coloured.</p><ul id="key"></ul></div>
     <div id="extras" hidden><p>On the board, but not on the header</p><div id="extra"></div></div>
-    <p id="status" role="status"></p>
+    <ul id="key" aria-label="What the pin colours mean on this page"></ul>
+    <div id="state"><p>This is a simulation: nothing here changes a real board.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
   </section>
-  <section id="panel" aria-label="Selected pin"></section>
+  <section id="panel" aria-label="Your setup" data-size="half">
+    <button id="handle"><span aria-hidden="true"></span></button>
+    <div id="tabs" role="tablist" aria-label="Steps">
+      <button role="tab" id="tab-build" aria-controls="build">Build</button><button role="tab" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" id="tab-code" aria-controls="code-tab">Code</button>
+    </div>
+    <div id="body" tabindex="-1">
+      <div role="tabpanel" id="build" aria-labelledby="tab-build">
+        <div id="have" hidden><h2>Your setup</h2><ul id="used"></ul><button id="addpart" aria-expanded="false" aria-controls="adding">Add a part</button></div>
+        <div id="adding"><h2 id="asking">What are you connecting?</h2>
+          <p id="orexample">Add your first part, or <button class="quiet" id="toexamples">start from an example</button>.</p>
+          <input id="find" type="search" aria-label="Search parts" placeholder="Search parts, such as relay or screen" autocomplete="off">
+          <ul id="catalogue"></ul><p id="nofind" role="status" hidden>No part called that yet. You can still set up any pin yourself: tap it on the board.</p></div>
+        <div><h3 id="extitle">Or start from an example</h3><div id="presets" class="chips" role="group" aria-labelledby="extitle"></div></div>
+        <p id="justpin">Just checking a pin? Tap it on the board.</p>
+        <p id="less"><button class="quiet" id="openbattery">Estimate battery life</button><button class="quiet" id="clear">Clear everything</button></p>
+      </div>
+      <div role="tabpanel" id="pin" aria-labelledby="tab-pin" hidden></div>
+      <div role="tabpanel" id="wiring" aria-labelledby="tab-wiring" hidden></div>
+      <div role="tabpanel" id="code-tab" aria-labelledby="tab-code" hidden>
+        <div id="codeview">
+          <div class="chips switch" role="group" aria-label="Kind of code"><button data-code="arduino" aria-pressed="true">Arduino</button><button data-code="esphome" aria-pressed="false">ESPHome</button></div>
+          <p class="note" id="libs" hidden></p>
+          <div class="chips"><button id="put" class="main">Put this on my board</button><button id="copy">Copy</button></div>
+          <pre tabindex="0" aria-label="Code for this setup"><code id="code"></code></pre>
+          <p id="monline"><button class="quiet" id="monopen">Open the serial monitor</button> <span>to see what your board prints.</span></p>
+          <p class="small" id="nomon" hidden>To see what a board prints, or write an example to one, open this page in Chrome or Edge on a computer.</p>
+        </div>
+        <section id="monitor" aria-labelledby="monitortitle" hidden>
+    <button class="quiet" id="monback">← Back to the code</button>
+    <h2 id="monitortitle">Serial monitor</h2>
+    <div class="chips"><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="moncharts" aria-pressed="true">Charts</button><button id="monconnect">Connect</button><button id="monstop">Disconnect</button></div>
+    <p class="small" id="monstate" role="status"></p>
+    <p class="small" id="monhint" hidden>Nothing showing yet? Every example prints something within 10 seconds. On a board with two USB ports, use the one you flashed it through.</p>
+    <div id="i2c" hidden></div>
+    <div id="charts"></div>
+    <pre id="monout" tabindex="0"></pre>
+</section>
+      </div>
+    </div>
+  </section>
 </main>
-<section id="project">
-  <div>
-    <h2>Your setup</h2>
-    <button id="parts">Choose parts to connect</button>
-    <div id="presets" role="group" aria-label="Load an example"></div>
-    <ul id="used"></ul>
-    <fieldset><legend>Add to this setup</legend><div class="chips"><button id="wifi" aria-pressed="false">Scan Wi-Fi signal strength</button><button id="ble" aria-pressed="false">Scan for Bluetooth devices</button></div></fieldset>
-    <p class="note" id="noble" hidden>This chip has no Bluetooth, so there is no Bluetooth scan for it.</p>
-    <div id="warn"></div>
-    <button id="showpins" hidden>Show the pins to connect</button>
-    <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button><button id="share">Copy link to this setup</button><button id="move">Move to another board</button><button id="print">Print pinout card</button></div>
-    <p class="small" id="sharestate" role="status"></p>
-  </div>
-  <div>
-    <div class="row"><h2 id="codetitle">Arduino sketch</h2><div class="chips"><button id="esphome" aria-pressed="false">Show as ESPHome</button><button id="copy">Copy</button><button id="flash">Flash to my board</button><button id="monopen">Serial monitor</button></div></div>
-    <pre tabindex="0"><code id="code"></code></pre>
-    <p class="small" id="libs" hidden></p>
-    <p class="small" id="howto"></p>
+<section id="about" aria-labelledby="abouttitle">
+  <h2 id="abouttitle" tabindex="-1"></h2>
+  <p><b>Best for:</b> <span id="bestfor"></span></p>
+  <div id="aboutgrid">
+    <div><h3>Specs</h3><dl id="specs"></dl></div>
+    <div><h3>Use it for</h3><ul id="uses"></ul></div>
+    <div><h3>Pros</h3><ul id="pros"></ul></div>
+    <div><h3>Cons</h3><ul id="cons"></ul></div>
   </div>
 </section>
-<section id="monitor" aria-labelledby="monitortitle" hidden>
-  <div class="row"><h2 id="monitortitle">Serial monitor</h2><div class="chips"><button id="monclear">Clear</button><button id="monscroll" aria-pressed="true">Autoscroll</button><button id="moncharts" aria-pressed="true">Charts</button><button id="monconnect">Connect</button><button id="monstop">Disconnect</button></div></div>
-  <p class="small" id="monstate" role="status"></p>
-  <p class="small" id="monhint" hidden>Nothing showing yet? Every example prints something within 10 seconds. On a board with two USB ports, use the one you flashed it through.</p>
-  <div id="i2c" hidden></div>
-  <div id="charts"></div>
-  <pre id="monout" tabindex="0"></pre>
-</section>
-<section id="battery" aria-labelledby="batterytitle">
+<footer>
+  <div id="sign">
+    <img src="/assets/logo.webp" alt="" width="64" height="64">
+    <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town. <a href="https://forgeandfigures.co.za/smart-home-electronics">See what we do</a></p></div>
+  </div>
+  <p><span id="facts"></span> All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</p>
+  <p>Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
+</footer>
+<div id="toast" role="status" hidden><p></p><button data-undo hidden>Undo</button></div>
+<dialog id="picker" aria-labelledby="pickertitle">
+  <div class="row"><h2 id="pickertitle">Choose a board</h2><button data-close>Close</button></div>
+  <div class="chips"><button id="move">Move this setup to another board</button><button id="detect2" data-detect>Detect my board</button></div>
+  <nav id="side" aria-label="Boards"><div id="boards"></div></nav>
+</dialog>
+<dialog id="steps" aria-labelledby="stepstitle">
+  <h2 id="stepstitle">Put this on my board</h2>
+  <div id="how"></div>
+  <div class="chips"><button id="copy2" class="main">Copy the code</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="finder" aria-labelledby="findertitle">
+  <h2 id="findertitle">Detect my board</h2>
+  <div id="finding" role="status"></div>
+  <label class="check" id="autowrap"><input type="checkbox" id="autodetect"> Detect it automatically whenever it’s plugged in</label>
+  <div class="chips"><button id="pickport">Choose port</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="flasher" aria-labelledby="flashertitle">
+  <h2 id="flashertitle">Flash to my board</h2>
+  <div id="flashing" role="status"></div>
+  <progress id="flashbar" max="1" value="0" hidden></progress>
+  <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="mover" aria-labelledby="movertitle">
+  <h2 id="movertitle">Move to another board</h2>
+  <div class="field"><label for="moveto">Which board?</label><select id="moveto"></select></div>
+  <div id="moved" role="status"></div>
+  <div class="chips"><button id="domove">Move it</button><button data-close>Cancel</button></div>
+</dialog>
+<dialog id="battery" aria-labelledby="batterytitle">
   <h2 id="batterytitle">Battery life estimate</h2>
   <p>For a board that sleeps most of the time and wakes up to do its job. The sketches on this page don’t sleep, so for those, look at the “always awake” figure.</p>
   <div id="batterygrid">
@@ -88,50 +149,7 @@
     </form>
     <div id="lasts" role="status"></div>
   </div>
-</section>
-<section id="about" aria-labelledby="abouttitle">
-  <h2 id="abouttitle" tabindex="-1"></h2>
-  <div id="aboutgrid">
-    <div><h3>Specs</h3><dl id="specs"></dl></div>
-    <div><h3>Use it for</h3><ul id="uses"></ul></div>
-    <div><h3>Pros</h3><ul id="pros"></ul></div>
-    <div><h3>Cons</h3><ul id="cons"></ul></div>
-  </div>
-</section>
-</div>
-</div>
-<footer>
-  <div id="sign">
-    <img src="/assets/logo.webp" alt="" width="64" height="64">
-    <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town. <a href="https://forgeandfigures.co.za/smart-home-electronics">See what we do</a></p></div>
-  </div>
-  <p><span id="facts"></span> All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</p>
-  <p>Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
-</footer>
-<dialog id="finder" aria-labelledby="findertitle">
-  <h2 id="findertitle">Detect my board</h2>
-  <div id="finding" role="status"></div>
-  <label class="check" id="autowrap"><input type="checkbox" id="autodetect"> Detect it automatically whenever it’s plugged in</label>
-  <div class="chips"><button id="pickport">Choose port</button><button id="closefinder">Close</button></div>
-</dialog>
-<dialog id="flasher" aria-labelledby="flashertitle">
-  <h2 id="flashertitle">Flash to my board</h2>
-  <div id="flashing" role="status"></div>
-  <progress id="flashbar" max="1" value="0" hidden></progress>
-  <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="closeflasher">Close</button></div>
-</dialog>
-<dialog id="chooser" aria-labelledby="choosertitle">
-  <h2 id="choosertitle">Choose parts to connect</h2>
-  <p>Pick what you have. This finds good pins for each part, shows the wiring and writes the sketch.</p>
-  <ul id="catalogue"></ul>
-  <div id="planned" role="status"></div>
-  <div class="chips"><button id="useparts">Use this setup</button><button id="closechooser">Cancel</button></div>
-</dialog>
-<dialog id="mover" aria-labelledby="movertitle">
-  <h2 id="movertitle">Move to another board</h2>
-  <div class="field"><label for="moveto">Which board?</label><select id="moveto"></select></div>
-  <div id="moved" role="status"></div>
-  <div class="chips"><button id="domove">Move it</button><button id="closemover">Cancel</button></div>
+  <div class="chips"><button data-close>Close</button></div>
 </dialog>
 <section id="card" aria-hidden="true"></section>
 <script type="module" src="/src/app.js"></script>

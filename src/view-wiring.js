@@ -1,0 +1,43 @@
+// The Wiring tab: problems first, then each part's wires to tick off, then advice.
+import { warnings, wires } from './sim.js';
+import { prune, tickKey } from './ticks.js';
+import { $, app, onDraw, onOpen, onSave, draw } from './state.js';
+import { isPhone, setSize } from './panel.js';
+import { flashPins } from './view-board.js';
+
+// Ticks stay on this device, apart from the setup, so they aren't in links or undo.
+// While a link's setup is on show they're only kept in memory.
+const key = () => `ff-wired-${app.b.id}`;
+function store() { if (!app.sent) try { localStorage.setItem(key(), JSON.stringify([...app.ticks])); } catch { /* storage is optional */ } }
+onOpen(() => {
+  let saved = [];
+  if (!app.sent) try { saved = JSON.parse(localStorage.getItem(key())) ?? []; } catch { /* start fresh */ }
+  app.ticks = prune(new Set(Array.isArray(saved) ? saved : []), wires(app.s));
+});
+onSave(() => { app.ticks = prune(app.ticks, wires(app.s)); store(); });
+
+onDraw('wiring', () => {
+  const { pins, s, ticks } = app, parts = wires(s), all = warnings(s), focus = document.activeElement?.dataset?.tick;
+  const wrong = all.filter(w => w[2] === 'problem'), tips = all.filter(w => w[2] === 'advice');
+  const name = id => pins[id].power ? id : pins[id].name + (pins[id].label ? ` (${pins[id].label})` : '');
+  $('wiring').innerHTML = `${wrong.length ? `<div><h2>To fix</h2>${wrong.map(([g, t]) => `<p class="note problem">${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}</div>` : ''}
+${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go.</p></div>
+${parts.map(p => { const done = p.pins.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === p.pins.length ? 'All connected' : `${done} of ${p.pins.length}`}</span></legend>
+${p.pins.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${name(w.id)}</b><span>to ${w.to}</span></label>`; }).join('')}
+${p.notes.map(t => `<p class="small">${t}</p>`).join('')}</fieldset>`; }).join('')}
+<div class="chips"><button id="showpins">Show these pins on the board</button><button id="print2">Print pinout card</button></div>` : '<div><h2>Wiring</h2><p>Add a part on the Build tab to see how to wire it.</p></div>'}
+${tips.length ? `<div><h3>Good to know</h3>${tips.map(([, t]) => `<p class="note advice">${t}</p>`).join('')}</div>` : ''}`;
+  if (focus) $('wiring').querySelector(`[data-tick="${focus}"]`)?.focus({ preventScroll: true });
+  $('tab-wiring').innerHTML = `Wiring${wrong.length ? ` <span class="count">${wrong.length}<span class="sr"> to fix</span></span>` : ''}`;
+});
+$('wiring').addEventListener('change', e => {
+  const k = e.target.dataset.tick;
+  if (!k) return;
+  e.target.checked ? app.ticks.add(k) : app.ticks.delete(k);
+  store(); draw();
+});
+$('wiring').addEventListener('click', e => {
+  if (e.target.id !== 'showpins') return;
+  if (isPhone()) setSize('half');
+  flashPins();
+});

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs'
 import { fileURLToPath } from 'node:url';
 import { BOARDS, DEFAULT } from '../src/boards.js';
 import { ABOUT } from '../src/about.js';
-import { SITE, meta, headTags, boardList, specsHtml, items, howto, docs, pathFor } from '../src/page.js';
+import { SITE, meta, headTags, boardList, specsHtml, items, docs, pathFor } from '../src/page.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -28,7 +28,6 @@ export function render(id) {
     ['<ul id="uses"></ul>', `<ul id="uses">${items(a.uses)}</ul>`],
     ['<ul id="pros"></ul>', `<ul id="pros">${items(a.pros)}</ul>`],
     ['<ul id="cons"></ul>', `<ul id="cons">${items(a.cons)}</ul>`],
-    ['<p class="small" id="howto"></p>', `<p class="small" id="howto">${howto(id)}</p>`],
     ['<span id="facts"></span>', `<span id="facts">${b.facts}</span>`],
     ['<a id="source">', `<a id="source" href="${b.source}">`],
     ['<a id="guide">', `<a id="guide" href="${d.guide}">`],

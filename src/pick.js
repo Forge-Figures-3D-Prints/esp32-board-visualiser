@@ -1,5 +1,5 @@
-// Chooses pins: which free pin suits a job best, what to connect a list of parts
-// to, and where a setup goes on a different board.
+// Chooses pins: which free pin suits a job best, where a new part goes, and where
+// a setup goes on a different board.
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
 import { modesFor } from './sim.js';
@@ -16,26 +16,37 @@ export function pickPin(b, c, taken) {
   return ids.sort((x, y) => cost(b, x, c.mode) - cost(b, y, c.mode))[0] ?? null;
 }
 
-// A setup for a list of parts: want is { relay: 2, oled: 1 }. Returns the pins and
-// the parts there was no room for.
-export function planParts(board, want) {
-  const b = BOARDS[board], cfg = {}, taken = new Set(), missing = [];
-  const i2c = Object.keys(want).filter(k => PARTS[k].i2c && want[k]);
-  if (i2c.length && b.bus.I2C) {
-    const { SDA, SCL } = b.bus.I2C;
-    cfg[SDA] = { mode: 'bus', part: i2c.join() };
-    cfg[SCL] = { mode: 'bus' };
-    taken.add(String(SDA)).add(String(SCL));
-  } else for (const k of i2c) missing.push([k, 'this board has no I2C pins set aside']);
-  // Dials first, because the fewest pins can do analog.
-  const rest = Object.keys(want).filter(k => !PARTS[k].i2c).sort((x, y) => (PARTS[y].cfg.mode === 'analog') - (PARTS[x].cfg.mode === 'analog'));
-  for (const k of rest) for (let i = 0; i < want[k]; i++) {
-    const id = pickPin(b, PARTS[k].cfg, taken);
-    if (id === null) { missing.push([k, 'there’s no suitable pin left']); continue; }
-    taken.add(id);
-    cfg[id] = { ...PARTS[k].cfg, part: k };
+// Adds one part to a setup and leaves the rest alone: { s, at } with its signal
+// pin, or { why } when it can't go on.
+export function addPart(s, k) {
+  const b = BOARDS[s.board], p = PARTS[k], cfg = { ...s.cfg }, used = g => (cfg[g]?.mode ?? 'off') !== 'off';
+  const have = Object.values(cfg).flatMap(partsOf).filter(x => x === k).length;
+  if (have >= p.max) return { why: p.max === 1 ? 'Already in your setup' : `${p.max} is the most this page can plan for` };
+  if (p.i2c) {
+    if (!b.bus.I2C) return { why: 'This board has no I2C pins set aside for it' };
+    const { SDA, SCL } = b.bus.I2C, busy = [SDA, SCL].find(g => used(g) && cfg[g].mode !== 'bus');
+    if (busy !== undefined) return { why: `GPIO${busy} is in use for something else. Free it to add this` };
+    cfg[SDA] = { ...(used(SDA) ? cfg[SDA] : { mode: 'bus' }), part: [...partsOf(cfg[SDA]), k].join() };
+    if (!used(SCL)) cfg[SCL] = { mode: 'bus' };
+    return { s: { ...s, cfg }, at: String(SDA) };
   }
-  return { s: { board, cfg, boot: false, run: 'normal', wifi: false, ble: false }, missing };
+  // On an empty board a D4184 goes where its example has it, so it can be flashed from the page.
+  const empty = !s.wifi && !s.ble && !Object.keys(cfg).some(used);
+  const at = k === 'd4184' && empty ? String(b.demo[1]) : pickPin(b, p.cfg, new Set(Object.keys(cfg).filter(used)));
+  if (at === null) return { why: 'There’s no suitable pin left' };
+  cfg[at] = { ...p.cfg, part: k };
+  return { s: { ...s, cfg }, at };
+}
+
+// Takes a part off and frees its pins. The I2C pins stay while another part uses them.
+export function removePart(s, g, k) {
+  const cfg = { ...s.cfg }, left = partsOf(cfg[g]).filter(x => x !== k);
+  if (left.length) cfg[g] = { ...cfg[g], part: left.join() };
+  else {
+    delete cfg[g];
+    if (PARTS[k].i2c) delete cfg[BOARDS[s.board].bus.I2C.SCL];
+  }
+  return { ...s, cfg };
 }
 
 // The same setup on another board. Each change is { from, to, note }; to is null

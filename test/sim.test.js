@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS, PIN_COLORS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, PRESET_GROUPS, connections } from '../src/sim.js';
+import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, connections } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -145,13 +145,6 @@ test('the part examples mark one real header pin for each wire', () => {
   assert.equal(connections(initial('esp32-c3-devkitm-1', 'd4184')).pins[1].slot, 'right-9');
   assert.equal(connections(initial(DEFAULT, 'blink')), null);
 });
-test('every example is in exactly one group', () => {
-  const grouped = PRESET_GROUPS.flatMap(([, ks]) => ks);
-  assert.equal(new Set(grouped).size, grouped.length);
-  const all = new Set();
-  each(id => Object.keys(presets(id)).forEach(k => all.add(k)));
-  assert.deepEqual([...all].sort(), [...grouped].sort());
-});
 test('the D4184 example switches one module on and off, starting off', () => {
   each((id, b) => {
     const s = initial(id, 'd4184'), [[g, c], ...rest] = Object.entries(s.cfg);
@@ -237,7 +230,6 @@ test('the Bluetooth example lists devices without connecting, and the S2 has non
 });
 test('restore drops anything invalid', () => {
   assert.deepEqual(restore({ cfg: { 5: { mode: 'analog' }, 99: { mode: 'output' }, 3: { mode: 'pwm', duty: 900, freq: 7 } } }).cfg, { 3: { mode: 'pwm', duty: 50, freq: 5000 } });
-  assert.ok(restore(null).cfg[3]);
 });
 test('every board has specs, uses, pros and cons', () => {
   assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(BOARDS).sort());

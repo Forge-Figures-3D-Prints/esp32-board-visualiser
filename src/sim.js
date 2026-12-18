@@ -38,20 +38,23 @@ export function presets(id) {
   const small = b.leds.find(l => !/flash/i.test(l.name ?? ''));
   out.blink = ['Blink', small ? { [small.gpio]: small.rgb ? { mode: 'rgb', color: 'blue', blink: 500 } : { mode: 'output', value: small.on, blink: 500 } } : { [p]: { mode: 'output', value: 1, blink: 500 } }];
   out.d4184 = ['D4184 on/off', { [p]: { mode: 'output', value: 0, blink: 2000, part: 'd4184' } }];
-  if (I2C) out.i2c = ['I2C sensor', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
+  if (I2C) out.i2c = ['I2C scanner', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (I2C) out.veml7700 = ['VEML7700 light', { [I2C.SDA]: { mode: 'bus', part: 'veml7700' }, [I2C.SCL]: { mode: 'bus' } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
   out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
   if (b.c.ble) out.ble = ['Bluetooth devices', {}, { ble: true }];
   return out;
 }
-// How the page groups the examples. Every example belongs to one group.
-export const PRESET_GROUPS = [['Basics', ['led', 'blink', 'mixed']], ['Sensors', ['i2c', 'veml7700']], ['Relays and switches', ['d4184']], ['Displays', ['spi']], ['Wireless', ['wifi', 'ble']]];
+// The examples the page offers. The others are in its parts list instead, and stay here so they can be flashed.
+export const EXAMPLES = ['led', 'blink', 'i2c', 'spi', 'mixed'];
 // An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
   return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble };
 }
+
+// A board with nothing set up.
+export const blank = board => ({ board, cfg: {}, boot: false, run: 'normal', wifi: false, ble: false });
 
 // The name someone gave a pin, such as “Door sensor”, or undefined. It can come from a link.
 export const LABEL = 24;
@@ -115,22 +118,28 @@ const FIVE = ['5V', 'VIN', 'VBUS'];
 // The header pin a part's wire goes to on this board.
 const target = (b, g, to) => to === 'pin' ? g : to === '5V' ? FIVE.find(v => b.pins[v]) : b.bus.I2C?.[to] ?? to;
 
-// Which header pins to wire to the parts in a setup, and what each goes to. Boards
-// can have several GND or 3V3 pins, so this picks the nearest to the signal pin.
-// With several parts, `list` has each one's own wires, and `brief` is what fits on the pin.
-export function connections(s) {
-  const b = boardOf(s), found = fitted(s);
-  if (!found.length) return null;
-  const slots = ['left', 'right'].flatMap(side => b[side].map((id, i) => ({ id, side, i }))), seen = {};
-  const parts = found.map(([g, k]) => {
+// Each part in a setup with its wires: which header pin goes to which pin on the
+// part, and its wiring notes. Boards can have several GND or 3V3 pins, so this
+// picks the nearest to the signal pin, which is g.
+export function wires(s) {
+  const b = boardOf(s), found = fitted(s), seen = {};
+  const slots = ['left', 'right'].flatMap(side => b[side].map((id, i) => ({ id, side, i })));
+  return found.map(([g, k]) => {
     const signal = slots.find(p => p.id === String(g)), many = found.filter(f => f[1] === k).length > 1;
     const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
     const no = many ? ` ${seen[k] = (seen[k] ?? 0) + 1}` : '';
-    return { name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, pins: PARTS[k].wires.map(([pin, to]) => {
+    return { k, g: String(g), name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, pins: PARTS[k].wires.map(([pin, to]) => {
       const p = slots.filter(x => x.id === String(target(b, g, pin))).sort((x, y) => far(x) - far(y))[0];
       return { id: p.id, to, slot: `${p.side}-${p.i}` };
-    }) };
+    }), notes: notesFor(s, g, k) };
   });
+}
+
+// The same wires by header pin, for marking them on the board. With several
+// parts, `list` has each one's own wires, and `brief` is what fits on the pin.
+export function connections(s) {
+  const parts = wires(s);
+  if (!parts.length) return null;
   if (parts.length === 1) return { part: parts[0].name, pins: parts[0].pins };
   const pins = [];
   for (const { short, pins: own } of parts) for (const { id, to, slot } of own) {
@@ -140,40 +149,43 @@ export function connections(s) {
   return { part: 'parts', pins, list: parts };
 }
 
-// How to wire the parts in a setup, shown with it.
-export const wiring = s => fitted(s).flatMap(([g, k]) => k === 'veml7700' ? [
-  [g, `VEML7700 light sensor: connect VIN (or VCC) to 3V3, GND to GND, GPIO${g} to SDA and GPIO${boardOf(s).bus.I2C.SCL} to SCL. Most VEML7700 boards already have the pull-up resistors.`],
+// How to wire one part.
+const notesFor = (s, g, k) => k === 'veml7700' ? [
+  `VEML7700 light sensor: connect VIN (or VCC) to 3V3, GND to GND, GPIO${g} to SDA and GPIO${boardOf(s).bus.I2C.SCL} to SCL. Most VEML7700 boards already have the pull-up resistors.`,
 ] : k === 'd4184' ? [
-  [g, `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`],
-  [g, 'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.'],
-] : [[g, PARTS[k].note.replace(/\{(\w+)\}/g, (_, to) => { const id = target(boardOf(s), g, to); return Number.isInteger(+id) ? `GPIO${id}` : id; })]]);
+  `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`,
+  'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.',
+] : [PARTS[k].note.replace(/\{(\w+)\}/g, (_, to) => { const id = target(boardOf(s), g, to); return Number.isInteger(+id) ? `GPIO${id}` : id; })];
+export const wiring = s => fitted(s).flatMap(([g, k]) => notesFor(s, g, k).map(t => [g, t]));
 
 // Arduino libraries the sketch needs, by their names in the Library Manager.
 export const libraries = s => [...new Set(list(s).flatMap(([, c]) => partsOf(c)).map(k => PARTS[k].library).filter(Boolean))];
 
+// Each is [the pin it's about or null, what to say, 'problem' or 'advice']. A problem won't work or could do
+// harm as it stands. Advice is worth knowing, with nothing to fix here.
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
   const w = [], pins = list(s), pwm = pins.filter(([, x]) => x.mode === 'pwm');
-  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP.`]);
-  if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`]);
+  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP.`, 'problem']);
+  if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`, 'problem']);
   if (I2C) {
     const { SDA, SCL } = I2C, a = inBus(s, SDA), d = inBus(s, SCL);
-    if (a !== d) w.push([a ? SCL : SDA, `I2C needs both GPIO${SDA} (SDA) and GPIO${SCL} (SCL).`]);
-    if (a && d) w.push([SDA, `I2C needs pull-up resistors, typically 4.7 kΩ to 3V3.${b.leds.some(l => !l.rgb && [SDA, SCL].includes(l.gpio)) ? ' The onboard LED flickers with bus traffic.' : ''}`]);
+    if (a !== d) w.push([a ? SCL : SDA, `I2C needs both GPIO${SDA} (SDA) and GPIO${SCL} (SCL).`, 'problem']);
+    if (a && d) w.push([SDA, `I2C needs pull-up resistors, typically 4.7 kΩ to 3V3.${b.leds.some(l => !l.rgb && [SDA, SCL].includes(l.gpio)) ? ' The onboard LED flickers with bus traffic.' : ''}`, 'advice']);
   }
-  if (SPI && [SPI.MISO, SPI.MOSI, SPI.SS].some(g => g !== undefined && inBus(s, g)) && !inBus(s, SPI.SCK)) w.push([SPI.SCK, `SPI needs a clock. Set GPIO${SPI.SCK} (SCK) to SPI as well.`]);
-  if (s.boot && ['output', 'pwm'].includes(cfgOf(s, boot).mode)) w.push([boot, `BOOT shorts GPIO${boot} to ground while the pin is an output. Do not do this on a real board.`]);
+  if (SPI && [SPI.MISO, SPI.MOSI, SPI.SS].some(g => g !== undefined && inBus(s, g)) && !inBus(s, SPI.SCK)) w.push([SPI.SCK, `SPI needs a clock. Set GPIO${SPI.SCK} (SCK) to SPI as well.`, 'problem']);
+  if (s.boot && ['output', 'pwm'].includes(cfgOf(s, boot).mode)) w.push([boot, `BOOT shorts GPIO${boot} to ground while the pin is an output. Do not do this on a real board.`, 'problem']);
   for (const [g, x] of pins) {
     const p = b.pins[g], hold = c.hold[g];
-    if (hold && x.mode === 'input' && (x.ext === hold[0] || (hold[0] === 'low' && x.ext === 'open' && x.pull === 'down'))) w.push([g, hold[1]]);
-    if (g === boot && x.mode === 'input' && x.ext === 'low') w.push([g, `GPIO${g} is held low, so the next reset will not start your sketch.`]);
-    if (p.console) w.push([g, `GPIO${g} carries uploads and the serial monitor. Using it for something else can break both.`]);
-    if (p.usb) w.push([g, `GPIO${g} is part of the chip’s own USB connection, which stops working while the pin is in use.`]);
-    if (p.led?.also !== undefined && x.mode === 'rgb' && cfgOf(s, p.led.also).mode !== 'off') w.push([p.led.also, `GPIO${p.led.also} is in use, so the RGB LED won’t light on ${p.led.alsoOn}, which have it on that pin.`]);
-    if (p.led?.rgb && ['output', 'pwm'].includes(x.mode)) w.push([g, `The RGB LED on GPIO${g} needs a data signal. Choose RGB LED to light it.`]);
-    if (x.mode === 'input' && x.ext === 'open' && x.pull === 'none') w.push([g, `GPIO${g} is floating, so its readings will be random. Add a pull-up or pull-down${p.inputOnly ? ' resistor, because this pin has none inside' : ''}.`]);
-    if (x.mode === 'analog' && x.mv > c.adcMax) w.push([g, `GPIO${g} is above about ${+(c.adcMax / 1000).toFixed(1)} V, where the ADC stops being accurate. Use a voltage divider.`]);
-    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`]);
+    if (hold && x.mode === 'input' && (x.ext === hold[0] || (hold[0] === 'low' && x.ext === 'open' && x.pull === 'down'))) w.push([g, hold[1], 'problem']);
+    if (g === boot && x.mode === 'input' && x.ext === 'low') w.push([g, `GPIO${g} is held low, so the next reset will not start your sketch.`, 'problem']);
+    if (p.console) w.push([g, `GPIO${g} carries uploads and the serial monitor. Using it for something else can break both.`, 'problem']);
+    if (p.usb) w.push([g, `GPIO${g} is part of the chip’s own USB connection, which stops working while the pin is in use.`, 'problem']);
+    if (p.led?.also !== undefined && x.mode === 'rgb' && cfgOf(s, p.led.also).mode !== 'off') w.push([p.led.also, `GPIO${p.led.also} is in use, so the RGB LED won’t light on ${p.led.alsoOn}, which have it on that pin.`, 'problem']);
+    if (p.led?.rgb && ['output', 'pwm'].includes(x.mode)) w.push([g, `The RGB LED on GPIO${g} needs a data signal. Choose RGB LED to light it.`, 'problem']);
+    if (x.mode === 'input' && x.ext === 'open' && x.pull === 'none') w.push([g, `GPIO${g} is floating, so its readings will be random. Add a pull-up or pull-down${p.inputOnly ? ' resistor, because this pin has none inside' : ''}.`, 'problem']);
+    if (x.mode === 'analog' && x.mv > c.adcMax) w.push([g, `GPIO${g} is above about ${+(c.adcMax / 1000).toFixed(1)} V, where the ADC stops being accurate. Use a voltage divider.`, 'problem']);
+    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`, s.wifi ? 'problem' : 'advice']);
   }
   return w;
 }
@@ -408,7 +420,7 @@ void scanI2C() {
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
   const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true, ble: raw?.ble === true && !!BOARDS[board].c.ble };
-  if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return initial(board);
+  if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return blank(board);
   const ok = {
     value: v => v === 0 || v === 1, duty: v => Number.isInteger(v) && v >= 0 && v <= 100, freq: v => Object.hasOwn(FREQS, v),
     mv: v => Number.isInteger(v) && v >= 0 && v <= 3300, pull: v => ['up', 'down', 'none'].includes(v), color: v => Object.hasOwn(COLORS, v), ext: v => ['open', 'high', 'low'].includes(v),

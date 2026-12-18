@@ -2,17 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
-import { planParts, moveSetup } from '../src/pick.js';
+import { addPart, removePart, moveSetup } from '../src/pick.js';
+import { wires, blank, EXAMPLES } from '../src/sim.js';
+import { exampleFor } from '../src/firmware.js';
+import { tickKey, prune } from '../src/ticks.js';
 import { initial, presets, restore, warnings, wiring, connections, sketch, libraries, modesFor, level } from '../src/sim.js';
 import { toHash, fromHash } from '../src/share.js';
 import { esphome } from '../src/esphome.js';
 import { life, duration, asleep } from '../src/battery.js';
 
 const ids = Object.keys(BOARDS), risky = p => p.strap || p.console || p.usb;
+// Adds parts one at a time, the way someone using the page does.
+const build = (id, want, from = blank(id)) => Object.entries(want).flatMap(([k, n]) => Array(n).fill(k))
+  .reduce(({ s, missing }, k) => { const r = addPart(s, k); return r.s ? { s: r.s, missing } : { s, missing: [...missing, [k, r.why]] }; }, { s: from, missing: [] });
 
 test('every part finds pins on every board, with wiring for each', () => {
   for (const id of ids) for (const [k, part] of Object.entries(PARTS)) {
-    const { s, missing } = planParts(id, { [k]: 1 }), b = BOARDS[id];
+    const { s, missing } = build(id, { [k]: 1 }), b = BOARDS[id];
     if (part.i2c && !b.bus.I2C) { assert.equal(missing.length, 1, `${id} ${k}`); assert.equal(connections(s), null); continue; }
     assert.deepEqual(missing, [], `${id} ${k}`);
     assert.equal(connections(s).pins.length, part.wires.length, `${id} ${k}`);
@@ -24,7 +30,7 @@ test('every part finds pins on every board, with wiring for each', () => {
   }
 });
 test('a full bench shares the power pins and never uses a signal pin twice', () => {
-  const want = { led: 1, button: 1, relay: 2, pot: 1, oled: 1, bme280: 1, veml7700: 1 }, { s, missing } = planParts('esp32-devkit-v1', want);
+  const want = { led: 1, button: 1, relay: 2, pot: 1, oled: 1, bme280: 1, veml7700: 1 }, { s, missing } = build('esp32-devkit-v1', want);
   assert.deepEqual(missing, []);
   const c = connections(s);
   assert.deepEqual(c.list.map(x => x.name).sort(), ['BME280', 'Button', 'Dial', 'LED', 'OLED display', 'Relay 1', 'Relay 2', 'VEML7700']);
@@ -36,7 +42,7 @@ test('a full bench shares the power pins and never uses a signal pin twice', () 
   assert.doesNotMatch(code, /scanI2C/);
 });
 test('says so when the pins run out, rather than using a bad one twice', () => {
-  const { s, missing } = planParts('xiao-esp32c6', { pot: 4, relay: 4, servo: 4, button: 4 });
+  const { s, missing } = build('xiao-esp32c6', { pot: 4, relay: 4, servo: 4, button: 4 });
   assert.ok(missing.length);
   for (const [g, c] of Object.entries(s.cfg)) assert.ok(modesFor(BOARDS['xiao-esp32c6'].pins[g]).includes(c.mode));
 });
@@ -81,4 +87,60 @@ test('battery life adds up', () => {
   assert.ok(life({ mah: 1000, ma: 40, secs: 1, mins: 44640, ua: 0 }).hours < 20000, 'a cell still leaks when nothing uses it');
   assert.deepEqual([.5, 1, 5.3, 30, 72, 24 * 100, 8766 * 3].map(duration), ['less than an hour', '1 hour', '5.5 hours', '30 hours', '3 days', '3.5 months', '3 years']);
   for (const b of Object.values(BOARDS)) assert.ok(asleep(b).ua > 0, b.id);
+});
+
+test('adding a part keeps what is there, and says why when it can’t', () => {
+  const led = addPart(blank(DEFAULT), 'led'), two = addPart(led.s, 'relay');
+  assert.deepEqual(two.s.cfg[led.at], led.s.cfg[led.at]);
+  assert.notEqual(two.at, led.at);
+  assert.equal(two.s.cfg[two.at].part, 'relay');
+  const named = { ...blank(DEFAULT), cfg: { 8: { mode: 'output', value: 0, label: 'Lamp' } } };
+  assert.match(addPart(named, 'oled').why, /^GPIO8 is in use/);
+  assert.match(addPart(blank('esp32-cam'), 'oled').why, /no I2C pins/);
+  let s = blank('esp32-devkit-v1');
+  for (let i = 0; i < PARTS.led.max; i++) s = addPart(s, 'led').s;
+  assert.ok(addPart(s, 'led').why);
+  assert.ok(addPart(addPart(blank(DEFAULT), 'oled').s, 'oled').why);
+});
+test('I2C parts share the bus, and the last one out frees it', () => {
+  const one = addPart(blank(DEFAULT), 'oled').s, both = addPart(one, 'bme280').s;
+  assert.equal(both.cfg[8].part, 'oled,bme280');
+  assert.deepEqual(removePart(both, '8', 'bme280'), one);
+  assert.deepEqual(removePart(one, '8', 'oled').cfg, {});
+  const relay = addPart(both, 'relay');
+  assert.deepEqual(removePart(relay.s, relay.at, 'relay'), both);
+});
+test('parts with a ready-made example can still be flashed when added to an empty board', () => {
+  for (const id of ids) for (const k of ['d4184', 'veml7700']) if (presets(id)[k]) assert.equal(exampleFor(addPart(blank(id), k).s)?.preset, k, `${id} ${k}`);
+  assert.equal(exampleFor({ ...blank(DEFAULT), wifi: true }).preset, 'wifi');
+  for (const id of ids) for (const k of Object.keys(presets(id))) assert.ok(EXAMPLES.includes(k) || ['d4184', 'veml7700', 'wifi', 'ble'].includes(k), k);
+});
+test('each part lists its own wires and notes', () => {
+  const s = build(DEFAULT, { relay: 2, oled: 1 }).s, w = wires(s);
+  assert.deepEqual(w.map(x => x.name).sort(), ['OLED display', 'Relay 1', 'Relay 2']);
+  for (const x of w) { assert.equal(x.pins.length, PARTS[x.k].wires.length); assert.ok(x.notes.length); assert.ok(s.cfg[x.g]); }
+  assert.deepEqual(wires(blank(DEFAULT)), []);
+});
+test('a tick goes when its wire moves or its part is removed', () => {
+  const a = addPart(blank(DEFAULT), 'relay'), [part] = wires(a.s), ticks = new Set(part.pins.map(p => tickKey(part, p)));
+  assert.equal(ticks.size, 3);
+  assert.equal(prune(ticks, wires(a.s)).size, 3);
+  assert.equal(prune(ticks, []).size, 0);
+  const moved = { ...a.s, cfg: { 5: a.s.cfg[a.at] } };
+  assert.equal(prune(ticks, wires(moved)).size, 0);
+});
+test('problems are told apart from advice', () => {
+  const kinds = s => warnings(s).map(x => x[2]);
+  assert.deepEqual(kinds(addPart(blank(DEFAULT), 'oled').s), ['advice']);
+  assert.deepEqual(kinds({ ...blank(DEFAULT), cfg: { 8: { mode: 'bus' } } }), ['problem']);
+  const adc2 = { ...blank('esp32-devkit-v1'), cfg: { 13: { mode: 'analog', mv: 100 } } };
+  assert.deepEqual(kinds(adc2), ['advice']);
+  assert.deepEqual(kinds({ ...adc2, wifi: true }), ['problem']);
+  // Nothing the parts list adds by itself should be reported as a problem.
+  for (const id of ids) for (const k in PARTS) { const { s } = addPart(blank(id), k); if (s) assert.ok(!kinds(s).includes('problem'), `${id} ${k}: ${warnings(s)}`); }
+});
+test('a setup saved empty stays empty, and nothing saved means an empty board', () => {
+  assert.deepEqual(restore(null), blank(DEFAULT));
+  assert.deepEqual(restore({ cfg: 'x' }, 'esp32-cam'), blank('esp32-cam'));
+  assert.deepEqual(restore({ cfg: {}, wifi: false, ble: false }), blank(DEFAULT));
 });

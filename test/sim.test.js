@@ -247,3 +247,7 @@ test('every board has specs, uses, pros and cons', () => {
     for (const k of ['Processor', 'Working memory', 'Wireless', 'Flash', 'USB']) assert.ok(specsFor(b)[k], `${id} ${k}`);
   });
 });
+
+test('every pin group button explains itself', () => {
+  for (const [k, [, , about]] of Object.entries(GROUPS)) assert.ok(about?.length > 40, `${k} has no explanation`);
+});

@@ -175,17 +175,28 @@ export const BOARDS = Object.fromEntries(Object.entries(DEFS).map(([id, d]) => {
 }));
 export const DEFAULT = 'esp32-c3-supermini';
 
+// Button label, which pins it highlights, and what it means in plain words.
 export const GROUPS = {
-  easy: ['Easiest to use', p => !!p.easy],
-  adc: ['Analog in', p => !!p.adc],
-  touch: ['Touch', p => p.touch !== undefined],
-  i2c: ['I2C', p => p.bus?.[0] === 'I2C'],
-  spi: ['SPI', p => p.bus?.[0] === 'SPI'],
-  uart: ['UART', p => p.bus?.[0] === 'UART' || !!p.console],
-  wake: ['Deep-sleep wake', p => !!p.wake],
-  jtag: ['JTAG', p => !!p.jtag],
-  strap: ['Read at boot', p => !!p.strap],
-  power: ['Power', p => !!p.power],
+  easy: ['Easiest to use', p => !!p.easy,
+    'Start with these. They have no other job on this board, so they’re safe for buttons, LEDs, sensors and relays.'],
+  adc: ['Analog in', p => !!p.adc,
+    'These can measure a voltage, not just on or off. Use them for dials (potentiometers) and for light, moisture or other analog sensors. Never put more than 3.3 V on one.'],
+  touch: ['Touch', p => p.touch !== undefined,
+    'These can sense a finger. Connect a bare wire or a metal pad and it works as a touch button.'],
+  i2c: ['I2C', p => p.bus?.[0] === 'I2C',
+    'Two wires, SDA for data and SCL for the clock, that several parts can share. Most small sensors and OLED screens use it.'],
+  spi: ['SPI', p => p.bus?.[0] === 'SPI',
+    'A faster connection that uses more wires. Colour screens and SD card readers often use it. MOSI sends data, MISO receives it, SCK is the clock and SS picks which part to talk to.'],
+  uart: ['UART', p => p.bus?.[0] === 'UART' || !!p.console,
+    'A serial link to one other device, such as a GPS module or another board. TX sends and RX receives, so connect TX to the other device’s RX, and RX to its TX.'],
+  wake: ['Deep-sleep wake', p => !!p.wake,
+    'Deep sleep turns most of the chip off to save battery. A signal on one of these pins, such as a button press, can wake it up.'],
+  jtag: ['JTAG', p => !!p.jtag,
+    'For a debugger, a tool that pauses your code and steps through it. If you don’t use one, you can ignore this label.'],
+  strap: ['Read at boot', p => !!p.strap,
+    'The chip checks these as it starts, to decide how to start. A part that pulls one high or low at that moment can stop your sketch from running, so use other pins first.'],
+  power: ['Power', p => !!p.power,
+    'These power your parts; they don’t send signals. GND is ground, and every part needs to connect to it. Reset and unconnected pins show here too, if the board has them.'],
 };
 
 // Small text beside the pin name: the GPIO number where the board prints its own labels.

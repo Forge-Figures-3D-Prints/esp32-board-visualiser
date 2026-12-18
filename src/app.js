@@ -58,9 +58,19 @@ function drawWires() {
   })).join('');
 }
 
+function aboutGroup() {
+  $('about-group').innerHTML = group ? `<b>${GROUPS[group][0]}:</b> ${GROUPS[group][2]}` : 'Pick a label above to highlight those pins and see what they’re for.';
+}
+function showGroup(k) {
+  group = k;
+  document.querySelectorAll('[data-group]').forEach(x => x.setAttribute('aria-pressed', x.dataset.group === group));
+  aboutGroup();
+  drawPins();
+}
 // Flashes the pins to wire for a few seconds. They stay marked afterwards.
 let pinTimer;
 function flashPins() {
+  if (group) showGroup(null);  // or the pins to wire could be faded out
   clearTimeout(pinTimer);
   $('rig').classList.add('flashing');
   pinTimer = setTimeout(() => $('rig').classList.remove('flashing'), 5000);
@@ -161,6 +171,7 @@ function open(id) {
   $('boards').innerHTML = boardList(id);
   menu(false);
   $('groups').innerHTML = Object.entries(GROUPS).filter(([, g]) => Object.values(pins).some(g[1])).map(([k, [t]]) => `<button data-group="${k}" ${press(false)}>${t}</button>`).join('');
+  aboutGroup();
   const ready = presets(id);
   $('presets').innerHTML = PRESET_GROUPS.map(([t, ks]) => [t, ks.filter(k => ready[k])]).filter(([, ks]) => ks.length)
     .map(([t, ks]) => `<fieldset><legend>${t}</legend><div class="chips">${ks.map(k => `<button data-preset="${k}">${ready[k][0]}</button>`).join('')}</div></fieldset>`).join('');
@@ -399,9 +410,7 @@ document.addEventListener('click', e => {
   const d = btn.dataset;
   if (d.pin) { sel = d.pin; draw(); if (btn.closest('#used')) $('panel').scrollIntoView({ block: 'nearest' }); }
   else if (d.group) {
-    group = group === d.group ? null : d.group;
-    document.querySelectorAll('[data-group]').forEach(x => x.setAttribute('aria-pressed', x.dataset.group === group));
-    drawPins();
+    showGroup(group === d.group ? null : d.group);
   } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0] ?? sel; change(n); if (joins) flashPins(); }
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
   else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }

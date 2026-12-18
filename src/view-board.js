@@ -121,7 +121,6 @@ document.addEventListener('click', e => {
   if (d.pin) showPin(d.pin);
   else if (d.group) {
     showGroup(group === d.group ? null : d.group);
-    $('highlight').click();
     $('highlight').focus({ preventScroll: true });
     if (group) { if (isPhone()) openTab('build', 'closed'); $('lights').scrollIntoView({ behavior: glide(), block: 'nearest' }); }
   } else if ('ungroup' in d) { showGroup(null); $('highlight').focus({ preventScroll: true }); }

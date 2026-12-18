@@ -56,7 +56,7 @@ function openMover() {
   $('mover').showModal();
 }
 function drawMove() {
-  const { pins, s } = app;
+  const { b, pins, s } = app;
   const to = BOARDS[$('moveto').value], m = moveSetup(s, to.id), ok = m.changes.some(x => x.to) || m.s.wifi || m.s.ble;
   const named = (x, at) => Object.hasOwn(at.pins, x) ? at.pins[x].name + (at.pins[x].label ? ` (${at.pins[x].label})` : '') : x;
   $('domove').disabled = !ok;

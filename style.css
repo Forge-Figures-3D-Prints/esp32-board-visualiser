@@ -39,6 +39,12 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 #wires path{fill:none;stroke:var(--ink);stroke-width:2;opacity:.4}
 #wires .high,#wires .pwm,#wires .analog,#wires .bus{stroke:var(--blue);stroke-width:4;opacity:1}
 #wires .low{stroke-width:4;opacity:1}#wires .float{stroke-dasharray:4 5;opacity:1}#wires .dim{opacity:.12}
+/* Pins to wire to a part: marked on the header, the wire and the pad, and flashed when the example loads. */
+#wires path.join{stroke:var(--blue);stroke-width:4;opacity:1}#wires circle{fill:none;stroke:#91a9ff;stroke-width:4}.pin.join{border-color:var(--blue);border-width:2.5px}.pin.join span{color:var(--blue);font-weight:600}
+#join{max-width:none;scroll-margin-top:16px}#showpins{justify-self:start}
+/* While a part is on show, a pin that is only pulled up shouldn't look like one to wire. */
+.joined #wires path.idle:not(.join){stroke:var(--ink);stroke-width:2;opacity:.4}.joined .pin.idle:not(.join) span{color:inherit;font-weight:400}
+.flashing .join{animation:join .8s ease-in-out infinite}@keyframes join{50%{opacity:.15}}@media(prefers-reduced-motion:reduce){.flashing .join{animation:none}}
 .pins{container-type:inline-size;display:grid;grid-auto-rows:var(--row);gap:var(--gap)}
 .dense{--row:36px!important;--gap:4px!important}.tall{--row:32px!important;--gap:3px!important}.dense .pin{min-height:0;padding-block:2px}
 #extras{display:grid;gap:6px;justify-items:start}#extras[hidden]{display:none}#extras p{font-size:14px}#extra{display:flex;gap:8px}#extra .pin{width:auto}

@@ -103,6 +103,23 @@ export function reset(s) {
 const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
 const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 
+// Which header pins to wire to an example's part, and what each goes to. Boards
+// can have several GND or 3V3 pins, so this picks the nearest to the signal pin.
+export function connections(s) {
+  const b = boardOf(s), found = list(s).find(([, c]) => c.part);
+  if (!found) return null;
+  const [g, { part }] = found;
+  const slots = ['left', 'right'].flatMap(side => b[side].map((id, i) => ({ id, side, i })));
+  const signal = slots.find(p => p.id === String(g));
+  const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
+  const [name, wires] = part === 'd4184' ? ['D4184 module', [[g, 'PWM'], ['GND', 'GND']]]
+    : ['VEML7700', [['3V3', 'VIN'], ['GND', 'GND'], [g, 'SDA'], [b.bus.I2C.SCL, 'SCL']]];
+  return { part: name, pins: wires.map(([id, to]) => {
+    const p = slots.filter(x => x.id === String(id)).sort((x, y) => far(x) - far(y))[0];
+    return { id: p.id, to, slot: `${p.side}-${p.i}` };
+  }) };
+}
+
 // How to wire the part an example is for, shown with the setup.
 export const wiring = s => list(s).flatMap(([g, c]) => c.part === 'veml7700' ? [
   [g, `VEML7700 light sensor: connect VIN (or VCC) to 3V3, GND to GND, GPIO${g} to SDA and GPIO${boardOf(s).bus.I2C.SCL} to SCL. Most VEML7700 boards already have the pull-up resistors.`],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, DEFAULT, GROUPS } from '../src/boards.js';
 import { ABOUT, specsFor } from '../src/about.js';
-import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, PRESET_GROUPS } from '../src/sim.js';
+import { level, led, blinking, reset, warnings, wiring, sketch, restore, modesFor, configure, initial, presets, PRESET_GROUPS, connections } from '../src/sim.js';
 
 const S = (cfg, o = {}) => ({ board: DEFAULT, cfg, boot: false, run: 'normal', ...o });
 const on = (board, cfg, o) => S(cfg, { board, ...o });
@@ -129,6 +129,21 @@ test('blinking LEDs and pins', () => {
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 125 } } }).cfg[8].blink, 125);
   assert.equal(restore({ cfg: { 8: { mode: 'output', value: 0, blink: 7 } } }).cfg[8].blink, undefined);
   assert.equal(restore({ cfg: { 3: { mode: 'pwm', duty: 50, freq: 5000, blink: 500 } } }).cfg[3].blink, undefined);
+});
+test('the part examples mark one real header pin for each wire', () => {
+  each((id, b) => {
+    for (const k of ['d4184', 'veml7700']) {
+      if (!presets(id)[k]) continue;
+      const c = connections(initial(id, k));
+      assert.equal(c.pins.length, k === 'd4184' ? 2 : 4, `${id} ${k}`);
+      assert.equal(new Set(c.pins.map(p => p.slot)).size, c.pins.length, `${id} ${k} uses each pin once`);
+      for (const { id: pin, slot } of c.pins) { const [side, i] = slot.split('-'); assert.equal(b[side][i], pin, `${id} ${k} ${slot}`); }
+    }
+  });
+  assert.deepEqual(connections(initial(DEFAULT, 'd4184')), { part: 'D4184 module', pins: [{ id: '3', to: 'PWM', slot: 'right-4' }, { id: 'GND', to: 'GND', slot: 'right-1' }] });
+  // With several GND pins, the one nearest the signal pin is marked.
+  assert.equal(connections(initial('esp32-c3-devkitm-1', 'd4184')).pins[1].slot, 'right-9');
+  assert.equal(connections(initial(DEFAULT, 'blink')), null);
 });
 test('every example is in exactly one group', () => {
   const grouped = PRESET_GROUPS.flatMap(([, ks]) => ks);

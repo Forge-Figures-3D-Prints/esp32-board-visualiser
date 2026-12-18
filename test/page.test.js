@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { BOARDS, DEFAULT } from '../src/boards.js';
 import { meta, pathFor, idFromPath, SITE } from '../src/page.js';
 import { render, sitemap } from '../scripts/build.js';
@@ -41,4 +44,9 @@ test('each page carries its own canonical, social tags, structured data and cont
 test('the sitemap lists every board once', () => {
   const locs = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(x => x[1]);
   assert.deepEqual(locs.sort(), ids.map(id => SITE + pathFor(id)).sort());
+});
+
+test('every script the page loads parses', () => {
+  const dir = new URL('../src/', import.meta.url);
+  for (const f of readdirSync(dir)) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, dir))], { stdio: 'pipe' });
 });

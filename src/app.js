@@ -5,7 +5,7 @@ import { FILTERS, matches, readBoard, via } from './detect.js';
 import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
-import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, sketch, restore } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, connections, sketch, restore } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 
 const $ = id => document.getElementById(id);
@@ -26,12 +26,18 @@ function save() { try { localStorage.setItem(key(b.id), JSON.stringify({ cfg: s.
 function remember() { past.push(structuredClone(s)); if (past.length > 50) past.shift(); }
 function change(next) { remember(); s = next; save(); draw(); }
 
+let joins = null; // the pins to wire to the part in this setup, if it has one
 const pinButton = (id, slot) => {
+  const join = joins?.pins.find(j => j.slot === slot);
   const p = pins[id], l = level(s, id), dim = group && !GROUPS[group][1](p);
   const shown = p.label ?? (p.power ? id : `IO${id}`);
-  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
+  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${join ? ' join' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}${join ? `, connect to ${join.to} on the ${joins.part}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${join ? `→ ${join.to}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
 };
 function drawPins() {
+  joins = connections(s);
+  $('join').hidden = !joins;
+  $('rig').classList.toggle('joined', !!joins);
+  if (joins) $('join').innerHTML = `<b>Connect to the ${joins.part}:</b> ${joins.pins.map(j => `${pins[j.id].name} → ${j.to}`).join(', ')}`;
   const focus = document.activeElement?.dataset?.slot;
   for (const k of ['left', 'right', 'extra']) $(k).innerHTML = b[k].map((id, i) => pinButton(id, `${k}-${i}`)).join('');
   $('extras').hidden = !b.extra.length;
@@ -48,8 +54,17 @@ function drawWires() {
     const x1 = p.x + dir * p.step, y1 = p.y + p.step;
     const x2 = (dir < 0 ? r.right : r.left) - o.left, y2 = r.top + r.height / 2 - o.top, m = (x1 + x2) / 2;
     const c = [...el.classList].filter(n => n !== 'pin').join(' ');
-    return `<path class="${c}" d="M${p.x} ${p.y}L${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`;
+    return `<path class="${c}" d="M${p.x} ${p.y}L${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>${el.classList.contains('join') ? `<circle class="join" cx="${p.x}" cy="${p.y}" r="8"/>` : ''}`;
   })).join('');
+}
+
+// Flashes the pins to wire for a few seconds. They stay marked afterwards.
+let pinTimer;
+function flashPins() {
+  clearTimeout(pinTimer);
+  $('rig').classList.add('flashing');
+  pinTimer = setTimeout(() => $('rig').classList.remove('flashing'), 5000);
+  $('join').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 
 const RUN = {
@@ -124,6 +139,7 @@ function drawProject() {
   $('warn').innerHTML = w.map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('pinwarn').innerHTML = w.filter(([g]) => String(g) === sel).map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('code').textContent = sketch(s);
+  $('showpins').hidden = !joins;
   $('undo').disabled = !past.length;
 }
 
@@ -386,10 +402,11 @@ document.addEventListener('click', e => {
     group = group === d.group ? null : d.group;
     document.querySelectorAll('[data-group]').forEach(x => x.setAttribute('aria-pressed', x.dataset.group === group));
     drawPins();
-  } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0] ?? sel; change(n); }
+  } else if (d.preset) { const n = initial(b.id, d.preset); sel = Object.keys(n.cfg)[0] ?? sel; change(n); if (joins) flashPins(); }
   else if (d.set === 'mode') change({ ...s, cfg: { ...s.cfg, [sel]: configure(d.v, pins[sel]) } });
   else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
+  else if (btn.id === 'showpins') flashPins();
   else if (btn.id === 'detect') openFinder();
   else if (btn.id === 'pickport') detect();
   else if (btn.id === 'hideplugged') plugged();

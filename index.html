@@ -32,6 +32,7 @@
 <main>
   <section id="bench" aria-label="Board">
     <div id="groups" class="chips" role="group" aria-label="Highlight pins"></div>
+    <p id="join" class="note" hidden></p>
     <div id="rig">
       <svg id="wires" aria-hidden="true"></svg>
       <div id="left" class="pins"></div>
@@ -51,6 +52,7 @@
     <fieldset><legend>Add to this setup</legend><div class="chips"><button id="wifi" aria-pressed="false">Scan Wi-Fi signal strength</button><button id="ble" aria-pressed="false">Scan for Bluetooth devices</button></div></fieldset>
     <p class="note" id="noble" hidden>This chip has no Bluetooth, so there is no Bluetooth scan for it.</p>
     <div id="warn"></div>
+    <button id="showpins" hidden>Show the pins to connect</button>
     <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button></div>
   </div>
   <div>

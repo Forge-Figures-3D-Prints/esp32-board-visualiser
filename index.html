@@ -50,18 +50,20 @@
 <section id="project">
   <div>
     <h2>Your setup</h2>
+    <button id="parts">Choose parts to connect</button>
     <div id="presets" role="group" aria-label="Load an example"></div>
     <ul id="used"></ul>
     <fieldset><legend>Add to this setup</legend><div class="chips"><button id="wifi" aria-pressed="false">Scan Wi-Fi signal strength</button><button id="ble" aria-pressed="false">Scan for Bluetooth devices</button></div></fieldset>
     <p class="note" id="noble" hidden>This chip has no Bluetooth, so there is no Bluetooth scan for it.</p>
     <div id="warn"></div>
     <button id="showpins" hidden>Show the pins to connect</button>
-    <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button><button id="share">Copy link to this setup</button><button id="print">Print pinout card</button></div>
+    <div class="chips"><button id="undo">Undo</button><button id="clear">Clear all pins</button><button id="share">Copy link to this setup</button><button id="move">Move to another board</button><button id="print">Print pinout card</button></div>
     <p class="small" id="sharestate" role="status"></p>
   </div>
   <div>
-    <div class="row"><h2>Arduino sketch</h2><div class="chips"><button id="copy">Copy</button><button id="flash">Flash to my board</button><button id="monopen">Serial monitor</button></div></div>
+    <div class="row"><h2 id="codetitle">Arduino sketch</h2><div class="chips"><button id="esphome" aria-pressed="false">Show as ESPHome</button><button id="copy">Copy</button><button id="flash">Flash to my board</button><button id="monopen">Serial monitor</button></div></div>
     <pre tabindex="0"><code id="code"></code></pre>
+    <p class="small" id="libs" hidden></p>
     <p class="small" id="howto"></p>
   </div>
 </section>
@@ -72,6 +74,20 @@
   <div id="i2c" hidden></div>
   <div id="charts"></div>
   <pre id="monout" tabindex="0"></pre>
+</section>
+<section id="battery" aria-labelledby="batterytitle">
+  <h2 id="batterytitle">Battery life estimate</h2>
+  <p>For a board that sleeps most of the time and wakes up to do its job. The sketches on this page don’t sleep, so for those, look at the “always awake” figure.</p>
+  <div id="batterygrid">
+    <form id="cell">
+      <div class="field"><label for="mah">Battery (mAh)</label><input id="mah" type="number" min="1" max="100000" value="2000"><span class="small">A full-size 18650 cell is usually 2,000 to 3,500.</span></div>
+      <div class="field"><label for="ma">Awake current (mA)</label><input id="ma" type="number" min="0.1" max="3000" step="any"><span class="small" id="mahint"></span></div>
+      <div class="field"><label for="secs">Awake for (seconds)</label><input id="secs" type="number" min="0.1" max="86400" step="any" value="10"></div>
+      <div class="field"><label for="mins">Wakes every (minutes)</label><input id="mins" type="number" min="0.1" max="44640" step="any" value="15"></div>
+      <div class="field wide"><label for="ua">Asleep current (µA)</label><input id="ua" type="number" min="0" max="1000000" step="any"><span class="small" id="uahint"></span></div>
+    </form>
+    <div id="lasts" role="status"></div>
+  </div>
 </section>
 <section id="about" aria-labelledby="abouttitle">
   <h2 id="abouttitle" tabindex="-1"></h2>
@@ -103,6 +119,19 @@
   <div id="flashing" role="status"></div>
   <progress id="flashbar" max="1" value="0" hidden></progress>
   <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="closeflasher">Close</button></div>
+</dialog>
+<dialog id="chooser" aria-labelledby="choosertitle">
+  <h2 id="choosertitle">Choose parts to connect</h2>
+  <p>Pick what you have. This finds good pins for each part, shows the wiring and writes the sketch.</p>
+  <ul id="catalogue"></ul>
+  <div id="planned" role="status"></div>
+  <div class="chips"><button id="useparts">Use this setup</button><button id="closechooser">Cancel</button></div>
+</dialog>
+<dialog id="mover" aria-labelledby="movertitle">
+  <h2 id="movertitle">Move to another board</h2>
+  <div class="field"><label for="moveto">Which board?</label><select id="moveto"></select></div>
+  <div id="moved" role="status"></div>
+  <div class="chips"><button id="domove">Move it</button><button id="closemover">Cancel</button></div>
 </dialog>
 <section id="card" aria-hidden="true"></section>
 <script type="module" src="/src/app.js"></script>

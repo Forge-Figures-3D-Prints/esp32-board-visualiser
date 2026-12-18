@@ -1,0 +1,71 @@
+// The same setup as an ESPHome file, for people who use Home Assistant.
+import { BOARDS } from './boards.js';
+import { COLORS } from './sim.js';
+import { PARTS, partsOf } from './parts.js';
+
+const q = t => JSON.stringify(t); // a JSON string is also a quoted YAML one
+const pct = v => `${v}%`;
+
+export function esphome(s) {
+  const b = BOARDS[s.board], out = {}, top = [], notes = [], { I2C, SPI, UART } = b.bus;
+  const add = (section, ...lines) => (out[section] ??= []).push(lines.map((l, i) => `  ${i ? '  ' : '- '}${l}`).join('\n'));
+  const pins = Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off'), inBus = g => g !== undefined && s.cfg[g]?.mode === 'bus';
+  const i2c = I2C && inBus(I2C.SDA) && inBus(I2C.SCL);
+  const counts = {}, used = new Set();
+  // Home Assistant needs every name to be different.
+  const naming = (c, g, kind) => { let n = c.label ?? kind; if (used.has(n)) n = `${n} (GPIO${g})`; used.add(n); return n; };
+  for (const [g, c] of pins) {
+    const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = !!l && !l.rgb && !l.on;
+    const name = naming(c, g, part && c.mode !== 'bus' ? part.name : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
+    if (c.mode === 'output') {
+      const on = c.blink ? false : low ? !c.value : !!c.value;
+      add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`);
+      if (c.blink && (!c.part || c.part === 'led')) add('interval', `interval: ${c.blink}ms`, 'then:', `  - switch.toggle: pin${g}`);
+    }
+    if (c.mode === 'input' && c.part === 'dht22') add('sensor', 'platform: dht', 'model: DHT22', `pin: GPIO${g}`, 'update_interval: 30s', 'temperature:', `  name: ${q(`${name} temperature`)}`, 'humidity:', `  name: ${q(`${name} humidity`)}`);
+    else if (c.mode === 'input') add('binary_sensor', 'platform: gpio', `name: ${q(name)}`, ...(c.part === 'pir' ? ['device_class: motion'] : []), 'pin:', `  number: GPIO${g}`, '  mode:', '    input: true',
+      ...(c.pull === 'none' ? [] : [`    pull${c.pull}: true`]), ...(c.pull === 'up' ? ['  inverted: true  # on when the pin is connected to GND'] : []));
+    if (c.mode === 'pwm') {
+      add('output', 'platform: ledc', `id: pwm${g}`, `pin: GPIO${g}`, `frequency: ${c.freq}Hz`, ...(low ? ['inverted: true'] : []));
+      if (c.freq === 50) {
+        add('servo', `id: servo${g}`, `output: pwm${g}`);
+        add('number', 'platform: template', `name: ${q(name)}`, 'min_value: -100', 'max_value: 100', 'step: 5', 'initial_value: 0', 'optimistic: true', 'set_action:', '  - servo.write:', `      id: servo${g}`, `      level: !lambda "return x / 100.0;"`);
+      } else add('light', 'platform: monochromatic', `name: ${q(name)}`, `output: pwm${g}`, 'gamma_correct: 1.0', `restore_mode: ${c.duty ? 'RESTORE_DEFAULT_ON' : 'RESTORE_DEFAULT_OFF'}`, 'initial_state:', `  brightness: ${pct(low ? 100 - c.duty : c.duty)}`);
+    }
+    if (c.mode === 'analog') add('sensor', 'platform: adc', `name: ${q(name)}`, `pin: GPIO${g}`, 'attenuation: 12db', 'update_interval: 5s');
+    if (c.mode === 'rgb') {
+      const [r, gr, bl] = COLORS[c.color].map(v => v ? '100%' : '0%');
+      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', 'channel_colors: GRB', `restore_mode: ${c.color === 'off' || c.blink ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
+        ...(c.color === 'off' ? [] : ['initial_state:', '  color_mode: rgb', `  red: ${r}`, `  green: ${gr}`, `  blue: ${bl}`]));
+      if (c.blink) add('interval', `interval: ${c.blink}ms`, 'then:', `  - light.toggle: pixel${g}`);
+    }
+  }
+  if (i2c) {
+    top.push(['i2c:', `  sda: GPIO${I2C.SDA}`, `  scl: GPIO${I2C.SCL}`, '  scan: true  # lists what it finds in the log']);
+    const on = partsOf(s.cfg[I2C.SDA]);
+    if (on.includes('veml7700')) add('sensor', 'platform: veml7700', 'address: 0x10', 'update_interval: 10s', 'ambient_light:', `  name: "Light level"`);
+    if (on.includes('bme280')) add('sensor', 'platform: bme280_i2c', 'address: 0x76  # or 0x77', 'update_interval: 30s', 'temperature:', '  name: "BME280 temperature"', 'humidity:', '  name: "BME280 humidity"', 'pressure:', '  name: "BME280 pressure"');
+    if (on.includes('oled')) {
+      add('font', 'file: "gfonts://Roboto"', 'id: screen_font', 'size: 18');
+      add('display', 'platform: ssd1306_i2c', 'model: "SSD1306 128x64"', 'address: 0x3C', 'lambda: |-', '  it.print(0, 0, id(screen_font), "It works!");', '  it.printf(0, 24, id(screen_font), "Up %u s", (unsigned) (millis() / 1000));');
+    }
+  }
+  if (SPI && inBus(SPI.SCK) && (inBus(SPI.MOSI) || inBus(SPI.MISO))) {
+    top.push(['spi:', `  clk_pin: GPIO${SPI.SCK}`, ...(inBus(SPI.MOSI) ? [`  mosi_pin: GPIO${SPI.MOSI}`] : []), ...(inBus(SPI.MISO) ? [`  miso_pin: GPIO${SPI.MISO}`] : [])]);
+    notes.push(`Add your display or other SPI part yourself${inBus(SPI.SS) ? `, with cs_pin: GPIO${SPI.SS}` : ''}.`);
+  }
+  if (UART && (inBus(UART.RX) || inBus(UART.TX))) top.push(['uart:', ...(inBus(UART.TX) ? [`  tx_pin: GPIO${UART.TX}`] : []), ...(inBus(UART.RX) ? [`  rx_pin: GPIO${UART.RX}`] : []), '  baud_rate: 115200']);
+  if (s.wifi) add('sensor', 'platform: wifi_signal  # its own connection: ESPHome doesn’t list other networks', 'name: "Wi-Fi signal"', 'update_interval: 30s');
+  if (s.ble && b.c.ble) top.push(['esp32_ble_tracker:  # listens for Bluetooth devices. Add a sensor for each one you want to follow']);
+  const blocks = [
+    ['esphome:', `  name: ${s.board}`, `  friendly_name: ${q(b.name)}`],
+    ['esp32:', `  variant: ${b.chip.toLowerCase().replace('-', '')}`],
+    // Boards that log through a serial chip: the newer chips would otherwise use their own USB.
+    ['logger:', ...(b.console && b.chip !== 'ESP32' ? ['  hardware_uart: UART0'] : [])],
+    ['api:'], ['ota:', '  - platform: esphome'],
+    ['wifi:', '  ssid: !secret wifi_ssid', '  password: !secret wifi_password'],
+    ...top, ...Object.entries(out).map(([k, v]) => [`${k}:`, ...v]),
+  ];
+  return `${notes.map(n => `# ${n}\n`).join('')}${blocks.map(x => x.join('\n')).join('\n\n')}\n`;
+}
+export const esphomeHowto = id => `Paste this into a new device in ESPHome, or save it as ${id}.yaml. It reads your Wi-Fi name and password from wifi_ssid and wifi_password in ESPHome’s secrets file. From then on you control the pins from Home Assistant.`;

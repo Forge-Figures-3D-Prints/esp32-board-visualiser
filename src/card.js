@@ -16,7 +16,7 @@ export function cardSvg(b, s, use) {
     const p = b.pins[id], at = pad(b, k, i), dir = k === 'left' ? -1 : 1, y = mid + (i - (n - 1) / 2) * step;
     // Inner pads step down between the outer ones, then every wire runs to the edge before it fans out, so none cross.
     const skip = at.inner ? 12.7 : 0, x1 = at.x + dir * skip, y1 = at.y + skip, edge = dir < 0 ? -3 : w + 3, x2 = dir < 0 ? -gutter : w + gutter;
-    const name = p.label ?? (p.power ? id : `IO${id}`), to = joins.find(j => j.slot === `${k}-${i}`)?.to;
+    const name = p.label ?? (p.power ? id : `IO${id}`), join = joins.find(j => j.slot === `${k}-${i}`), to = join?.wires > 1 ? join.brief : join?.to;
     const used = (s.cfg[id]?.mode ?? 'off') !== 'off', c = s.cfg[id] ?? {};
     const says = [c.label, used && !to ? `${use(id)}${!c.label && level(s, id).text && c.mode !== 'bus' ? `, ${level(s, id).text}` : ''}` : '', to && `→ ${to}`].filter(Boolean).join(' · ');
     const a = dir < 0 ? 'end' : 'start', tx = x2 + dir * 22;

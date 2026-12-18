@@ -29,7 +29,11 @@ These work anywhere, with no board:
 
 - Any pin in use can be given a name, such as “Door sensor”. Names never go into the sketch, so a named example can still be flashed.
 - “Copy link to this setup” puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it.
-- “Print pinout card” prints one A4 page with every pin labelled, what each is used for, and the wiring notes. Choose “Save as PDF” in the print window for a file.
+- “Choose parts to connect” picks good pins for a list of parts (LEDs, relays, a DHT22, an OLED display and so on), shows the wiring and writes the sketch. Parts and their wiring notes live in `src/parts.js`. Some sketches need an Arduino library, and the page says which.
+- “Move to another board” carries a setup over, finding each pin's nearest match, and lists what changes and what that board can't do before anything moves.
+- “Show as ESPHome” gives the same setup as an ESPHome file for Home Assistant. Wi-Fi details stay in ESPHome's own secrets file.
+- The battery life estimate starts from each board's published sleep current where there is one (`src/battery.js`). For the rest it only knows the chip's own figure, so it says “at best”.
+- “Print pinout card” prints one A4 page (two for a long list of parts) with every pin labelled, what each is used for, and the wiring notes. Choose “Save as PDF” in the print window for a file.
 
 The sun/moon button in the header switches between light and dark. With no choice saved (`localStorage.theme`) the page follows the computer's setting; `src/theme.js` applies a saved choice before the page draws, as its own file because the CSP allows no inline scripts.
 
@@ -72,6 +76,10 @@ npm test
 - `scripts/firmware.js`: compiles the examples into `firmware/`
 - `src/plot.js` and `src/charts.js`: find the numbers in what a board prints, and chart them
 - `src/i2c.js`: what an I2C address probably is
+- `src/parts.js`: the parts people can connect, with wiring and the pin setup for each
+- `src/pick.js`: chooses pins for parts, and for a setup moving to another board
+- `src/esphome.js`: the setup as an ESPHome file
+- `src/battery.js`: the battery life sums
 - `src/share.js`: a setup as a link, and back
 - `src/card.js`: the printed pinout card
 - `src/draw.js`: the board drawing

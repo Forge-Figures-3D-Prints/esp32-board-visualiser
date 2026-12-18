@@ -1,0 +1,36 @@
+// The parts this page knows how to connect. Each one takes a pin set up as `cfg`,
+// with the part's key in cfg.part. I2C parts share the bus, so they are listed
+// together on the SDA pin: 'oled,bme280'.
+// wires: [header pin, the pin on the part]. 'pin' is the signal pin, '5V' is
+// whatever this board calls its 5 V pin.
+const I2C = [['3V3', 'VCC'], ['GND', 'GND'], ['SDA', 'SDA'], ['SCL', 'SCL']];
+export const PARTS = {
+  led: { name: 'LED', about: 'A light you add yourself', max: 4, cfg: { mode: 'output', value: 1, blink: 500 }, wires: [['pin', '+'], ['GND', '−']],
+    note: 'LED: put a 220 to 330 Ω resistor between {pin} and the LED’s long leg (+). The short leg (−) goes to GND.' },
+  button: { name: 'Button', about: 'A push button or a reed switch', max: 4, cfg: { mode: 'input', pull: 'up', ext: 'open' }, wires: [['pin', 'leg 1'], ['GND', 'leg 2']],
+    note: 'Button: connect one leg to {pin} and the other to GND. The pin reads 1 until it’s pressed, then 0.' },
+  relay: { name: 'Relay', about: 'Switches something bigger on and off', max: 4, cfg: { mode: 'output', value: 0 }, wires: [['5V', 'VCC'], ['GND', 'GND'], ['pin', 'IN']],
+    note: 'Relay module: connect VCC to {5V}, GND to GND and IN to {pin}. Many modules switch on when IN is low, so if yours is on at the start, change Level to High. Some 5 V modules don’t switch from a 3.3 V signal: look for one that says it does. Leave mains wiring to an electrician.' },
+  d4184: { name: 'D4184 module', about: 'A MOSFET that switches DC loads, such as LED strips', max: 2, cfg: { mode: 'output', value: 0, blink: 2000 }, wires: [['pin', 'PWM'], ['GND', 'GND']] },
+  servo: { name: 'Servo', about: 'A small hobby servo, such as the SG90', max: 4, cfg: { mode: 'pwm', duty: 8, freq: 50 }, wires: [['5V', 'red'], ['GND', 'brown'], ['pin', 'orange']],
+    note: 'Servo: connect the red wire to {5V}, brown or black to GND, and orange or yellow to {pin}. 8% duty holds it near the middle; most move between about 5% and 10%. For more than one small servo, or a bigger one, use a separate 5 V supply and join its ground to the board’s GND.' },
+  pot: { name: 'Dial', about: 'A potentiometer, 10 kΩ', max: 4, cfg: { mode: 'analog', mv: 1650 }, wires: [['3V3', 'end 1'], ['GND', 'end 2'], ['pin', 'middle']],
+    note: 'Dial: connect the two outer legs to 3V3 and GND, and the middle one to {pin}. Never use 5 V here.' },
+  pir: { name: 'Motion sensor', about: 'A PIR sensor, such as the HC-SR501', max: 2, cfg: { mode: 'input', pull: 'none', ext: 'low' }, wires: [['5V', 'VCC'], ['GND', 'GND'], ['pin', 'OUT']],
+    note: 'Motion sensor: connect VCC to {5V}, GND to GND and OUT to {pin}. An HC-SR501 runs on 5 V but its OUT is 3.3 V, so it’s safe for the board. Check that on other models. It needs about a minute to settle.' },
+  dht22: { name: 'DHT22', about: 'Temperature and humidity', max: 2, cfg: { mode: 'input', pull: 'up', ext: 'open' }, wires: [['3V3', '+'], ['GND', '−'], ['pin', 'DATA']], library: 'DHT sensor library, by Adafruit',
+    note: 'DHT22: connect + (or VCC) to 3V3, − to GND and DATA (or OUT) to {pin}. A bare sensor without a circuit board also needs a 10 kΩ resistor from DATA to 3V3.' },
+  oled: { name: 'OLED display', about: '0.96 inch, 128 × 64, SSD1306, I2C', max: 1, i2c: true, wires: I2C, library: 'Adafruit SSD1306',
+    note: 'OLED display: connect VCC to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. Check the order of the pins on yours, since some swap VCC and GND. If it stays blank, it may be an SH1106, which needs a different library.' },
+  bme280: { name: 'BME280', about: 'Temperature, humidity and air pressure, I2C', max: 1, i2c: true, wires: [['3V3', 'VIN'], ...I2C.slice(1)], library: 'Adafruit BME280 Library',
+    note: 'BME280: connect VIN (or VCC) to 3V3, GND to GND, SDA to {SDA} and SCL to {SCL}. Many cheap ones are really a BMP280, which has no humidity sensor and won’t be found by this sketch.' },
+  veml7700: { name: 'VEML7700', about: 'Light level in lux, I2C', max: 1, i2c: true, wires: [['3V3', 'VIN'], ...I2C.slice(1)] },
+};
+export const partsOf = c => c?.part ? c.part.split(',') : [];
+
+// The parts in `raw` that make sense on this pin, or undefined.
+export function cleanParts(raw, mode, p) {
+  if (typeof raw !== 'string') return undefined;
+  const ok = [...new Set(raw.split(','))].filter(k => Object.hasOwn(PARTS, k) && (PARTS[k].i2c ? mode === 'bus' && p.bus?.join() === 'I2C,SDA' : PARTS[k].cfg.mode === mode));
+  return (mode === 'bus' ? ok : ok.slice(0, 1)).join() || undefined;
+}

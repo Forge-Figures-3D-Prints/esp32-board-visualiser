@@ -1,4 +1,5 @@
 import { BOARDS, DEFAULT } from './boards.js';
+import { PARTS, partsOf, cleanParts } from './parts.js';
 
 export const FREQS = { 50: 14, 1000: 12, 5000: 12, 20000: 10 }; // Hz -> duty bits
 export const DEFAULTS = {
@@ -16,10 +17,8 @@ export const DEFAULTS = {
 export const BLINKS = [[2000, 'Every 2 seconds'], [500, 'Slow'], [125, 'Fast']];
 const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'off' && BLINKS.some(([ms]) => ms === c.blink);
 
-// A pin set up by the D4184 example has a MOSFET module on it (part: 'd4184'),
-// so its sketch reports each switch and the page says how to wire it.
-// The VEML7700 example marks the SDA pin the same way.
-const PARTS = { d4184: 'output', veml7700: 'bus' }; // part -> the mode it needs
+// A pin can have a part from src/parts.js on it (part: 'd4184'), so the page says
+// how to wire it. The sketch for a D4184 also reports each switch.
 const switches = c => c.part === 'd4184' && blinks(c);
 
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
@@ -107,30 +106,50 @@ export function reset(s) {
 const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
 const inBus = (s, g) => cfgOf(s, g).mode === 'bus';
 
-// Which header pins to wire to an example's part, and what each goes to. Boards
+// Each part in a setup, as [signal GPIO, part]. Only pins on the header can be wired.
+const fitted = s => {
+  const b = boardOf(s), header = [...b.left, ...b.right];
+  return list(s).filter(([g]) => header.includes(String(g))).flatMap(([g, c]) => partsOf(c).map(k => [g, k]));
+};
+const FIVE = ['5V', 'VIN', 'VBUS'];
+// The header pin a part's wire goes to on this board.
+const target = (b, g, to) => to === 'pin' ? g : to === '5V' ? FIVE.find(v => b.pins[v]) : b.bus.I2C?.[to] ?? to;
+
+// Which header pins to wire to the parts in a setup, and what each goes to. Boards
 // can have several GND or 3V3 pins, so this picks the nearest to the signal pin.
+// With several parts, `list` has each one's own wires, and `brief` is what fits on the pin.
 export function connections(s) {
-  const b = boardOf(s), found = list(s).find(([, c]) => c.part);
-  if (!found) return null;
-  const [g, { part }] = found;
-  const slots = ['left', 'right'].flatMap(side => b[side].map((id, i) => ({ id, side, i })));
-  const signal = slots.find(p => p.id === String(g));
-  const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
-  const [name, wires] = part === 'd4184' ? ['D4184 module', [[g, 'PWM'], ['GND', 'GND']]]
-    : ['VEML7700', [['3V3', 'VIN'], ['GND', 'GND'], [g, 'SDA'], [b.bus.I2C.SCL, 'SCL']]];
-  return { part: name, pins: wires.map(([id, to]) => {
-    const p = slots.filter(x => x.id === String(id)).sort((x, y) => far(x) - far(y))[0];
-    return { id: p.id, to, slot: `${p.side}-${p.i}` };
-  }) };
+  const b = boardOf(s), found = fitted(s);
+  if (!found.length) return null;
+  const slots = ['left', 'right'].flatMap(side => b[side].map((id, i) => ({ id, side, i }))), seen = {};
+  const parts = found.map(([g, k]) => {
+    const signal = slots.find(p => p.id === String(g)), many = found.filter(f => f[1] === k).length > 1;
+    const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
+    const no = many ? ` ${seen[k] = (seen[k] ?? 0) + 1}` : '';
+    return { name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, pins: PARTS[k].wires.map(([pin, to]) => {
+      const p = slots.filter(x => x.id === String(target(b, g, pin))).sort((x, y) => far(x) - far(y))[0];
+      return { id: p.id, to, slot: `${p.side}-${p.i}` };
+    }) };
+  });
+  if (parts.length === 1) return { part: parts[0].name, pins: parts[0].pins };
+  const pins = [];
+  for (const { short, pins: own } of parts) for (const { id, to, slot } of own) {
+    const at = pins.find(p => p.slot === slot);
+    if (at) { at.to += `, ${short} ${to}`; at.brief = `${++at.wires} parts`; } else pins.push({ id, to: `${short} ${to}`, brief: short, slot, wires: 1 });
+  }
+  return { part: 'parts', pins, list: parts };
 }
 
-// How to wire the part an example is for, shown with the setup.
-export const wiring = s => list(s).flatMap(([g, c]) => c.part === 'veml7700' ? [
+// How to wire the parts in a setup, shown with it.
+export const wiring = s => fitted(s).flatMap(([g, k]) => k === 'veml7700' ? [
   [g, `VEML7700 light sensor: connect VIN (or VCC) to 3V3, GND to GND, GPIO${g} to SDA and GPIO${boardOf(s).bus.I2C.SCL} to SCL. Most VEML7700 boards already have the pull-up resistors.`],
-] : c.part === 'd4184' ? [
+] : k === 'd4184' ? [
   [g, `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`],
   [g, 'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.'],
-] : []);
+] : [[g, PARTS[k].note.replace(/\{(\w+)\}/g, (_, to) => { const id = target(boardOf(s), g, to); return Number.isInteger(+id) ? `GPIO${id}` : id; })]]);
+
+// Arduino libraries the sketch needs, by their names in the Library Manager.
+export const libraries = s => [...new Set(list(s).flatMap(([, c]) => partsOf(c)).map(k => PARTS[k].library).filter(Boolean))];
 
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
@@ -169,8 +188,16 @@ export function sketch(s) {
   }
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) setup.push(`Serial1.begin(115200, SERIAL_8N1, ${use(UART.RX)}, ${use(UART.TX)});  // RX, TX`);
   const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
+  const dht = [];
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
+    if (c.part === 'dht22') {
+      if (!dht.length) top.push('#include <DHT.h>');
+      vars.push(`DHT dht${g}(${g}, DHT22);`);
+      setup.push(`dht${g}.begin();`);
+      dht.push(`readDHT(dht${g}, ${g});`);
+      continue;
+    }
     const name = l && (l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : l.rgb ? 'onboard RGB LED' : 'onboard LED');
     // A load starts off, and each switch is printed so it can be checked against the module.
     if (switches(c)) {
@@ -264,7 +291,53 @@ void checkBluetooth() {
     loop.push('checkBluetooth();  // lists nearby Bluetooth devices every 10 seconds');
   }
   if (reads.length) jobs.push([500, 'printed', reads]);
-  if (i2c && cfgOf(s, I2C.SDA).part === 'veml7700') {
+  if (dht.length) {
+    fns.push(`// Prints the temperature and humidity from a DHT22.
+void readDHT(DHT &sensor, int pin) {
+  float humidity = sensor.readHumidity(), temperature = sensor.readTemperature();
+  if (isnan(humidity) || isnan(temperature)) Serial.printf("No answer from the DHT22 on GPIO%d. Check the wiring.\\n", pin);
+  else Serial.printf("DHT22 temperature (GPIO%d): %.1f C, humidity (GPIO%d): %.0f %%\\n", pin, temperature, pin, humidity);
+}`);
+    jobs.push([2500, 'sensed', dht]);
+  }
+  const onBus = i2c ? partsOf(cfgOf(s, I2C.SDA)) : [];
+  if (onBus.includes('bme280')) {
+    top.push('#include <Adafruit_BME280.h>');
+    vars.push('Adafruit_BME280 climate;', 'bool climateReady = false;');
+    fns.push(`// Prints the temperature, humidity and air pressure from a BME280.
+// If the sensor is missing or comes loose, it keeps looking for it.
+void readClimate() {
+  if (!climateReady) climateReady = climate.begin(0x76) || climate.begin(0x77);
+  float temperature = climateReady ? climate.readTemperature() : NAN;
+  if (isnan(temperature)) {
+    climateReady = false;
+    Serial.println("No BME280 found at 0x76 or 0x77. Check the wiring.");
+    return;
+  }
+  Serial.printf("BME280 temperature: %.1f C, humidity: %.0f %%, pressure: %.0f hPa\\n", temperature, climate.readHumidity(), climate.readPressure() / 100);
+}`);
+    jobs.push([2000, 'climateRead', ['readClimate();']]);
+  }
+  if (onBus.includes('oled')) {
+    top.push('#include <Adafruit_SSD1306.h>');
+    vars.push('Adafruit_SSD1306 display(128, 64, &Wire, -1);', 'bool displayReady = false;');
+    setup.push('Wire.beginTransmission(0x3C);  // is there a display?', 'displayReady = Wire.endTransmission() == 0 && display.begin(SSD1306_SWITCHCAPVCC, 0x3C);', 'Serial.println(displayReady ? "OLED display ready." : "No OLED display found at 0x3C. Check the wiring.");');
+    fns.push(`// Shows a message and how long the board has been running.
+void drawDisplay() {
+  if (!displayReady) return;
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(2);
+  display.setCursor(0, 0);
+  display.println("It works!");
+  display.setTextSize(1);
+  display.setCursor(0, 32);
+  display.printf("Up for %lu s", millis() / 1000);
+  display.display();
+}`);
+    jobs.push([1000, 'drawn', ['drawDisplay();']]);
+  }
+  if (onBus.includes('veml7700')) {
     vars.push('bool lightReady = false;');
     fns.push(`// Prints the light level in lux from a VEML7700, without needing a library.
 // If the sensor is missing or comes loose, it keeps looking for it.
@@ -294,7 +367,8 @@ void readLight() {
   Serial.printf("Light: %.1f lux (%s)\\n", lux, light);
 }`);
     jobs.push([1000, 'measured', ['readLight();']]);
-  } else if (i2c) {
+  }
+  if (i2c && !onBus.length) {
     fns.push(`// Lists every device that answers on the I2C bus.
 void scanI2C() {
   Serial.println("Scanning I2C (SDA GPIO${I2C.SDA}, SCL GPIO${I2C.SCL})...");
@@ -344,7 +418,8 @@ export function restore(raw, board = DEFAULT) {
     const d = configure(c.mode, pins[g]);
     for (const k in d) if (k !== 'mode' && ok[k](c[k]) && !(k === 'pull' && pins[g].inputOnly)) d[k] = c[k];
     if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
-    if (Object.hasOwn(PARTS, c.part) && PARTS[c.part] === c.mode) d.part = c.part;
+    const part = cleanParts(c.part, c.mode, pins[g]);
+    if (part) d.part = part;
     if (c.mode !== 'off' && cleanLabel(c.label)) d.label = cleanLabel(c.label);
     out.cfg[g] = d;
   }

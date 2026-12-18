@@ -119,3 +119,15 @@ input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-s
 #card .pinout>path{fill:none;stroke:#aaa;stroke-width:1}#card .pinout>path.on{stroke:#1a3fe0;stroke-width:2.2}#card .mini text{font:600 6.5px Inter,system-ui,sans-serif;fill:#f3f3f0;text-anchor:middle}
 #card .keys{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:1mm 5mm;font-size:8.5pt}#card .keys li::before{content:"";display:inline-block;width:3mm;height:3mm;border:1px solid #777;border-radius:2px;background:var(--pin);margin-right:1.5mm;vertical-align:-.4mm}}
 @media(max-width:600px){#shared{flex-wrap:wrap}}
+
+/* Parts, moving boards and battery life. */
+#parts{justify-self:start;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#join span{display:block}#join span+span{margin-top:6px}
+#chooser,#mover{width:min(600px,calc(100vw - 32px))}#useparts,#domove{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#catalogue{list-style:none;margin:0;padding:0;max-height:min(46vh,420px);overflow-y:auto;border-block:1px solid var(--line)}#catalogue li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0}#catalogue li+li{border-top:1px solid var(--line)}#catalogue li>div:first-child{display:grid}
+.count{display:flex;align-items:center;gap:6px;flex:none}.count button{width:44px;padding:0;font-size:20px}.count output{min-width:1.6em;text-align:center}
+#planned ul,#moved ul{margin:0;padding-left:1.1em;display:grid;gap:6px}#planned,#moved{display:grid;gap:10px}#moved{max-height:46vh;overflow-y:auto}#moved .small{display:block;opacity:.8}select{width:100%}select option{background:var(--paper);color:var(--ink)}
+#battery{background:var(--paper);border-radius:4px;padding:28px;display:grid;gap:16px}#batterygrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px 40px;align-items:start}
+#cell{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}#cell .wide{grid-column:span 2}#cell .field{align-content:start}#cell .small{opacity:.8}#cell label{margin:0}#lasts{display:grid;gap:12px}.big{font:700 30px/1.15 Syne,system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:lining-nums}
+@container content (max-width:700px){#batterygrid,#cell{grid-template-columns:minmax(0,1fr)}#cell .wide{grid-column:auto}}
+@media(max-width:600px){#battery{padding:18px}dialog{padding:20px}}

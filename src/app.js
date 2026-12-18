@@ -5,13 +5,17 @@ import { FILTERS, matches, readBoard, via } from './detect.js';
 import { exampleFor, imageKey } from './firmware.js';
 import { flashBoard } from './flash.js';
 import { monitor } from './monitor.js';
-import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, connections, sketch, restore, cleanLabel, LABEL } from './sim.js';
+import { FREQS, COLORS, BLINKS, blinking, presets, PRESET_GROUPS, modesFor, configure, initial, level, led, reset, warnings, wiring, connections, libraries, sketch, restore, cleanLabel, LABEL } from './sim.js';
 import { boardSvg, padAt, rows } from './draw.js';
 import { toHash, fromHash, isShared } from './share.js';
 import { plot } from './plot.js';
 import { charts } from './charts.js';
 import { hex, likely, scanReader } from './i2c.js';
 import { cardHtml } from './card.js';
+import { PARTS, partsOf } from './parts.js';
+import { planParts, moveSetup } from './pick.js';
+import { esphome, esphomeHowto } from './esphome.js';
+import { asleep, awake, life, duration } from './battery.js';
 
 const $ = id => document.getElementById(id);
 // The SuperMini keeps the key it had when it was the only board, so saved setups survive.
@@ -40,13 +44,13 @@ const pinButton = (id, slot) => {
   const join = joins?.pins.find(j => j.slot === slot);
   const p = pins[id], l = level(s, id), dim = group && !GROUPS[group][1](p);
   const shown = p.label ?? (p.power ? id : `IO${id}`);
-  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${join ? ' join' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}${join ? `, connect to ${join.to} on the ${joins.part}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${join ? `→ ${join.to}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
+  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${join ? ' join' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" ${press(sel === id)} aria-label="${p.name}${p.label ? ` (${p.label})` : ''}${l.text ? `, ${l.text}` : ''}${join ? `, connect to ${join.to}${joins.list ? '' : ` on the ${joins.part}`}` : ''}"><b>${shown}</b><i>${role(p)}</i><span>${join ? `→ ${join.brief ?? join.to}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text}</span></button>`;
 };
 function drawPins() {
   joins = connections(s);
   $('join').hidden = !joins;
   $('rig').classList.toggle('joined', !!joins);
-  if (joins) $('join').innerHTML = `<b>Connect to the ${joins.part}:</b> ${joins.pins.map(j => `${pins[j.id].name} → ${j.to}`).join(', ')}`;
+  if (joins) $('join').innerHTML = (joins.list ? '<span><b>Connect these parts</b></span>' : '') + (joins.list ?? [{ name: `Connect to the ${joins.part}`, pins: joins.pins }]).map(x => `<span><b>${x.name}:</b> ${x.pins.map(j => `${pins[j.id].name} → ${j.to}`).join(', ')}</span>`).join('');
   const focus = document.activeElement?.dataset?.slot;
   for (const k of ['left', 'right', 'extra']) $(k).innerHTML = b[k].map((id, i) => pinButton(id, `${k}-${i}`)).join('');
   $('extras').hidden = !b.extra.length;
@@ -157,9 +161,99 @@ function drawProject() {
   const w = [...wiring(s), ...warnings(s)];
   $('warn').innerHTML = w.map(([, t]) => `<p class="note">${t}</p>`).join('');
   $('pinwarn').innerHTML = w.filter(([g]) => String(g) === sel).map(([, t]) => `<p class="note">${t}</p>`).join('');
-  $('code').textContent = sketch(s);
+  $('code').textContent = code();
+  const libs = yaml ? [] : libraries(s);
+  $('libs').hidden = !libs.length;
+  $('libs').textContent = libs.length ? `Install ${libs.length === 1 ? 'this' : 'these'} first, from the Arduino IDE’s Library Manager: ${libs.join('; ')}. Say yes if it offers to install others too.` : '';
+  drawBattery();
   $('showpins').hidden = !joins;
   $('undo').disabled = !past.length;
+}
+
+// The code shown: the Arduino sketch, or the same setup for ESPHome.
+let yaml = false;
+const code = () => yaml ? esphome(s) : sketch(s);
+function showCode() {
+  $('codetitle').textContent = yaml ? 'ESPHome' : 'Arduino sketch';
+  $('esphome').setAttribute('aria-pressed', yaml);
+  $('howto').textContent = yaml ? esphomeHowto(b.id) : howto(b.id);
+}
+
+// Battery life. The two currents follow the board and setup until someone types their own.
+let batteryFor = '';
+function drawBattery() {
+  const z = asleep(b), w = !!(s.wifi || s.ble), now = `${b.id} ${w}`;
+  if (batteryFor !== now) {
+    if (!batteryFor.startsWith(`${b.id} `)) $('ua').value = z.ua;
+    $('ma').value = awake(w);
+    batteryFor = now;
+  }
+  $('mahint').textContent = `Our rough starting point: ${awake(true)} with Wi-Fi or Bluetooth on, ${awake(false)} without. Add what your parts use.`;
+  $('uahint').textContent = z.of === 'board' ? (b.id === 'esp32-devkit-v1' ? 'The whole board draws about 5 to 10 mA asleep, so this starts at 10,000.' : 'The figure its maker publishes for this board.')
+    : `${z.ua} µA is only the ${b.chip} itself. We don’t have a figure for the whole board, and its regulator and power light add to it, often by a lot. Measure yours for a real answer.`;
+  const v = Object.fromEntries(['mah', 'ma', 'secs', 'mins', 'ua'].map(k => [k, $(k).valueAsNumber]));
+  if (!$('cell').checkValidity() || Object.values(v).some(Number.isNaN)) { $('lasts').innerHTML = '<p>Fill in every box to see an estimate.</p>'; return; }
+  const r = life(v), best = z.of === 'chip' && v.ua === z.ua, share = Math.round(r.busy / r.average * 100);
+  $('lasts').innerHTML = `<p class="big">${best ? 'At best, ' : 'About '}${duration(r.hours)}</p>
+<p>It draws ${r.average < 1 ? `${Math.max(1, Math.round(r.average * 1000))} µA` : `${+r.average.toFixed(1)} mA`} on average: ${share}% of that while awake and ${100 - share}% while asleep.</p>
+<p>${share > 50 ? 'To make it last longer, wake up less often or finish faster.' : 'To make it last longer, cut what the board draws while asleep.'} Always awake, it would last ${best ? 'about ' : ''}${duration(r.always)}.</p>
+<p class="small">An estimate, not a promise. It counts on 80% of the battery being usable and 3% a month leaking away. Cold, age and a weak Wi-Fi signal all shorten it.</p>`;
+}
+
+// Choose parts to connect
+let want = {};
+function openChooser() {
+  want = {};
+  $('catalogue').innerHTML = Object.entries(PARTS).map(([k, p]) => {
+    const no = p.i2c && !b.bus.I2C;
+    return `<li><div><b>${p.name}</b><span class="small">${no ? 'This board has no I2C pins set aside for it' : p.about}</span></div><div class="count"><button data-less="${k}" aria-label="One ${p.name} fewer" disabled>−</button><output id="want-${k}" aria-label="${p.name}">0</output><button data-more="${k}" aria-label="One ${p.name} more"${no ? ' disabled' : ''}>+</button></div></li>`;
+  }).join('');
+  drawPlan();
+  $('chooser').showModal();
+}
+function count(k, by) {
+  want[k] = Math.min(PARTS[k].max, Math.max(0, (want[k] ?? 0) + by));
+  $(`want-${k}`).textContent = want[k];
+  const less = document.querySelector(`[data-less="${k}"]`), more = document.querySelector(`[data-more="${k}"]`);
+  less.disabled = !want[k]; more.disabled = want[k] === PARTS[k].max;
+  // A button that just switched itself off can't keep the keyboard's place.
+  if (document.activeElement === document.body || document.activeElement?.disabled) (by > 0 ? less : more).focus();
+  drawPlan();
+}
+function drawPlan() {
+  const plan = planParts(b.id, want), j = connections(plan.s), each = j && (j.list ?? [{ name: j.part, pins: j.pins }]);
+  $('useparts').disabled = !each;
+  $('planned').innerHTML = `${each ? `<ul>${each.map(x => `<li><b>${x.name}:</b> ${x.pins.filter(p => !pins[p.id].power).map(p => `${pins[p.id].name} → ${p.to}`).join(', ')}</li>`).join('')}</ul>` : '<p>Nothing picked yet.</p>'}${plan.missing.map(([k, why]) => `<p class="note">${PARTS[k].name}: ${why}.</p>`).join('')}`;
+}
+function useParts() {
+  const { s: next } = planParts(b.id, want);
+  $('chooser').close();
+  sel = Object.keys(next.cfg)[0] ?? sel;
+  change(next);
+  flashPins();
+}
+
+// Move to another board
+function openMover() {
+  const before = $('moveto').value;
+  $('moveto').innerHTML = Object.values(BOARDS).filter(x => x.id !== b.id).map(x => `<option value="${x.id}">${x.name} (${x.chip})</option>`).join('');
+  if (before && before !== b.id) $('moveto').value = before;
+  drawMove();
+  $('mover').showModal();
+}
+function drawMove() {
+  const to = BOARDS[$('moveto').value], m = moveSetup(s, to.id), ok = m.changes.some(x => x.to) || m.s.wifi || m.s.ble;
+  const named = (x, at) => Object.hasOwn(at.pins, x) ? at.pins[x].name + (at.pins[x].label ? ` (${at.pins[x].label})` : '') : x;
+  $('domove').disabled = !ok;
+  $('moved').innerHTML = m.changes.length ? `<ul>${m.changes.map(x => `<li><b>${esc(s.cfg[x.from]?.label ?? (partsOf(s.cfg[x.from]).map(k => PARTS[k].name).join(', ') || null) ?? (s.cfg[x.from] ? modeName(pins[x.from], cfg(x.from).mode) : x.from))}:</b> ${x.to ? x.from === x.to ? `stays on ${named(x.to, to)}` : `${named(x.from, b)} → ${named(x.to, to)}` : `${s.cfg[x.from] ? `${named(x.from, b)} can’t move` : 'left out'}`}${x.note ? `<span class="small">${x.note}</span>` : ''}</li>`).join('')}</ul>${m.lost.length ? `<p class="note">Left out: ${m.lost.join(', ')}.</p>` : ''}`
+    : `<p>${ok ? 'Nothing needs to change.' : 'There’s nothing to move yet. Set up a pin first.'}</p>`;
+}
+function doMove() {
+  const { s: next } = moveSetup(s, $('moveto').value);
+  $('mover').close();
+  go(next.board);
+  sel = Object.keys(next.cfg)[0] ?? sel;
+  change(next);
 }
 
 function draw() { drawBoard(); drawPanel(); drawProject(); }
@@ -194,7 +288,7 @@ function open(id) {
   $('rig').className = rows(b) > 16 ? 'tall dense' : b.left.length > 8 ? 'dense' : b.labels ? 'labelled' : '';
   $('rig').style.setProperty('--max', `${b.draw.w > 200 ? 300 : 280}px`);
   $('board').innerHTML = boardSvg(b);
-  $('howto').textContent = howto(id);
+  showCode();
   const about = ABOUT[id];
   $('bestfor').textContent = about.best;
   $('abouttitle').textContent = `About the ${b.name}`;
@@ -466,6 +560,15 @@ document.addEventListener('click', e => {
   else if (d.set === 'blink') { const { blink, ...rest } = cfg(sel); change({ ...s, cfg: { ...s.cfg, [sel]: +d.v ? { ...rest, blink: +d.v } : rest } }); }
   else if (d.set) change({ ...s, cfg: { ...s.cfg, [sel]: { ...cfg(sel), [d.set]: d.set === 'value' ? +d.v : d.v } } });
   else if (btn.id === 'showpins') flashPins();
+  else if (d.more) count(d.more, 1);
+  else if (d.less) count(d.less, -1);
+  else if (btn.id === 'parts') openChooser();
+  else if (btn.id === 'useparts') useParts();
+  else if (btn.id === 'closechooser') $('chooser').close();
+  else if (btn.id === 'move') openMover();
+  else if (btn.id === 'domove') doMove();
+  else if (btn.id === 'closemover') $('mover').close();
+  else if (btn.id === 'esphome') { yaml = !yaml; showCode(); drawProject(); }
   else if (btn.id === 'detect') openFinder();
   else if (btn.id === 'pickport') detect();
   else if (btn.id === 'hideplugged') plugged();
@@ -488,7 +591,7 @@ document.addEventListener('click', e => {
   else if (btn.id === 'wifi') change({ ...s, wifi: !s.wifi });
   else if (btn.id === 'ble') change({ ...s, ble: !s.ble });
   else if (btn.id === 'undo' && past.length) { s = past.pop(); save(); draw(); }
-  else if (btn.id === 'copy') navigator.clipboard.writeText(sketch(s)).then(() => 'Copied', () => 'Copy failed').then(t => { btn.textContent = t; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); });
+  else if (btn.id === 'copy') navigator.clipboard.writeText(code()).then(() => 'Copied', () => 'Copy failed').then(t => { btn.textContent = t; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); });
 });
 
 // Dragging a slider is one undo step, and must not rebuild the slider mid-drag.
@@ -509,6 +612,9 @@ $('panel').addEventListener('input', e => {
   $('wave').innerHTML = wave(sel);
   drawBoard(); drawProject();
 });
+$('cell').addEventListener('input', drawBattery);
+$('cell').addEventListener('submit', e => e.preventDefault());
+$('moveto').addEventListener('change', drawMove);
 $('autodetect').addEventListener('change', e => { try { localStorage.setItem(AUTO, e.target.checked ? 'on' : 'off'); } catch { /* storage is optional */ } });
 $('panel').addEventListener('change', e => {
   if (e.target.dataset.range || e.target.id === 'label') { dragging = false; save(); }

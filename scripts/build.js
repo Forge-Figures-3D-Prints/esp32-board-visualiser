@@ -1,7 +1,8 @@
 // Builds dist/: one HTML page per board, with its title, description, specs and
 // board list already in the markup so search engines can read them without
 // running the app, plus robots.txt and sitemap.xml. Run by Vercel on deploy.
-import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BOARDS, DEFAULT } from '../src/boards.js';
 import { ABOUT } from '../src/about.js';
@@ -14,9 +15,22 @@ const fill = (html, from, to) => {
   return html.replace(from, () => to);
 };
 
-export function render(id) {
+// The styles and code load from /v/<release>/, where <release> changes with any of them,
+// so a browser can't pair a stylesheet it kept with newer code, or the other way round.
+// vercel.json and serve.js send /v/<anything>/ to the same files without it, so a page
+// from an older release still finds them.
+export function release() {
+  const h = createHash('sha256');
+  for (const f of ['style.css', ...['src', 'vendor'].flatMap(d => readdirSync(root + d, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => `${e.parentPath}/${e.name}`.slice(root.length))).sort()]) h.update(f).update(readFileSync(root + f));
+  return h.digest('hex').slice(0, 10);
+}
+
+export function render(id, v = release()) {
   const b = BOARDS[id], m = meta(id), a = ABOUT[id], d = docs(id), template = readFileSync(`${root}index.html`, 'utf8');
   const swaps = [
+    ['src="/src/theme.js"', `src="/v/${v}/src/theme.js"`],
+    ['href="/style.css"', `href="/v/${v}/style.css"`],
+    ['src="/src/app.js"', `src="/v/${v}/src/app.js"`],
     [/<title>[^<]*<\/title>/, `<title>${m.title.replace(/&/g, '&amp;')}</title>`],
     [/<meta name="description" content="[^"]*">/, `<meta name="description" content="${m.description.replace(/&/g, '&amp;')}">\n${headTags(id)}`],
     ['<h1 id="title">ESP32 board visualiser</h1>', `<h1 id="title">${m.h1}</h1>`],
@@ -51,7 +65,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out);
   for (const p of ['style.css', 'assets', 'src', 'vendor', 'firmware']) cpSync(root + p, out + p, { recursive: true });
-  for (const id of Object.keys(BOARDS)) writeFileSync(out + (id === DEFAULT ? 'index' : id) + '.html', render(id));
+  const v = release();
+  for (const id of Object.keys(BOARDS)) writeFileSync(out + (id === DEFAULT ? 'index' : id) + '.html', render(id, v));
   writeFileSync(`${out}robots.txt`, robots());
   writeFileSync(`${out}sitemap.xml`, sitemap());
   console.log(`Built ${Object.keys(BOARDS).length} pages into dist/`);

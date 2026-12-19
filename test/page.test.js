@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BOARDS, DEFAULT } from '../src/boards.js';
 import { meta, pathFor, idFromPath, SITE } from '../src/page.js';
-import { render, sitemap } from '../scripts/build.js';
+import { render, sitemap, release } from '../scripts/build.js';
 
 const ids = Object.keys(BOARDS);
 
@@ -49,4 +49,11 @@ test('the sitemap lists every board once', () => {
 test('every script the page loads parses', () => {
   const dir = new URL('../src/', import.meta.url);
   for (const f of readdirSync(dir)) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, dir))], { stdio: 'pipe' });
+});
+
+test('every page loads its styles and code from one release', () => {
+  for (const id of Object.keys(BOARDS)) {
+    const found = [...render(id).matchAll(/(?:src|href)="(\/[^"]*\.(?:js|css))"/g)].map(m => m[1]);
+    assert.deepEqual(found, ['src/theme.js', 'style.css', 'src/app.js'].map(f => `/v/${release()}/${f}`), id);
+  }
 });

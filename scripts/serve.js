@@ -13,7 +13,7 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png
 const PORT = +process.env.PORT || 5173;
 
 createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/v\/\w+\//, '/');
   const send = (body, type, code = 200) => { res.writeHead(code, { 'Content-Type': type }); res.end(body); };
   if (path === '/robots.txt') return send(robots(), 'text/plain');
   if (path === '/sitemap.xml') return send(sitemap(), 'application/xml');

@@ -58,7 +58,7 @@ npm start
 
 Then open http://localhost:5173. It needs Node 20 or later and has no packages to install. The local server builds each page from the source as you load it, so edits show on reload. To use another port, set `PORT`.
 
-`npm run build` writes the deployable site to `dist/`, which Vercel runs on every deploy.
+`npm run build` writes the deployable site to `dist/`, which Vercel runs on every deploy. Pages load their styles and code from `/v/<release>/`, which changes whenever those files do, so a browser never mixes two releases. Both servers map it back to the plain paths.
 
 ## Build the example firmware
 

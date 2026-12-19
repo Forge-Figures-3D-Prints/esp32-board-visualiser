@@ -13,6 +13,7 @@
       "permanent": true
     }
   ],
+  "rewrites": [{ "source": "/v/:release/:path*", "destination": "/:path*" }],
   "headers": [
     {
       "source": "/(.*)",

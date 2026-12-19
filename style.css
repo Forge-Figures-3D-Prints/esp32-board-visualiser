@@ -132,7 +132,7 @@ input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-s
 .pow{--wire:#e5383b}.gnd{--wire:light-dark(#111,#f3f3f0)}.sig1{--wire:light-dark(#1a5fe0,#6ea2ff)}.sig2{--wire:light-dark(#b26a00,#ffc14d)}.vm{--wire:light-dark(#d9480f,#ff8f4d)}.mot{--wire:light-dark(#6b7076,#a9b0b6)}.sig3{--wire:light-dark(#7a2fb8,#cf9bff)}
 .diagram .done{opacity:.3}.lines .tag{fill:var(--paper);stroke:var(--wire);stroke-width:2}.diagram .thing{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}.diagram .pad{fill:#f1d27a;stroke:#fff;stroke-width:1.5}.diagram .spare{font-weight:400;font-size:13px}.diagram .hole{fill:var(--wire);stroke:#fff;stroke-width:1.5}.diagram .bare{fill:var(--soft);stroke:var(--line)}.diagram .res{fill:#e2c9a0;stroke:#8d6b3a;stroke-width:1.5}
 .diagram .mini{overflow:visible}.diagram text{font:600 15px Inter,system-ui,sans-serif;fill:var(--ink);text-anchor:middle}.diagram .on{fill:#fff}.diagram .rt{font-size:12px}.diagram .mini text{font:600 6.5px Inter,system-ui,sans-serif;fill:#f3f3f0}
-.part details{border-top:1px solid var(--line);padding-top:8px}.part summary{font-size:15px}
+.part details{border-top:1px solid var(--line);padding-top:8px}.part summary{font-size:15px}#flip{margin:10px 0 14px}
 #built{display:grid;gap:10px;justify-items:start;padding:16px}#built[hidden]{display:none}.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:4px;font-weight:500;line-height:1.2;text-decoration:none;background:var(--ink);color:var(--paper)}
 /* The pinout card only exists on paper. */
 #card{display:none}

@@ -19,6 +19,8 @@ onSave(() => { app.ticks = prune(app.ticks, wires(app.s)); store(); });
 
 // Which drawings are open, by part. The first one is until it's closed.
 const drawn = new Map();
+// Which side of a module is drawn: the one with the names on it, or the chip.
+let chip = false;
 const place = p => `${p.k}@${p.g}`;
 
 onDraw('wiring', () => {
@@ -29,7 +31,7 @@ onDraw('wiring', () => {
 ${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go. Go by the names printed on your part, since the order of its pins can differ from the drawing.</p></div>
 ${parts.map((p, i) => { const all = [...p.pins, ...p.also ?? []], done = all.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === all.length ? 'All connected' : `${done} of ${all.length}`}</span></legend>
 <details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>${p.also ? 'From the board' : 'Drawing'}</summary>${diagramSvg(app.b, p, ticks)}</details>
-${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks)}<p class="small">This is SparkFun’s module with the chip facing you. Others differ: on Pololu’s, the top left pin is GND, not VM. <b>Match the names printed on yours, not the position.</b> With the chip facing away, left and right swap.</p></details>` : ''}
+${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks, chip)}<p class="small">This is SparkFun’s module with the ${chip ? 'chip' : 'printed names'} facing you. Others differ: Pololu’s has VM and GND in different places. <b>Match the names printed on yours, not the position.</b></p><button id="flip">Show the ${chip ? 'label' : 'chip'} side</button></details>` : ''}
 ${all.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${pins[w.id] ? name(w.id) : w.id}</b><span>to ${w.to}</span></label>`; }).join('')}
 ${p.notes.map(t => `<p class="small">${t}</p>`).join('')}</fieldset>`; }).join('')}
 <div class="chips"><button id="showpins">Show these pins on the board</button><button id="print2">Print pinout card</button></div>` : '<div><h2>Wiring</h2><p>Add a part on the Build tab to see how to wire it.</p></div>'}
@@ -46,6 +48,7 @@ $('wiring').addEventListener('change', e => {
 // toggle doesn't bubble, so it's caught on the way down.
 $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) drawn.set(e.target.dataset.drawing, e.target.open); }, true);
 $('wiring').addEventListener('click', e => {
+  if (e.target.id === 'flip') { chip = !chip; draw(); $('flip').focus({ preventScroll: true }); return; }
   if (e.target.id !== 'showpins') return;
   if (isPhone()) setSize('half');
   flashPins();

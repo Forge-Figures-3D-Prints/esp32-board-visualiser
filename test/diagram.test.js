@@ -43,10 +43,13 @@ test('the motor driver’s drawing has every pin in its real place, with the boa
   for (const b of Object.values(BOARDS)) {
     const part = wires(addPart(blank(b.id), 'tb6612').s)[0], svg = moduleSvg(b, part);
     assert.doesNotMatch(svg, /undefined|NaN/, b.id);
-    const pins = [...svg.matchAll(/class="pad" cx="(\d+)" cy="\d+" r="6"\/><text[^>]*>([^<]+)</g)], edge = x => pins.filter(m => m[1] === x).map(m => m[2]);
+    const pads = t => [...t.matchAll(/class="pad" cx="(\d+)" cy="\d+" r="6"\/><text[^>]*>([^<]+)</g)], edge = (pins, x) => pins.filter(m => m[1] === x).map(m => m[2]);
     // From the pads in SparkFun's board file, Motor_Driver-Dual_TB6612FNG v11.
-    assert.deepEqual(edge('176'), ['VM', 'VCC', 'GND', 'AO1', 'AO2', 'BO2', 'BO1', 'GND']);
-    assert.deepEqual(edge('326'), ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND']);
+    const power = ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], signals = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
+    // Label side: signals on the left. Chip side: the other way round.
+    assert.deepEqual([edge(pads(svg), '114'), edge(pads(svg), '264')], [signals, power]);
+    const flip = pads(moduleSvg(b, part, new Set(), true));
+    assert.deepEqual([edge(flip, '176'), edge(flip, '326')], [power, signals]);
     assert.equal(svg.match(/class="tag"/g).length, part.pins.length, b.id);
     for (const p of part.pins) assert.ok(svg.includes(`>${b.pins[p.id].power ? p.id : b.pins[p.id].label ?? `IO${p.id}`}</text>`), `${b.id} ${p.to}`);
   }
@@ -54,7 +57,7 @@ test('the motor driver’s drawing has every pin in its real place, with the boa
 
 test('the motor and its supply can be ticked off too', () => {
   const b = BOARDS['esp32-c3-supermini'], part = wires(addPart(blank(b.id), 'tb6612').s)[0];
-  assert.deepEqual(part.also.map(w => w.to), ['VM', 'GND', 'AO1', 'AO2']);
+  assert.deepEqual(part.also.map(w => w.to), ['VM', 'GND', 'A01', 'A02']);
   const ticks = new Set([...part.pins, ...part.also].map(w => tickKey(part, w)));
   assert.equal(ticks.size, 10);
   assert.deepEqual(prune(ticks, [part]), ticks);

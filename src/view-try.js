@@ -1,7 +1,7 @@
 // Linking a button, switch or sensor to what it controls, and trying it out: the
 // “Try it” box on the Build and Pin tabs. Trying things isn't saved and can't be undone.
 import { esc } from './page.js';
-import { active, called, canBeControlled, canControl, controls, level, link, linkOf, list, partOrPin, press, stayText, upper, usual } from './sim.js';
+import { active, called, canBeControlled, canControl, controls, level, link, linkOf, list, motorAt, partOrPin, press, stayText, upper, usual } from './sim.js';
 import { $, app, change, draw, onDraw, onOpen } from './state.js';
 import { toast } from './panel.js';
 
@@ -22,7 +22,7 @@ export function join(g, by) {
 // The first button or sensor with nothing to do, and a part it could switch.
 function idea() {
   const busy = new Set(controls(app.s).map(([by]) => by));
-  const by = inputs().find(g => app.s.cfg[g].part && !busy.has(g)), to = outputs().find(g => app.s.cfg[g].part && !linkOf(app.s, g));
+  const by = inputs().find(g => app.s.cfg[g].part && !busy.has(g)), to = outputs().find(g => (app.s.cfg[g].part || motorAt(app.s, g)?.in1 === g) && !linkOf(app.s, g));
   return by === undefined || to === undefined ? null : [by, to];
 }
 

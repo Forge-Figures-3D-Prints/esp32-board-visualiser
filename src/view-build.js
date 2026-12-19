@@ -3,7 +3,7 @@ import { PARTS } from './parts.js';
 import { addPart, removePart } from './pick.js';
 import { esc } from './page.js';
 import { quoteHref } from './quote.js';
-import { EXAMPLES, blank, initial, level, linkText, presets, wires } from './sim.js';
+import { EXAMPLES, blank, initial, level, linkText, partPins, presets, wires } from './sim.js';
 import { $, app, cfg, change, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, openTab, toast } from './panel.js';
 import { flashPins } from './view-board.js';
@@ -15,16 +15,17 @@ const SCANS = {
   wifi: { name: 'Wi-Fi scan', about: 'Lists nearby networks and their signal strength', find: 'wireless signal strength rssi network', does: 'Prints nearby networks every 5 seconds' },
   ble: { name: 'Bluetooth scan', about: 'Lists nearby Bluetooth Low Energy devices', find: 'wireless ble devices beacon', does: 'Prints nearby devices every 10 seconds. It never connects or pairs' },
 };
+const onPins = (s, g) => partPins(s, g).map(x => `GPIO${x}`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
 let adding = true;  // whether the parts list is open, once there's a setup
 
 const row = (open, name, text, off) => `<li>${open ? `<button class="item" data-pin="${open}">` : '<div class="item">'}<b>${name}</b><span>${text}</span>${open ? '</button>' : '</div>'}<button ${off} aria-label="Remove ${name}">Remove</button></li>`;
 function drawHave() {
   const { b, pins, s } = app, parts = wires(s), empty = isEmpty(s), { SDA, SCL } = b.bus.I2C ?? {};
-  const held = new Set(parts.flatMap(p => PARTS[p.k].i2c ? [String(SDA), String(SCL)] : [p.g]));
+  const held = new Set(parts.flatMap(p => PARTS[p.k].i2c ? [String(SDA), String(SCL)] : partPins(s, p.g).map(String)));
   const own = p => PARTS[p.k].i2c ? '' : esc(cfg(p.g).label ?? '');
   const linked = g => { const t = esc(linkText(s, g)); return t && `. ${t[0].toUpperCase()}${t.slice(1)}`; };
   $('used').innerHTML = [
-    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : `${pins[p.g].name}${linked(p.g)}`}`, `data-drop="${p.k}" data-at="${p.g}"`)),
+    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : `${onPins(s, p.g)}${partPins(s, p.g).map(linked).join('')}`}`, `data-drop="${p.k}" data-at="${p.g}"`)),
     ...Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off' && !held.has(id)).map(id => {
       const l = level(s, id).text;
       return row(id, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}${linked(id)}`, `data-free="${id}"`);
@@ -71,14 +72,14 @@ function add(k) {
   change(s);
   shown();
   flashPins(at);
-  toast(`${PARTS[k].name} added on ${PARTS[k].i2c ? 'the I2C pins' : app.pins[at].name}.`, true);
+  toast(`${PARTS[k].name} added on ${PARTS[k].i2c ? 'the I2C pins' : onPins(s, at)}.`, true);
 }
 function load(k) {
   const had = !isEmpty(app.s), n = initial(app.b.id, k);
   adding = false;
   change(n);
   shown();
-  flashPins(Object.keys(n.cfg)[0]);
+  flashPins(wires(n)[0]?.g ?? Object.keys(n.cfg)[0]);
   toast(had ? `${presets(app.b.id)[k][0]} loaded. It replaced your setup.` : `${presets(app.b.id)[k][0]} loaded.`, true);
 }
 document.addEventListener('click', e => {

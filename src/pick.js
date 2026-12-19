@@ -2,7 +2,7 @@
 // a setup goes on a different board.
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
-import { linkOf, modesFor, tidy } from './sim.js';
+import { linkOf, modesFor, motorAt, partPins, tidy } from './sim.js';
 
 // Lower is better. Easy pins cost nothing; pins with another job cost more, and
 // the ones that can stop the board starting or uploading cost the most. The UART
@@ -35,6 +35,12 @@ export function addPart(s, k) {
   const at = k === 'd4184' && empty ? String(b.demo[1]) : pickPin(b, p.cfg, new Set(Object.keys(cfg).filter(used)));
   if (at === null) return { why: 'There’s no suitable pin left' };
   cfg[at] = { ...p.cfg, part: k };
+  for (const x of ['in1', 'in2']) if (p[x]) {
+    const g = pickPin(b, p[x], new Set(Object.keys(cfg).filter(used)));
+    if (g === null) return { why: 'It needs three pins, and there aren’t enough suitable ones left' };
+    cfg[g] = { ...p[x] };
+    cfg[at][x] = +g;
+  }
   return { s: { ...s, cfg }, at };
 }
 
@@ -43,7 +49,7 @@ export function removePart(s, g, k) {
   const cfg = { ...s.cfg }, left = partsOf(cfg[g]).filter(x => x !== k);
   if (left.length) cfg[g] = { ...cfg[g], part: left.join() };
   else {
-    delete cfg[g];
+    for (const x of partPins(s, g)) delete cfg[x];
     if (PARTS[k].i2c) delete cfg[BOARDS[s.board].bus.I2C.SCL];
   }
   return { ...s, cfg };
@@ -63,7 +69,7 @@ export function moveSetup(s, to) {
       const [kind, line] = p.bus, id = b.bus[kind]?.[line];
       if (id !== undefined && !taken.has(String(id))) put(g, id, { ...c }, '');
       else changes.push({ from: g, to: null, note: `This board has no ${kind} ${line} pin set aside.` });
-    } else if (p.led && ['output', 'rgb'].includes(c.mode) && !c.part) {
+    } else if (p.led && ['output', 'rgb'].includes(c.mode) && !c.part && !motorAt(s, g)) {
       // Prefer the same kind of LED, but never swap a small LED for the ESP32-CAM's bright flash.
       const l = b.leds.find(x => !!x.rgb === (c.mode === 'rgb') && !/flash/i.test(x.name ?? '')) ?? b.leds.find(x => !/flash/i.test(x.name ?? ''));
       const linked = !!linkOf(s, g), { by, toggle, stay } = c;
@@ -88,9 +94,11 @@ export function moveSetup(s, to) {
     cfg[x.to] = { ...cfg[x.to], by: input ? +input : undefined };
     if (!input) x.note = `Nothing controls it now. ${x.note}`.trim();
   }
+  // So do a motor driver's two direction pins. tidy() takes it off if one has nowhere to go.
+  for (const x of changes) if (x.to && cfg[x.to].part === 'tb6612') for (const k of ['in1', 'in2']) cfg[x.to][k] = +(changes.find(y => y.from === String(s.cfg[x.from][k]))?.to ?? NaN);
   const ble = s.ble && !!b.c.ble;
   if (s.ble && !ble) changes.push({ from: 'Bluetooth', to: null, note: `The ${b.chip} has no Bluetooth.` });
   // Parts on a bus that isn't there have nowhere to go; partsOf names them.
-  const lost = changes.filter(x => !x.to && s.cfg[x.from]).flatMap(x => partsOf(s.cfg[x.from])).map(k => PARTS[k].name);
-  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble }), changes, lost };
+  const lost = changes.filter(x => !x.to && s.cfg[x.from]).flatMap(x => motorAt(s, x.from) ? ['tb6612'] : partsOf(s.cfg[x.from])).map(k => PARTS[k].name);
+  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble }), changes, lost: [...new Set(lost)] };
 }

@@ -13,7 +13,7 @@ import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { encode, radio } from '../src/setup.js';
-import { BLINKS, COLORS, FREQS, STAYS, blank, canBeControlled, canControl, configure, initial, link, modesFor, presets, restore, sketch } from '../src/sim.js';
+import { BLINKS, COLORS, FREQS, MOTOR, STAYS, blank, canBeControlled, canControl, configure, initial, link, modesFor, motors, presets, setMotor, restore, sketch } from '../src/sim.js';
 import { runner } from './runner.js';
 
 const run = promisify(execFile), work = mkdtempSync(join(tmpdir(), 'ff-compare-')), mock = fileURLToPath(new URL('pretend', import.meta.url));
@@ -40,6 +40,11 @@ for (const id of Object.keys(BOARDS)) {
     const a = addPart(blank(id), from), z = addPart(a.s, to);
     setups.push(link(z.s, z.at, a.at, how));
   }
+  // A motor doing each thing it can, and with a button for each direction.
+  const motor = addPart(blank(id), 'tb6612').s, [m] = motors(motor);
+  for (const k of Object.keys(MOTOR)) setups.push(setMotor(motor, m, k));
+  const one = addPart(motor, 'button'), two = one.s && addPart(one.s, 'button');
+  for (const how of [{ toggle: true }, {}, { stay: 5 }]) { const l = link(one.s, m.in1, one.at, how); setups.push(l, ...(two.s ? [link({ ...l, cfg: { ...two.s.cfg, ...l.cfg } }, m.in2, two.at, how)] : [])); }
   for (let n = 0; n < 20; n++) {
     const cfg = {}, parts = Object.keys(PARTS);
     for (const [g, p] of Object.entries(BOARDS[id].pins)) {

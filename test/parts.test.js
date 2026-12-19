@@ -21,7 +21,7 @@ test('every part finds pins on every board, with wiring for each', () => {
     const { s, missing } = build(id, { [k]: 1 }), b = BOARDS[id];
     if (part.i2c && !b.bus.I2C) { assert.equal(missing.length, 1, `${id} ${k}`); assert.equal(connections(s), null); continue; }
     assert.deepEqual(missing, [], `${id} ${k}`);
-    assert.equal(connections(s).pins.length, part.wires.length, `${id} ${k}`);
+    assert.equal(connections(s).pins.length, new Set(part.wires.map(w => w[0])).size, `${id} ${k}`);
     assert.ok(wiring(s).length, `${id} ${k}`);
     assert.doesNotMatch(wiring(s).join() + sketch(s) + esphome(s), /undefined|NaN|[{]\w+[}]/, `${id} ${k}`);
     assert.deepEqual(restore(s, id), s, `${id} ${k} survives a reload`);

@@ -6,9 +6,9 @@
 // A step is 8 bytes: what to do, which pin, then three numbers, a, b and c.
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
-import { COLORS, FREQS, blinks, boardOf, compose, controls, inBus, linkOf, list, onLow, switches } from './sim.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, inBus, linkOf, list, motorAt, motors, onLow, switches, testing } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16 };
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
@@ -30,6 +30,9 @@ export function steps(s) {
   for (const [g, c] of list(s)) {
     const l = b.pins[g].led, every = blinks(c) ? c.blink : 0;
     at.set(g, out.length);
+    const motor = motors(s).find(m => m.g === g), m = motor ?? motorAt(s, g), test = m && testing(s, m);
+    if (test && !motor) continue;
+    if (test) add('motor', m.in1, m.in2, test);
     if (c.part === 'dht22') add('dht22', g);
     else if (switches(c)) add('load', g, 0, every);
     else if (c.mode === 'output') add('output', g, c.value, every);

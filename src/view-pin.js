@@ -2,7 +2,7 @@
 import { esc } from './page.js';
 import { PARTS, partsOf } from './parts.js';
 import { addPart } from './pick.js';
-import { BLINKS, COLORS, FREQS, LABEL, STAYS, called, canBeControlled, canControl, cleanLabel, configure, level, link, linkOf, modesFor, onLow, signal, stayText, usual, warnings, wires } from './sim.js';
+import { BLINKS, COLORS, FREQS, LABEL, STAYS, called, canBeControlled, canControl, cleanLabel, configure, level, link, linkOf, modesFor, motorAt, motorDoes, motors, onLow, setMotor, signal, stayText, usual, warnings, wires } from './sim.js';
 import { $, app, cfg, change, draw, onDraw, onOpen, remember, save } from './state.js';
 import { toast } from './panel.js';
 import { drawTry, inputs, join, nameOf, outputs } from './view-try.js';
@@ -26,6 +26,9 @@ function control(g, c) {
 ${l.toggle ? '' : `<div class="field"><label for="stay">Stay on afterwards</label><select id="stay">${[0, ...STAYS].map(n => `<option value="${n}"${n === l.stay ? ' selected' : ''}>${n ? `For ${stayText(n)}` : 'No'}</option>`).join('')}</select></div>`}
 ${c.mode === 'output' ? choice('value', 'The pin turns it on when it’s', [[0, 'High'], [1, 'Low']], c.value) : ''}`;
 }
+// What a motor does, on any of its driver's pins. A button that switches it takes over.
+const motorOf = g => motors(app.s).find(m => m.g === +g) ?? motorAt(app.s, g);
+const motorSet = g => { const m = motorOf(g); return m && !linkOf(app.s, m.in1) && !linkOf(app.s, m.in2) ? choice('motor', 'The motor', [['test', 'Test run'], ['forward', 'Forward'], ['backward', 'Backward'], ['stop', 'Stopped']], motorDoes(app.s, m)) + (motorDoes(app.s, m) === 'test' ? '<p class="small">Forward, stopped, backward, stopped, over and over.</p>' : '') : ''; };
 // What an input controls.
 function controlling(g, c) {
   if (!canControl(c)) return '';
@@ -52,9 +55,9 @@ onDraw('pin', () => {
   const blink = () => choice('blink', 'Blink', [[0, 'Steady'], ...BLINKS], c.blink ?? 0);
   const linked = !!linkOf(s, sel), linking = () => canBeControlled(c) ? control(+sel, c) : '';
   const controls = {
-    output: () => linked ? linking() : (c.blink ? '' : choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value)) + blink() + linking(),
+    output: () => linked ? linking() : motorSet(sel) ? motorSet(sel) + linking() : (c.blink ? '' : choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value)) + blink() + linking(),
     input: () => (p.inputOnly ? '' : choice('pull', 'Internal resistor', [['up', 'Pull-up'], ['down', 'Pull-down'], ['none', 'None']], c.pull)) + choice('ext', 'Try a signal on it', [['open', 'Nothing'], ['high', '3.3 V'], ['low', 'Ground']], c.ext) + controlling(+sel, c),
-    pwm: () => slider('duty', 'Duty cycle', 100, 1, c.duty, show.duty(c.duty)) + `<div class="field"><label for="freq">Frequency</label><select id="freq">${Object.keys(FREQS).map(f => `<option value="${f}"${+f === c.freq ? ' selected' : ''}>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz (servo)'}</option>`).join('')}</select></div>`,
+    pwm: () => motorSet(sel) + slider('duty', motorOf(sel) ? 'Speed (duty cycle)' : 'Duty cycle', 100, 1, c.duty, show.duty(c.duty)) + `<div class="field"><label for="freq">Frequency</label><select id="freq">${Object.keys(FREQS).map(f => `<option value="${f}"${+f === c.freq ? ' selected' : ''}>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz (servo)'}</option>`).join('')}</select></div>`,
     analog: () => slider('mv', 'Try a voltage on it', 3300, 10, c.mv, show.mv(c.mv)),
     rgb: () => choice('color', 'Colour', Object.keys(COLORS).filter(k => !linked || k !== 'off').map(k => [k, k[0].toUpperCase() + k.slice(1)]), c.color) + (c.color === 'off' || linked ? '' : blink()) + linking(),
   }[c.mode]?.() ?? '';
@@ -87,11 +90,12 @@ $('pin').addEventListener('click', e => {
   if (!d) return;
   if (d.set === 'mode') {
     if (d.v === c.mode) return;
-    const off = partsOf(c).map(k => PARTS[k].name);
+    const off = (motorAt(app.s, g) ? ['tb6612'] : partsOf(c)).map(k => PARTS[k].name);
     set({ ...configure(d.v, app.pins[app.sel]), ...(d.v !== 'off' && c.label ? { label: c.label } : {}) });
     if (off.length) toast(`${off.join(' and ')} removed, because ${off.length > 1 ? 'they need' : 'it needs'} ${app.pins[app.sel].name} set up the way it was.`, true);
   } else if (d.set === 'blink') { const { blink, ...rest } = c; set(+d.v ? { ...rest, blink: +d.v } : rest); }
   else if (d.set === 'by') { if (String(linkOf(app.s, g)?.by ?? 'none') !== d.v) join(g, d.v === 'none' ? null : +d.v); }
+  else if (d.set === 'motor') change(setMotor(app.s, motorOf(g), d.v));
   else if (d.set === 'how') change(link(app.s, g, c.by, { toggle: d.v === 'toggle' }));
   else if (d.set === 'ext') change(signal(app.s, g, d.v));
   else set({ ...c, [d.set]: d.set === 'value' ? +d.v : d.v });

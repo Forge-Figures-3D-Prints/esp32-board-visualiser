@@ -4,6 +4,8 @@
 // find: other words people might search for.
 // inline: a resistor that goes in the signal wire, for the drawing.
 // divider: a resistor that joins the signal pin to GND, for the drawing.
+// in1, in2: a motor driver needs two more pins, for the direction. Its signal pin
+// keeps their GPIO numbers: { mode: 'pwm', part: 'tb6612', in1: 4, in2: 5 }.
 // wires: [header pin, the pin on the part]. 'pin' is the signal pin, '5V' is
 // whatever this board calls its 5 V pin.
 const I2C = [['3V3', 'VCC'], ['GND', 'GND'], ['SDA', 'SDA'], ['SCL', 'SCL']];
@@ -17,6 +19,10 @@ export const PARTS = {
   d4184: { name: 'D4184 module', about: 'A MOSFET that switches DC loads, such as LED strips', find: 'mosfet transistor led strip fan motor pump dimmer', max: 2, cfg: { mode: 'output', value: 0, blink: 2000 }, wires: [['pin', 'PWM'], ['GND', 'GND']] },
   servo: { name: 'Servo', about: 'A small hobby servo, such as the SG90', find: 'motor arm sg90', max: 4, cfg: { mode: 'pwm', duty: 8, freq: 50 }, wires: [['5V', 'red'], ['GND', 'brown'], ['pin', 'orange']],
     note: 'Servo: connect the red wire to {5V}, brown or black to GND, and orange or yellow to {pin}. 8% duty holds it near the middle; most move between about 5% and 10%. For more than one small servo, or a bigger one, use a separate 5 V supply and join its ground to the board’s GND.' },
+  tb6612: { name: 'TB6612FNG', about: 'Drives a DC motor forward and backward', find: 'motor driver h-bridge hbridge robot car wheel speed direction l298n', max: 1, cfg: { mode: 'pwm', duty: 50, freq: 20000 },
+    in1: { mode: 'output', value: 1, blink: 2000 }, in2: { mode: 'output', value: 0, blink: 2000 }, wires: [['3V3', 'VCC'], ['3V3', 'STBY'], ['GND', 'GND'], ['pin', 'PWMA'], ['in1', 'AIN1'], ['in2', 'AIN2']],
+    note: ['TB6612FNG: connect VCC and STBY to 3V3, GND to GND, PWMA to {pin}, AIN1 to {in1} and AIN2 to {in2}. Some modules print AI1 and AI2 instead. The motor goes on AO1 and AO2; if it turns the wrong way, swap those two wires.',
+      'The motor needs its own supply, from 4.5 to 13.5 V: + to VM and − to GND, so it shares a ground with the board. Never run a motor from the 3V3 pin. Use a motor that draws less than 1 A, and check what it draws when it stalls. This page plans motor A. A second motor connects the same way, to PWMB, BIN1, BIN2, BO1 and BO2.'] },
   pot: { name: 'Dial', about: 'A potentiometer, 10 kΩ', find: 'potentiometer knob analog', max: 4, cfg: { mode: 'analog', mv: 1650 }, wires: [['3V3', 'end 1'], ['GND', 'end 2'], ['pin', 'middle']],
     note: 'Dial: connect the two outer legs to 3V3 and GND, and the middle one to {pin}. Never use 5 V here.' },
   pir: { name: 'Motion sensor', about: 'A PIR sensor, such as the HC-SR501', find: 'movement presence hc-sr501', max: 2, cfg: { mode: 'input', pull: 'none', ext: 'low' }, wires: [['5V', 'VCC'], ['GND', 'GND'], ['pin', 'OUT']],

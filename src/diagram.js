@@ -20,6 +20,7 @@ const LOOK = {
   button: [null, box(8, 8, 48, 48, '#3a3d41', 'rx="4"') + dot(32, 32, 15, '#c4c8ca')],
   relay: ['#1d4f91', box(8, 10, 48, 44, '#3f8ee0', 'rx="2"') + '<text class="on" x="32" y="36" style="font-size:11px">RELAY</text>'],
   d4184: ['#9c2a2a', box(18, 6, 28, 10, '#c9cdd0') + box(14, 16, 36, 26, '#17181a') + box(8, 48, 48, 14, '#3d7fd6') + dot(20, 55, 4, '#dfe3e6') + dot(44, 55, 4, '#dfe3e6')],
+  tb6612: ['#b52b2b', box(16, 16, 32, 32, '#17181a', 'rx="2"') + '<text class="on" x="32" y="37" style="font-size:15px">M</text>' + [0, 1, 2, 3].map(i => box(19 + i * 7, 10, 4, 6, '#c9cdd0') + box(19 + i * 7, 48, 4, 6, '#c9cdd0')).join('')],
   servo: [null, box(4, 24, 56, 32, '#2f6fc4', 'rx="3"') + box(0, 30, 64, 6, '#2f6fc4') + dot(22, 22, 10, '#e9ebec') + box(19, 2, 6, 24, '#e9ebec', 'rx="3"')],
   pot: [null, dot(32, 32, 26, '#3a3d41') + dot(32, 32, 16, '#c4c8ca') + line('M32 32V18', '#17181a', 4)],
   pir: ['#256b3c', dot(32, 32, 25, '#f3f3f0') + line('M32 8v48M8 32h48M15 15l34 34M49 15L15 49', '#c9cdd0', 1.5)],
@@ -37,11 +38,11 @@ const LOOK = {
   ina219: ['#6b2a86', chip('V  A') + box(16, 52, 32, 10, '#2e8b57')],
 };
 const DOTTED = new Set(['3V3', '5V', 'VIN', 'VBUS', 'VCC']);
-const SIGNAL = ['sig1', 'sig2'];
+const SIGNAL = ['sig1', 'sig2', 'sig3'];
 
 // What one wire carries: red for power, black (white in the dark) for ground, and
 // a colour of its own for each signal.
-const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow' : w.id === 'GND' ? 'gnd' : SIGNAL[n++ % 2]); };
+const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow' : w.id === 'GND' ? 'gnd' : SIGNAL[n++ % 3]); };
 
 export function diagramSvg(b, part, ticks = new Set()) {
   const kind = kinds(part.pins), h = height(b), w = b.draw.w;
@@ -64,9 +65,10 @@ export function diagramSvg(b, part, ticks = new Set()) {
   const lines = order.map((e, i) => {
     const y = ty(i), mine = i < a.length, down = i - a.length, x = laneX(i);
     const route = mine ? `H${X(x)}V${y}` : `H${X(outer - down * LANE)}V${floor + down * LANE}H${X(x)}V${y}`;
-    const d = `M${e.x} ${e.y}${e.y2 === e.y ? '' : `L${X(inX(e) + (mine ? 1 : -1) * GAP / 2)} ${e.y2}`}${route}H${X(boxX + 10)}`;
+    // Two wires from one pin: the second branches off the first beside the part.
+    const branch = i > 0 && order[i - 1].slot === e.slot, d = branch ? `M${X(boxX - 4)} ${ty(i - 1)}V${y}H${X(boxX + 10)}` : `M${e.x} ${e.y}${e.y2 === e.y ? '' : `L${X(inX(e) + (mine ? 1 : -1) * GAP / 2)} ${e.y2}`}${route}H${X(boxX + 10)}`;
     const r = inline && kind[part.pins.findIndex(p => p.to === e.to)]?.startsWith('sig') ? `<rect class="res" x="${X(boxX - 52) - (right ? 0 : 38)}" y="${y - 7}" width="38" height="14" rx="4"/><text class="rt" x="${X(boxX - 33)}" y="${y - 12}">${inline}</text>` : '';
-    return `<g class="${e.kind}${e.done ? ' done' : ''}"><path class="edge" d="${d}"/><path d="${d}"/><circle cx="${e.x}" cy="${e.y}" r="8"/>${r}${text(mine ? w + 5 : -5, e.y2 - 6, shown(e.id), 'pn', mine ? 'start' : 'end')}</g>`;
+    return `<g class="${e.kind}${e.done ? ' done' : ''}"><path class="edge" d="${d}"/><path d="${d}"/>${branch ? `<circle cx="${X(boxX - 4)}" cy="${ty(i - 1)}" r="5"/>` : `<circle cx="${e.x}" cy="${e.y}" r="8"/>`}${r}${branch ? '' : text(mine ? w + 5 : -5, e.y2 - 6, shown(e.id), 'pn', mine ? 'start' : 'end')}</g>`;
   }).join('');
   const [pcb, art] = LOOK[part.k], bx = right ? boxX : w - boxX - BOX, artX = right ? boxX + BOX - 72 : bx + 8;
   const module = `<rect class="${pcb ? '' : 'bare'}" x="${bx}" y="${top}" width="${BOX}" height="${tall}" rx="5"${pcb ? ` fill="${pcb}"` : ''}/><g transform="translate(${PARTS[part.k].divider ? (right ? artX + 6 : artX - 4) : artX} ${mid - 32})">${art}</g>`;

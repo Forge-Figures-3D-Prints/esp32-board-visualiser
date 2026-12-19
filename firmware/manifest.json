@@ -41,6 +41,11 @@
    "chip": "ESP32",
    "size": 369408
   },
+  "esp32-devkit-v1/tb6612": {
+   "file": "4b7c4a309aa9fea2.bin",
+   "chip": "ESP32",
+   "size": 365600
+  },
   "esp32-devkit-v1/wifi": {
    "file": "ffd4e55f6cba3fe4.bin",
    "chip": "ESP32",
@@ -81,6 +86,11 @@
    "chip": "ESP32",
    "size": 369408
   },
+  "esp32-devkitc-v4/tb6612": {
+   "file": "4b7c4a309aa9fea2.bin",
+   "chip": "ESP32",
+   "size": 365600
+  },
   "esp32-devkitc-v4/wifi": {
    "file": "ffd4e55f6cba3fe4.bin",
    "chip": "ESP32",
@@ -110,6 +120,11 @@
    "file": "ddbab73b7b5c7f9c.bin",
    "chip": "ESP32",
    "size": 357008
+  },
+  "esp32-cam/tb6612": {
+   "file": "678d13789b9c676c.bin",
+   "chip": "ESP32",
+   "size": 365600
   },
   "esp32-cam/wifi": {
    "file": "ffd4e55f6cba3fe4.bin",
@@ -155,6 +170,11 @@
    "file": "c70afc35b7624eff.bin",
    "chip": "ESP32-S2",
    "size": 392352
+  },
+  "lolin-s2-mini/tb6612": {
+   "file": "e0d939e268649a21.bin",
+   "chip": "ESP32-S2",
+   "size": 389280
   },
   "lolin-s2-mini/wifi": {
    "file": "b3afd2c7c4a49e6c.bin",
@@ -231,6 +251,16 @@
    "chip": "ESP32-S3",
    "size": 376368
   },
+  "esp32-s3-devkitc-1/tb6612": {
+   "file": "ac3ec462218d385e.bin",
+   "chip": "ESP32-S3",
+   "size": 384144
+  },
+  "esp32-s3-devkitc-1/tb6612/usb": {
+   "file": "74bb581ce64b0986.bin",
+   "chip": "ESP32-S3",
+   "size": 373056
+  },
   "esp32-s3-devkitc-1/wifi": {
    "file": "2a9cc677c1f98d4f.bin",
    "chip": "ESP32-S3",
@@ -286,6 +316,11 @@
    "chip": "ESP32-S3",
    "size": 376400
   },
+  "xiao-esp32s3/tb6612": {
+   "file": "5ba51dd4dc212b12.bin",
+   "chip": "ESP32-S3",
+   "size": 373056
+  },
   "xiao-esp32s3/wifi": {
    "file": "f4c23283cf8cdc4d.bin",
    "chip": "ESP32-S3",
@@ -330,6 +365,11 @@
    "file": "1a1c124032eb4a60.bin",
    "chip": "ESP32-S3",
    "size": 376368
+  },
+  "esp32-s3-supermini/tb6612": {
+   "file": "5ba51dd4dc212b12.bin",
+   "chip": "ESP32-S3",
+   "size": 373056
   },
   "esp32-s3-supermini/wifi": {
    "file": "f4c23283cf8cdc4d.bin",
@@ -376,6 +416,11 @@
    "chip": "ESP32-S3",
    "size": 376368
   },
+  "esp32-s3-zero/tb6612": {
+   "file": "5ba51dd4dc212b12.bin",
+   "chip": "ESP32-S3",
+   "size": 373056
+  },
   "esp32-s3-zero/wifi": {
    "file": "f4c23283cf8cdc4d.bin",
    "chip": "ESP32-S3",
@@ -421,6 +466,11 @@
    "chip": "ESP32-C3",
    "size": 384816
   },
+  "esp32-c3-supermini/tb6612": {
+   "file": "a2e1e9578b4cee11.bin",
+   "chip": "ESP32-C3",
+   "size": 381568
+  },
   "esp32-c3-supermini/wifi": {
    "file": "0c31d7473283f280.bin",
    "chip": "ESP32-C3",
@@ -460,6 +510,11 @@
    "file": "d24789403b1a17b7.bin",
    "chip": "ESP32-C3",
    "size": 384832
+  },
+  "xiao-esp32c3/tb6612": {
+   "file": "2449be5d2eafbd4c.bin",
+   "chip": "ESP32-C3",
+   "size": 381568
   },
   "xiao-esp32c3/wifi": {
    "file": "0c31d7473283f280.bin",
@@ -506,6 +561,11 @@
    "chip": "ESP32-C3",
    "size": 384816
   },
+  "lolin-c3-mini/tb6612": {
+   "file": "693d6d5b19bb16ae.bin",
+   "chip": "ESP32-C3",
+   "size": 381568
+  },
   "lolin-c3-mini/wifi": {
    "file": "0c31d7473283f280.bin",
    "chip": "ESP32-C3",
@@ -550,6 +610,11 @@
    "file": "945738ff75e50ce1.bin",
    "chip": "ESP32-C3",
    "size": 395088
+  },
+  "esp32-c3-devkitm-1/tb6612": {
+   "file": "ea3c07a00dab16b6.bin",
+   "chip": "ESP32-C3",
+   "size": 391856
   },
   "esp32-c3-devkitm-1/wifi": {
    "file": "79efe2e9dd174546.bin",
@@ -631,6 +696,16 @@
    "chip": "ESP32-C6",
    "size": 364000
   },
+  "esp32-c6-devkitc-1/tb6612": {
+   "file": "80288e0d35e2b7c1.bin",
+   "chip": "ESP32-C6",
+   "size": 373072
+  },
+  "esp32-c6-devkitc-1/tb6612/usb": {
+   "file": "7860389ef1f32e63.bin",
+   "chip": "ESP32-C6",
+   "size": 360800
+  },
   "esp32-c6-devkitc-1/wifi": {
    "file": "c3af17d46d314751.bin",
    "chip": "ESP32-C6",
@@ -686,6 +761,11 @@
    "chip": "ESP32-C6",
    "size": 364000
   },
+  "esp32-c6-supermini/tb6612": {
+   "file": "cbfe8113447aeab0.bin",
+   "chip": "ESP32-C6",
+   "size": 360800
+  },
   "esp32-c6-supermini/wifi": {
    "file": "09478cf4bc7f1ced.bin",
    "chip": "ESP32-C6",
@@ -731,6 +811,11 @@
    "chip": "ESP32-C6",
    "size": 364016
   },
+  "xiao-esp32c6/tb6612": {
+   "file": "d24af6871e3bfb86.bin",
+   "chip": "ESP32-C6",
+   "size": 360800
+  },
   "xiao-esp32c6/wifi": {
    "file": "09478cf4bc7f1ced.bin",
    "chip": "ESP32-C6",
@@ -744,84 +829,84 @@
  },
  "runners": {
   "ESP32/uart/basic": {
-   "file": "0f42f41055b09aa4.bin",
+   "file": "74c3dd4f2cc6209b.bin",
    "chip": "ESP32",
-   "size": 436256
+   "size": 436528
   },
   "ESP32/uart/radio": {
-   "file": "4ba132d0621a1411.bin",
+   "file": "1bbb6f6c2b2d1c56.bin",
    "chip": "ESP32",
-   "size": 1822368
+   "size": 1822640
   },
   "ESP32-S2/usb/basic": {
-   "file": "4b734769649df3a4.bin",
+   "file": "b97eb4a9601749ad.bin",
    "chip": "ESP32-S2",
-   "size": 467344
+   "size": 467616
   },
   "ESP32-S2/usb/radio": {
-   "file": "5771177763ce7feb.bin",
+   "file": "8841dbbd4d4502fa.bin",
    "chip": "ESP32-S2",
-   "size": 1094880
+   "size": 1095152
   },
   "ESP32-S3/uart/basic": {
-   "file": "11b7f69d0ce0ef9f.bin",
+   "file": "8051795804fbe7ed.bin",
    "chip": "ESP32-S3",
-   "size": 443824
+   "size": 444080
   },
   "ESP32-S3/uart/radio": {
-   "file": "82b96398bb227c45.bin",
+   "file": "adb4857323b7ff93.bin",
    "chip": "ESP32-S3",
-   "size": 1317344
+   "size": 1317600
   },
   "ESP32-S3/usb/basic": {
-   "file": "f6ec05b646c011d9.bin",
+   "file": "a6e4b10c97f889e4.bin",
    "chip": "ESP32-S3",
-   "size": 449712
+   "size": 449984
   },
   "ESP32-S3/usb/radio": {
-   "file": "d4cb35fd5ca752d9.bin",
+   "file": "e50565c240e01ecc.bin",
    "chip": "ESP32-S3",
-   "size": 1322560
+   "size": 1322832
   },
   "ESP32-C3/usb/basic": {
-   "file": "de3578bddfcabf85.bin",
+   "file": "93208884d9c31086.bin",
    "chip": "ESP32-C3",
-   "size": 457408
+   "size": 457680
   },
   "ESP32-C3/usb/radio": {
-   "file": "3d62d52a2e9ddfb4.bin",
+   "file": "18b005d8d1bd535a.bin",
    "chip": "ESP32-C3",
-   "size": 1435440
+   "size": 1435696
   },
   "ESP32-C3/uart/basic": {
-   "file": "e9edfea43e77c515.bin",
+   "file": "f8523d462e6ea46d.bin",
    "chip": "ESP32-C3",
-   "size": 450496
+   "size": 450768
   },
   "ESP32-C3/uart/radio": {
-   "file": "15016b47060a4eb1.bin",
+   "file": "5271b0c2599a11f6.bin",
    "chip": "ESP32-C3",
-   "size": 1429520
+   "size": 1429776
   },
   "ESP32-C6/uart/basic": {
-   "file": "8855185816ecdccc.bin",
+   "file": "22b24c801fdd4e78.bin",
    "chip": "ESP32-C6",
-   "size": 433232
+   "size": 433504
   },
   "ESP32-C6/uart/radio": {
-   "file": "831f4d9b8ba14937.bin",
+   "file": "3d549e7751f83bfc.bin",
    "chip": "ESP32-C6",
-   "size": 1605520
+   "size": 1605776
   },
   "ESP32-C6/usb/basic": {
-   "file": "4fea3fc5fb1753c4.bin",
+   "file": "41e257ab0d96bf32.bin",
    "chip": "ESP32-C6",
-   "size": 440096
+   "size": 440368
   },
   "ESP32-C6/usb/radio": {
-   "file": "3a1cd838952e572f.bin",
+   "file": "52c212f0ed58162f.bin",
    "chip": "ESP32-C6",
-   "size": 1611552
+   "size": 1611808
   }
  }
 }

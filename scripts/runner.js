@@ -119,6 +119,11 @@ void setup() {
         if (s.b) busy = true;
         else digitalWrite(s.pin, s.a ? HIGH : LOW);
         break;
+      case ${STEP.motor}:
+        for (int pin : { (int)s.pin, (int)s.a }) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
+        since[i] = 4;  // none of its steps yet
+        busy = true;
+        break;
       case ${STEP.load}: pinMode(s.pin, OUTPUT); digitalWrite(s.pin, LOW); busy = true; break;
       case ${STEP.rgb}:
         if (s.c && s.c != ${LINKED}) busy = true;
@@ -158,6 +163,12 @@ void loop() {
       lit[i] = !lit[i];
       digitalWrite(s.pin, lit[i] ? HIGH : LOW);
       Serial.printf("D4184 on GPIO%d: %s\\n", s.pin, lit[i] ? "ON" : "OFF");
+    }
+    if (s.op == ${STEP.motor} && millis() / s.b % 4 != since[i]) {
+      since[i] = millis() / s.b % 4;
+      digitalWrite(s.pin, since[i] == 0 ? HIGH : LOW);
+      digitalWrite(s.a, since[i] == 2 ? HIGH : LOW);
+      Serial.println(since[i] == 0 ? "Motor: forward" : since[i] == 2 ? "Motor: backward" : "Motor: stopped");
     }
     if (s.op == ${STEP.output} && s.b) digitalWrite(s.pin, (millis() / s.b % 2 ? !s.a : s.a) ? HIGH : LOW);
     if (s.op == ${STEP.rgb} && s.c && s.c != ${LINKED} && millis() / s.c % 2 == lit[i]) {

@@ -1,6 +1,6 @@
 // The same setup as an ESPHome file, for people who use Home Assistant.
 import { BOARDS } from './boards.js';
-import { BOUNCE, COLORS, controls, linkOf } from './sim.js';
+import { BOUNCE, COLORS, controls, linkOf, motorAt, motors } from './sim.js';
 import { PARTS, partsOf } from './parts.js';
 
 const q = t => JSON.stringify(t); // a JSON string is also a quoted YAML one
@@ -26,9 +26,17 @@ export function esphome(s) {
       'on_press:', ...outs.flatMap(([g, l]) => l.toggle ? [call(g, 'toggle')] : [...(l.stay ? [`  - script.stop: off${g}`] : []), call(g, 'turn_on')]),
       ...(ends.length ? ['on_release:', ...ends.map(([g, l]) => l.stay ? `  - script.execute: off${g}` : call(g, 'turn_off'))] : [])];
   };
+  // A motor is one fan with a speed and a direction, unless a button switches its pins.
+  const fans = motors(s).filter(m => !linkOf(s, m.in1) && !linkOf(s, m.in2)), inFan = new Set(fans.flatMap(m => [m.g, m.in1, m.in2]));
+  for (const m of fans) {
+    const c = s.cfg[m.g];
+    for (const g of [m.g, m.in1, m.in2]) add('output', 'platform: ledc', `id: pwm${g}`, `pin: GPIO${g}`, `frequency: ${c.freq}Hz`);
+    add('fan', 'platform: hbridge', `name: ${q(naming(c, m.g, 'Motor'))}`, `pin_a: pwm${m.in1}`, `pin_b: pwm${m.in2}`, `enable_pin: pwm${m.g}`, 'decay_mode: slow', 'restore_mode: ALWAYS_OFF');
+  }
   for (const [g, c] of pins) {
+    if (inFan.has(+g)) continue;
     const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = linkOf(s, g) ? !!c.value : !!l && !l.rgb && !l.on;
-    const name = naming(c, g, part && c.mode !== 'bus' ? part.name : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
+    const name = naming(c, g, part && c.mode !== 'bus' ? c.part === 'tb6612' ? 'Motor speed' : part.name : motorAt(s, g) ? motorAt(s, g).in1 === +g ? 'Motor' : 'Motor reverse' : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
     if (c.mode === 'output') {
       const on = c.blink || linkOf(s, g) ? false : low ? !c.value : !!c.value;
       add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`);

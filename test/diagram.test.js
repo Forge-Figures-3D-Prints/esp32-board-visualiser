@@ -30,7 +30,11 @@ test('every part has a drawing on every board, with each wire in it and none cro
     assert.doesNotMatch(svg, /tabindex|data-tap/, say);
     const lines = [...svg.matchAll(/class="edge" d="([^"]+)"/g)].map(m => pieces(m[1]));
     assert.equal(lines.length, part.pins.length, say);
-    lines.forEach((l, i) => lines.slice(i + 1).forEach(o => assert.ok(!l.some(p => o.some(q => meet(p, q))), `${say}: wires touch`)));
+    // A second wire from the same pin joins the first one, and is the only kind that may touch.
+    const joins = new Set(part.pins.map(p => p.slot)).size < part.pins.length;
+    let touching = 0;
+    lines.forEach((l, i) => lines.slice(i + 1).forEach((o, j) => { const hit = l.some(p => o.some(q => meet(p, q))); if (hit && joins && !j && o.length === 2) touching++; else assert.ok(!hit, `${say}: wires touch`); }));
+    assert.equal(touching, joins ? 1 : 0, say);
     for (const p of part.pins) assert.ok(svg.includes(`>${p.to.replace(/&/g, '&amp;')}</text>`), `${say} ${p.to}`);
   }
 });

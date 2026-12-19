@@ -1,5 +1,6 @@
 import { BOARDS, DEFAULT } from './boards.js';
 import { PARTS, partsOf, cleanParts } from './parts.js';
+import { addPart } from './pick.js';
 
 export const FREQS = { 50: 14, 1000: 12, 5000: 12, 20000: 10 }; // Hz -> duty bits
 export const DEFAULTS = {
@@ -20,6 +21,25 @@ export const blinks = c => ['output', 'rgb'].includes(c.mode) && c.color !== 'of
 // A pin can have a part from src/parts.js on it (part: 'd4184'), so the page says
 // how to wire it. The sketch for a D4184 also reports each switch.
 export const switches = c => c.part === 'd4184' && blinks(c);
+
+// A motor driver's signal pin sets the speed, and holds the GPIO numbers of the two
+// pins that set the direction. motors() lists each one, and motorAt() finds the one a
+// direction pin belongs to. Forward is in1 high, backward is in2 high, and both low is stopped.
+export const motors = s => Object.entries(s.cfg).filter(([, c]) => c.part === 'tb6612').map(([g, c]) => ({ g: +g, in1: c.in1, in2: c.in2 }));
+export const motorAt = (s, g) => motors(s).find(m => m.in1 === +g || m.in2 === +g);
+// Every pin a part uses, from its signal pin.
+export const partPins = (s, g) => [+g, ...(s.cfg[g]?.part === 'tb6612' ? [s.cfg[g].in1, s.cfg[g].in2] : [])];
+// How long each step of the motor's test lasts, in ms, or 0 when it isn't on: forward, stop, backward, stop.
+export const testing = (s, m) => { const a = s.cfg[m.in1], b = s.cfg[m.in2]; return blinks(a) && a.blink === b.blink && a.value === 1 && b.value === 0 ? a.blink : 0; };
+export const MOTOR = { test: [1, 0, 2000], forward: [1, 0], backward: [0, 1], stop: [0, 0] };
+export function motorDoes(s, m) {
+  const a = s.cfg[m.in1], b = s.cfg[m.in2];
+  return testing(s, m) ? 'test' : a.blink || b.blink ? null : Object.keys(MOTOR).find(k => !MOTOR[k][2] && MOTOR[k][0] === a.value && MOTOR[k][1] === b.value);
+}
+export function setMotor(s, m, what) {
+  const [v1, v2, blink] = MOTOR[what], pin = (g, value) => { const { label } = s.cfg[g]; return { mode: 'output', value, ...(blink ? { blink } : {}), ...(label ? { label } : {}) }; };
+  return { ...s, cfg: { ...s.cfg, [m.in1]: pin(m.in1, v1), [m.in2]: pin(m.in2, v2) } };
+}
 
 // A button, switch or motion sensor can control an output or an RGB LED. The
 // output's pin holds the link: by is the input's GPIO, then either toggle (each
@@ -57,13 +77,24 @@ export function link(s, g, by, how = {}) {
   delete on[g];
   if (by === null) return { ...s, on, cfg: { ...s.cfg, [g]: c } };
   if (c.mode === 'output' && s.cfg[g].by === undefined && c.part !== 'relay') c.value = l && !l.rgb ? 1 - l.on : 0;
-  return { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
+  const out = { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
+  // A motor stops its test, and waits for the input.
+  const m = motorAt(s, g), other = m && (m.in1 === +g ? m.in2 : m.in1);
+  if (m && s.cfg[g].by === undefined && !linkOf(s, other)) { const { blink: _, ...o } = s.cfg[other]; out.cfg[other] = { ...o, value: 0 }; }
+  return out;
 }
 // What people expect: a button switches something with each press, and a sensor or switch is followed.
 export const usual = c => ['button', 'touch'].includes(c.part) ? { toggle: true } : {};
 // Drops links to inputs that aren't there any more, and anything a link rules out.
+// A motor driver without all its pins is taken off too.
 export function tidy(s) {
-  const cfg = {};
+  const cfg = {}, { left, right } = boardOf(s), taken = new Set();
+  s = { ...s, cfg: { ...s.cfg } };
+  for (const [g, { in1, in2, ...c }] of Object.entries(s.cfg)) {
+    if (c.part !== 'tb6612') { if (in1 !== undefined || in2 !== undefined) s.cfg[g] = c; continue; }
+    const fine = in1 !== in2 && !taken.size && [in1, in2].every(x => s.cfg[x]?.mode === 'output' && !s.cfg[x].part) && [g, in1, in2].every(x => left.includes(String(x)) || right.includes(String(x)));
+    if (fine) taken.add(g); else { delete c.part; s.cfg[g] = c; }
+  }
   for (const [g, c] of Object.entries(s.cfg)) {
     const { by, toggle, stay, ...rest } = c, l = linkOf(s, g);
     if (!l) { cfg[g] = rest; continue; }
@@ -72,7 +103,7 @@ export function tidy(s) {
   }
   return { ...s, cfg };
 }
-export const partOrPin = (s, g) => { const c = s.cfg[g], l = boardOf(s).pins[g].led; return c.label ?? PARTS[c.part]?.name ?? l?.name ?? (l ? l.rgb ? 'RGB LED' : 'Onboard LED' : null); };
+export const partOrPin = (s, g) => { const c = s.cfg[g], l = boardOf(s).pins[g].led, m = motorAt(s, g); return c.label ?? (m && (m.in1 === +g ? 'Motor' : 'Motor reverse')) ?? PARTS[c.part]?.name ?? l?.name ?? (l ? l.rgb ? 'RGB LED' : 'Onboard LED' : null); };
 // The same in a sentence: the name someone gave it, “the relay”, or its pin. With two alike, the pin says which.
 export function called(s, g, pin = false) {
   const n = partOrPin(s, g);
@@ -109,12 +140,13 @@ export function presets(id) {
   if (I2C) out.i2c = ['I2C scanner', { [I2C.SDA]: { mode: 'bus' }, [I2C.SCL]: { mode: 'bus' }, [p]: { mode: 'output', value: 1 } }];
   if (I2C) out.veml7700 = ['VEML7700 light', { [I2C.SDA]: { mode: 'bus', part: 'veml7700' }, [I2C.SCL]: { mode: 'bus' } }];
   if (SPI) out.spi = ['SPI display', { [SPI.SCK]: { mode: 'bus' }, [SPI.MOSI]: { mode: 'bus' }, [SPI.SS ?? a]: SPI.SS ? { mode: 'bus' } : { mode: 'output', value: 1 }, [k]: { mode: 'output', value: 1 }, [p]: { mode: 'pwm', duty: 80, freq: 5000 } }];
+  out.tb6612 = ['TB6612FNG motor', addPart(blank(id), 'tb6612').s.cfg];
   out.wifi = ['Wi-Fi signal', {}, { wifi: true }];
   if (b.c.ble) out.ble = ['Bluetooth devices', {}, { ble: true }];
   return out;
 }
 // The examples the page offers. The others are in its parts list instead, and stay here so they can be flashed.
-export const EXAMPLES = ['led', 'blink', 'i2c', 'spi', 'mixed'];
+export const EXAMPLES = ['led', 'blink', 'i2c', 'spi', 'tb6612', 'mixed'];
 // An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
@@ -185,7 +217,7 @@ const fitted = s => {
 };
 const FIVE = ['5V', 'VIN', 'VBUS'];
 // The header pin a part's wire goes to on this board.
-const target = (b, g, to) => to === 'pin' ? g : to === '5V' ? FIVE.find(v => b.pins[v]) : b.bus.I2C?.[to] ?? to;
+const target = (s, g, to, b = boardOf(s)) => to === 'pin' ? g : to === 'in1' || to === 'in2' ? s.cfg[g][to] : to === '5V' ? FIVE.find(v => b.pins[v]) : b.bus.I2C?.[to] ?? to;
 
 // Each part in a setup with its wires: which header pin goes to which pin on the
 // part, and its wiring notes. Boards can have several GND or 3V3 pins, so this
@@ -198,7 +230,7 @@ export function wires(s) {
     const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
     const no = many ? ` ${seen[k] = (seen[k] ?? 0) + 1}` : '';
     return { k, g: String(g), name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, pins: PARTS[k].wires.map(([pin, to]) => {
-      const p = slots.filter(x => x.id === String(target(b, g, pin))).sort((x, y) => far(x) - far(y))[0];
+      const p = slots.filter(x => x.id === String(target(s, g, pin))).sort((x, y) => far(x) - far(y))[0];
       return { id: p.id, to, slot: `${p.side}-${p.i}` };
     }), notes: notesFor(s, g, k) };
   });
@@ -209,7 +241,11 @@ export function wires(s) {
 export function connections(s) {
   const parts = wires(s);
   if (!parts.length) return null;
-  if (parts.length === 1) return { part: parts[0].name, pins: parts[0].pins };
+  if (parts.length === 1) {
+    // Two wires can share a pin, such as 3V3 to VCC and STBY.
+    const pins = parts[0].pins.reduce((all, w) => { const at = all.find(p => p.slot === w.slot); if (at) { at.to += `, ${w.to}`; at.brief = '2 wires'; } else all.push({ ...w }); return all; }, []);
+    return { part: parts[0].name, pins };
+  }
   const pins = [];
   for (const { short, pins: own } of parts) for (const { id, to, slot } of own) {
     const at = pins.find(p => p.slot === slot);
@@ -224,7 +260,7 @@ const notesFor = (s, g, k) => k === 'veml7700' ? [
 ] : k === 'd4184' ? [
   `D4184 module: connect GPIO${g} to its PWM or TRIG+ pin and the board’s GND to the GND beside it. The load’s own supply goes to VIN+ and VIN−, and the load to OUT+ and OUT−.`,
   'Test with a small load first. A D4184 module without an optocoupler may not switch on fully from 3.3 V and can get hot. Motors, relays and solenoids need a flyback diode across them.',
-] : [PARTS[k].note.replace(/\{(\w+)\}/g, (_, to) => { const id = target(boardOf(s), g, to); return Number.isInteger(+id) ? `GPIO${id}` : id; })];
+] : [PARTS[k].note].flat().map(t => t.replace(/\{(\w+)\}/g, (_, to) => { const id = target(s, g, to); return Number.isInteger(+id) ? `GPIO${id}` : id; }));
 export const wiring = s => fitted(s).flatMap(([g, k]) => notesFor(s, g, k).map(t => [g, t]));
 
 // Arduino libraries the sketch needs, by their names in the Library Manager.
@@ -293,6 +329,14 @@ export function compose(s) {
       dht.push(`readDHT(dht${g}, ${g});`);
       continue;
     }
+    const motor = motors(s).find(m => m.g === g), m = motor ?? motorAt(s, g), test = m && testing(s, m);
+    // A motor being tested is all written with its speed pin.
+    if (test && !motor) continue;
+    if (test) {
+      vars.push(`int motor${g} = -1;`);
+      setup.push(...[[m.in1, 'AIN1'], [m.in2, 'AIN2']].flatMap(([x, to]) => [`pinMode(${x}, OUTPUT);`, `digitalWrite(${x}, LOW);  // ${to}. With both low, the motor is off`]));
+      loop.push(`int step${g} = millis() / ${test} % 4;  // forward, stop, backward, stop, ${test} ms each`, `if (step${g} != motor${g}) {`, `  motor${g} = step${g};`, `  digitalWrite(${m.in1}, step${g} == 0 ? HIGH : LOW);  // AIN1 high: forward`, `  digitalWrite(${m.in2}, step${g} == 2 ? HIGH : LOW);  // AIN2 high: backward`, `  Serial.println(step${g} == 0 ? "Motor: forward" : step${g} == 2 ? "Motor: backward" : "Motor: stopped");`, '}');
+    }
     const name = l && (l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : l.rgb ? 'onboard RGB LED' : 'onboard LED');
     // A load starts off, and each switch is printed so it can be checked against the module.
     if (switches(c)) {
@@ -314,7 +358,7 @@ export function compose(s) {
     // An output that something controls starts off. The rest is below, once every pin is set up.
     if (linkOf(s, g)) {
       const send = on => c.mode === 'rgb' ? [g, ...(also === null ? [] : [also])].map(p => `${rgbCall(b, p)}${COLORS[c.color].map(v => on && v ? `on ? ${v} : 0` : '0').join(', ')});`) : [`digitalWrite(${g}, ${on ? c.value ? 'on ? LOW : HIGH' : 'on ? HIGH : LOW' : c.value ? 'HIGH' : 'LOW'});`];
-      const what = name ? `the ${name}` : (c.part ? `the ${PARTS[c.part].name.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : `GPIO${g}`);
+      const what = m ? m.in1 === g ? 'the motor' : 'the motor reverse' : name ? `the ${name}` : (c.part ? `the ${PARTS[c.part].name.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : `GPIO${g}`);
       if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`);
       setup.push(...send(false).map((l, i) => i ? l : `${l}  // ${what} off`));
       vars.push(`bool on${g} = false;`);
@@ -333,12 +377,12 @@ ${send(true).map(l => `  ${l}`).join('\n')}
       loop.push(`if (millis() / ${c.blink} % 2 == lit${g}) {  // ${name} blinks ${c.color}, ${c.blink} ms each way`, `  lit${g} = !lit${g};`, `  ${rgb(g)}`, ...(also === null ? [] : [`  ${rgb(also)}  // the same LED on ${l.alsoOn}`]), '}');
       continue;
     }
-    if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, ${c.value ? 'HIGH' : 'LOW'});${l && !l.rgb ? `  // ${l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : 'onboard LED'} ${c.value === l.on ? 'on' : 'off'}` : ''}`);
+    if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`, `digitalWrite(${g}, ${c.value ? 'HIGH' : 'LOW'});${l && !l.rgb ? `  // ${l.name ? l.name.replace(/^[A-Z]/, x => x.toLowerCase()) : 'onboard LED'} ${c.value === l.on ? 'on' : 'off'}` : m ? `  // ${m.in1 === g ? 'AIN1 high: forward' : 'AIN2 high: backward'}` : ''}`);
     if (c.mode === 'rgb') setup.push(`${rgbCall(b, g)}${COLORS[c.color].join(', ')});  // onboard RGB LED ${c.color}`, ...(also === null ? [] : [`${rgbCall(b, also)}${COLORS[c.color].join(', ')});  // the same LED on ${l.alsoOn}`]));
     if (c.mode === 'input') { setup.push(`pinMode(${g}, ${{ up: 'INPUT_PULLUP', down: 'INPUT_PULLDOWN', none: 'INPUT' }[c.pull]});`); read(g, `digitalRead(${g})`); }
     if (c.mode === 'pwm') {
       const bits = FREQS[c.freq];
-      setup.push(`ledcAttach(${g}, ${c.freq}, ${bits});`, `ledcWrite(${g}, ${Math.round(c.duty / 100 * (2 ** bits - 1))});  // ${c.duty}% duty`);
+      setup.push(`ledcAttach(${g}, ${c.freq}, ${bits});`, `ledcWrite(${g}, ${Math.round(c.duty / 100 * (2 ** bits - 1))});  // ${c.duty}% duty${motor ? ', the motor speed' : ''}`);
     }
     if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
@@ -613,7 +657,8 @@ void scanI2C() {
   }
   const scans = s.wifi || (s.ble && boardOf(s).c.ble), doing = [];
   if (!jobs.length && !scans) {
-    doing.push(...pins.flatMap(([g, c]) => switches(c) ? [] : c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
+    const tested = motors(s).filter(m => testing(s, m)).flatMap(m => [m.g, m.in1, m.in2]);
+    doing.push(...pins.flatMap(([g, c]) => switches(c) || tested.includes(g) ? [] : c.mode === 'output' ? [`GPIO${g} ${blinks(c) ? 'blinking' : c.value ? 'high' : 'low'}`]
       : c.mode === 'pwm' ? [`GPIO${g} PWM ${c.duty}%`] : c.mode === 'rgb' ? [`RGB LED ${blinks(c) ? 'blinking ' : ''}${c.color}`] : []));
     if (top.includes('#include <SPI.h>')) doing.push('SPI ready');
     if (setup.some(l => l.startsWith('Serial1.begin'))) doing.push('Serial1 ready');
@@ -624,7 +669,7 @@ void scanI2C() {
 
 export function sketch(s) {
   const { top, vars, fns, jobs, setup, loop } = compose(s), scans = s.wifi || (s.ble && boardOf(s).c.ble);
-  if (jobs.length || scans || list(s).some(([, c]) => switches(c))) setup.unshift('Serial.begin(115200);');
+  if (jobs.length || scans || list(s).some(([, c]) => switches(c)) || motors(s).some(m => testing(s, m))) setup.unshift('Serial.begin(115200);');
   // One job and nothing blinking can simply pause between runs. Otherwise each
   // runs on its own timer, so nothing has to wait.
   if (jobs.length === 1 && !loop.length) loop.push(...jobs[0][2], `delay(${jobs[0][0]});`);
@@ -651,6 +696,7 @@ export function restore(raw, board = DEFAULT) {
     if (blinks({ ...d, blink: c.blink })) d.blink = c.blink;
     const part = cleanParts(c.part, c.mode, pins[g]);
     if (part) d.part = part;
+    if (part === 'tb6612') Object.assign(d, { in1: c.in1, in2: c.in2 });
     if (c.mode !== 'off' && cleanLabel(c.label)) d.label = cleanLabel(c.label);
     if (Number.isInteger(c.by) && canBeControlled(d)) Object.assign(d, { by: c.by, toggle: c.toggle, stay: c.stay });
     out.cfg[g] = d;

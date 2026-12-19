@@ -229,7 +229,7 @@ export function wires(s) {
     const signal = slots.find(p => p.id === String(g)), many = found.filter(f => f[1] === k).length > 1;
     const far = p => Math.abs(p.i - signal.i) + (p.side === signal.side ? 0 : 100);
     const no = many ? ` ${seen[k] = (seen[k] ?? 0) + 1}` : '';
-    return { k, g: String(g), name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, pins: PARTS[k].wires.map(([pin, to]) => {
+    return { k, g: String(g), name: PARTS[k].name + no, short: PARTS[k].name.replace(/ (display|module|sensor)$/, '') + no, ...(PARTS[k].also ? { also: PARTS[k].also.map(([id, to]) => ({ id, to })) } : {}), pins: PARTS[k].wires.map(([pin, to]) => {
       const p = slots.filter(x => x.id === String(target(s, g, pin))).sort((x, y) => far(x) - far(y))[0];
       return { id: p.id, to, slot: `${p.side}-${p.i}` };
     }), notes: notesFor(s, g, k) };

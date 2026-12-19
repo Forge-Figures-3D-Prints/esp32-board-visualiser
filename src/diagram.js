@@ -44,6 +44,30 @@ const SIGNAL = ['sig1', 'sig2', 'sig3'];
 // a colour of its own for each signal.
 const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow' : w.id === 'GND' ? 'gnd' : SIGNAL[n++ % 3]); };
 
+// The TB6612FNG module with every pin where it really is, chip side up, and what goes
+// on each. The order is from SparkFun's board file. Pololu's has VM and GND elsewhere.
+const LEFT = ['VM', 'VCC', 'GND', 'AO1', 'AO2', 'BO2', 'BO1', 'GND'], RIGHT = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
+export function moduleSvg(b, part, ticks = new Set()) {
+  const kind = kinds(part.pins), y = i => 30 + i * 30, L = 176, R = 326;
+  const done = w => ticks.has(tickKey(part, w)) ? ' done' : '';
+  const text = (x, y, t, anchor, c = '', more = '') => `<text class="${c}" x="${x}" y="${y}" style="text-anchor:${anchor};${more}">${esc(t)}</text>`;
+  const wire = (c, w, d) => `<g class="${c}${done(w)}"><path d="${d}"/></g>`;
+  // A wire to the board is a short line to a tag with the board's pin on it.
+  const tag = (to, i, right) => {
+    const n = part.pins.findIndex(p => p.to === to), w = part.pins[n], x = right ? R + 22 : 108, pin = b.pins[w.id];
+    return `<g class="${kind[n]}${done(w)}"><path d="M${right ? R : L} ${y(i)}H${right ? x : x + 50}"/><rect class="tag" x="${x}" y="${y(i) - 11}" width="50" height="22" rx="4"/>${text(x + 25, y(i) + 5, pin.power ? w.id : pin.label ?? `IO${w.id}`, 'middle', '', 'font-size:14px')}</g>`;
+  };
+  const [plus, minus, a1, a2] = part.also;
+  const hole = (x, i, t, side) => `<circle class="pad" cx="${x}" cy="${y(i)}" r="6"/>${text(side ? x - 12 : x + 12, y(i) + 5, t, side ? 'end' : 'start', 'on', 'font-size:14px')}`;
+  const says = `${part.name} module, chip side up. Left edge from the top: ${LEFT.join(', ')}. Right edge from the top: ${RIGHT.join(', ')}. The motor supply goes to VM and GND, and the motor to AO1 and AO2. ${part.pins.map(p => `${p.to} goes to ${p.id} on the board`).join(', ')}.`;
+  return `<svg class="diagram" viewBox="0 0 440 272" style="--wide:470px" role="img" aria-label="${esc(says)}"><rect x="${L - 10}" y="6" width="${R - L + 20}" height="258" rx="6" fill="#b52b2b"/>${box(234, 84, 34, 102, '#17181a', 'rx="2"')}
+<g class="lines">${wire('vm', plus, `M100 ${y(0)}H${L}`)}${wire('gnd', minus, `M100 ${y(2)}H${L}`)}${wire('mot', a1, `M76 ${y(3)}H${L}`)}${wire('mot', a2, `M76 ${y(4)}H${L}`)}${tag('VCC', 1)}${['PWMA', 'AIN2', 'AIN1', 'STBY'].map((t, i) => tag(t, i, true)).join('')}${tag('GND', 7, true)}</g>
+<rect class="thing" x="3" y="14" width="98" height="86" rx="5"/>${text(92, 36, '+', 'end')}${text(92, 94, '−', 'end')}${text(10, 42, 'Motor', 'start')}${text(10, 60, 'supply', 'start')}${text(10, 78, '4.5–13.5 V', 'start', '', 'font-size:13px')}
+<circle class="thing" cx="54" cy="135" r="29"/>${text(54, 140, 'Motor', 'middle', '', 'font-size:14px')}
+${text(160, 200, 'Second motor', 'end', 'spare')}${text(160, 245, 'Spare', 'end', 'spare')}${text(342, 185, 'For a second', 'start', 'spare')}${text(342, 202, 'motor', 'start', 'spare')}
+${LEFT.map((t, i) => hole(L, i, t)).join('')}${RIGHT.map((t, i) => hole(R, i, t, true)).join('')}</svg>`;
+}
+
 export function diagramSvg(b, part, ticks = new Set()) {
   const kind = kinds(part.pins), h = height(b), w = b.draw.w;
   const ends = part.pins.map((p, i) => {

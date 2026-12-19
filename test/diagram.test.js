@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS } from '../src/boards.js';
-import { diagramSvg } from '../src/diagram.js';
+import { diagramSvg, moduleSvg } from '../src/diagram.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { quoteHref, quoteText } from '../src/quote.js';
 import { fromHash } from '../src/share.js';
 import { blank, wires } from '../src/sim.js';
-import { tickKey } from '../src/ticks.js';
+import { prune, tickKey } from '../src/ticks.js';
 
 // The straight pieces of each wire, as drawn.
 const pieces = d => {
@@ -37,6 +37,28 @@ test('every part has a drawing on every board, with each wire in it and none cro
     assert.equal(touching, joins ? 1 : 0, say);
     for (const p of part.pins) assert.ok(svg.includes(`>${p.to.replace(/&/g, '&amp;')}</text>`), `${say} ${p.to}`);
   }
+});
+
+test('the motor driver’s drawing has every pin in its real place, with the board’s own pins on it', () => {
+  for (const b of Object.values(BOARDS)) {
+    const part = wires(addPart(blank(b.id), 'tb6612').s)[0], svg = moduleSvg(b, part);
+    assert.doesNotMatch(svg, /undefined|NaN/, b.id);
+    const pins = [...svg.matchAll(/class="pad" cx="(\d+)" cy="\d+" r="6"\/><text[^>]*>([^<]+)</g)], edge = x => pins.filter(m => m[1] === x).map(m => m[2]);
+    // From the pads in SparkFun's board file, Motor_Driver-Dual_TB6612FNG v11.
+    assert.deepEqual(edge('176'), ['VM', 'VCC', 'GND', 'AO1', 'AO2', 'BO2', 'BO1', 'GND']);
+    assert.deepEqual(edge('326'), ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND']);
+    assert.equal(svg.match(/class="tag"/g).length, part.pins.length, b.id);
+    for (const p of part.pins) assert.ok(svg.includes(`>${b.pins[p.id].power ? p.id : b.pins[p.id].label ?? `IO${p.id}`}</text>`), `${b.id} ${p.to}`);
+  }
+});
+
+test('the motor and its supply can be ticked off too', () => {
+  const b = BOARDS['esp32-c3-supermini'], part = wires(addPart(blank(b.id), 'tb6612').s)[0];
+  assert.deepEqual(part.also.map(w => w.to), ['VM', 'GND', 'AO1', 'AO2']);
+  const ticks = new Set([...part.pins, ...part.also].map(w => tickKey(part, w)));
+  assert.equal(ticks.size, 10);
+  assert.deepEqual(prune(ticks, [part]), ticks);
+  assert.equal(moduleSvg(b, part, ticks).match(/ done"/g).length, 10);
 });
 
 test('a ticked wire fades in the drawing', () => {

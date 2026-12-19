@@ -1,6 +1,6 @@
 // The Wiring tab: problems first, then each part's wires to tick off, then advice.
 import { warnings, wires } from './sim.js';
-import { diagramSvg } from './diagram.js';
+import { diagramSvg, moduleSvg } from './diagram.js';
 import { prune, tickKey } from './ticks.js';
 import { $, app, onDraw, onOpen, onSave, draw } from './state.js';
 import { isPhone, setSize } from './panel.js';
@@ -27,9 +27,10 @@ onDraw('wiring', () => {
   const name = id => pins[id].power ? id : pins[id].name + (pins[id].label ? ` (${pins[id].label})` : '');
   $('wiring').innerHTML = `${wrong.length ? `<div><h2>To fix</h2>${wrong.map(([g, t]) => `<p class="note problem">${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}</div>` : ''}
 ${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go. Go by the names printed on your part, since the order of its pins can differ from the drawing.</p></div>
-${parts.map((p, i) => { const done = p.pins.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === p.pins.length ? 'All connected' : `${done} of ${p.pins.length}`}</span></legend>
-<details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>Drawing</summary>${diagramSvg(app.b, p, ticks)}</details>
-${p.pins.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${name(w.id)}</b><span>to ${w.to}</span></label>`; }).join('')}
+${parts.map((p, i) => { const all = [...p.pins, ...p.also ?? []], done = all.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === all.length ? 'All connected' : `${done} of ${all.length}`}</span></legend>
+<details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>${p.also ? 'From the board' : 'Drawing'}</summary>${diagramSvg(app.b, p, ticks)}</details>
+${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks)}<p class="small">This is SparkFun’s module with the chip facing you. Others differ: on Pololu’s, the top left pin is GND, not VM. <b>Match the names printed on yours, not the position.</b> With the chip facing away, left and right swap.</p></details>` : ''}
+${all.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${pins[w.id] ? name(w.id) : w.id}</b><span>to ${w.to}</span></label>`; }).join('')}
 ${p.notes.map(t => `<p class="small">${t}</p>`).join('')}</fieldset>`; }).join('')}
 <div class="chips"><button id="showpins">Show these pins on the board</button><button id="print2">Print pinout card</button></div>` : '<div><h2>Wiring</h2><p>Add a part on the Build tab to see how to wire it.</p></div>'}
 ${tips.length ? `<div><h3>Good to know</h3>${tips.map(([, t]) => `<p class="note advice">${t}</p>`).join('')}</div>` : ''}`;

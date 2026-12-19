@@ -1,6 +1,6 @@
 // The Wiring tab: problems first, then each part's wires to tick off, then advice.
 import { warnings, wires } from './sim.js';
-import { diagramSvg, moduleSvg } from './diagram.js';
+import { diagramSvg, fullSvg, moduleSvg } from './diagram.js';
 import { prune, tickKey } from './ticks.js';
 import { $, app, onDraw, onOpen, onSave, draw } from './state.js';
 import { isPhone, setSize } from './panel.js';
@@ -19,6 +19,20 @@ onSave(() => { app.ticks = prune(app.ticks, wires(app.s)); store(); });
 
 // Which drawings are open, by part. The first one is until it's closed.
 const drawn = new Map();
+// The part whose whole drawing is on show, large, in a dialog.
+let whole = null;
+function drawWhole() {
+  const p = wires(app.s).find(x => place(x) === whole);
+  if (!p) return $('whole').close();
+  $('wholetitle').textContent = `${p.name} and ${app.b.name}`;
+  $('wholehint').innerHTML = p.also ? `SparkFun’s module with the ${chip ? 'chip' : 'printed names'} facing you. <b>Match the names printed on yours, not the position.</b><span class="swipe"> Swipe sideways to see it all.</span>` : 'Go by the names printed on your part, since the order of its pins can differ from the drawing.';
+  $('wholeview').innerHTML = fullSvg(app.b, p, app.ticks, chip);
+  $('wholeflip').hidden = !p.also;
+  $('wholeflip').textContent = `Show the ${chip ? 'label' : 'chip'} side`;
+}
+$('wholeflip').addEventListener('click', () => { chip = !chip; draw(); drawWhole(); });
+// The button is drawn again when anything changes, so the browser can't always give it the focus back.
+$('whole').addEventListener('close', () => $('wiring').querySelector(`[data-full="${whole}"]`)?.focus({ preventScroll: true }));
 // Which side of a module is drawn: the one with the names on it, or the chip.
 let chip = false;
 const place = p => `${p.k}@${p.g}`;
@@ -30,6 +44,7 @@ onDraw('wiring', () => {
   $('wiring').innerHTML = `${wrong.length ? `<div><h2>To fix</h2>${wrong.map(([g, t]) => `<p class="note problem">${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}</div>` : ''}
 ${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go. Go by the names printed on your part, since the order of its pins can differ from the drawing.</p></div>
 ${parts.map((p, i) => { const all = [...p.pins, ...p.also ?? []], done = all.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === all.length ? 'All connected' : `${done} of ${all.length}`}</span></legend>
+<button class="whole" data-full="${place(p)}" aria-haspopup="dialog">Full diagram<span class="sr"> of the ${p.name}</span></button>
 <details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>${p.also ? 'From the board' : 'Drawing'}</summary>${diagramSvg(app.b, p, ticks)}</details>
 ${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks, chip)}<p class="small">This is SparkFun’s module with the ${chip ? 'chip' : 'printed names'} facing you. Others differ: Pololu’s has VM and GND in different places. <b>Match the names printed on yours, not the position.</b></p><button id="flip">Show the ${chip ? 'label' : 'chip'} side</button></details>` : ''}
 ${all.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${pins[w.id] ? name(w.id) : w.id}</b><span>to ${w.to}</span></label>`; }).join('')}
@@ -49,6 +64,8 @@ $('wiring').addEventListener('change', e => {
 $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) drawn.set(e.target.dataset.drawing, e.target.open); }, true);
 $('wiring').addEventListener('click', e => {
   if (e.target.id === 'flip') { chip = !chip; draw(); $('flip').focus({ preventScroll: true }); return; }
+  const full = e.target.closest('[data-full]');
+  if (full) { whole = full.dataset.full; drawWhole(); $('whole').showModal(); return; }
   if (e.target.id !== 'showpins') return;
   if (isPhone()) setSize('half');
   flashPins();

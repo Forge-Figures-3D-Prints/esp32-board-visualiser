@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS } from '../src/boards.js';
-import { diagramSvg, moduleSvg } from '../src/diagram.js';
+import { clash, diagramSvg, fullSvg, moduleSvg } from '../src/diagram.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { quoteHref, quoteText } from '../src/quote.js';
@@ -53,6 +53,25 @@ test('the motor driver’s drawing has every pin in its real place, with the boa
     assert.equal(svg.match(/class="tag"/g).length, part.pins.length, b.id);
     for (const p of part.pins) assert.ok(svg.includes(`>${b.pins[p.id].power ? p.id : b.pins[p.id].label ?? `IO${p.id}`}</text>`), `${b.id} ${p.to}`);
   }
+});
+
+test('the full diagram joins every pin to the right place, and no two wires look like one', () => {
+  for (const b of Object.values(BOARDS)) for (const chip of [false, true]) {
+    const part = wires(addPart(blank(b.id), 'tb6612').s)[0], svg = fullSvg(b, part, new Set(), chip), say = `${b.id} ${chip ? 'chip' : 'label'}`;
+    assert.doesNotMatch(svg, /undefined|NaN|tabindex|data-tap/, say);
+    const [dx, dy] = svg.match(/<g transform="translate\(([-\d.]+) ([-\d.]+)\)">/).slice(1).map(Number);
+    const pads = [...svg.matchAll(/class="pad" cx="(\d+)" cy="(\d+)" r="6"\/><text[^>]*>([^<]+)</g)].map(m => ({ x: +m[1] + dx, y: +m[2] + dy, to: m[3] }));
+    assert.equal(pads.length, 16, say);
+    const paths = [...svg.matchAll(/class="edge" d="M([^"]+)"/g)].map(m => m[1].split('L').map(p => p.split(' ').map(Number)));
+    assert.equal(paths.length, part.pins.length, say);
+    paths.forEach((p, i) => {
+      const [x, y] = p.at(-1), hit = pads.find(q => Math.hypot(q.x - x, q.y - y) < 7);
+      assert.equal(hit?.to, part.pins[i].to, `${say} ${part.pins[i].to}`);
+      paths.slice(i + 1).forEach((q, j) => { if (part.pins[i].slot !== part.pins[i + 1 + j].slot) assert.ok(clash(p, q) < 50, `${say}: ${part.pins[i].to} runs along ${part.pins[i + 1 + j].to}`); });
+    });
+  }
+  const relay = wires(addPart(blank('esp32-c3-supermini'), 'relay').s)[0], b = BOARDS['esp32-c3-supermini'];
+  assert.equal(fullSvg(b, relay), diagramSvg(b, relay));
 });
 
 test('the motor and its supply can be ticked off too', () => {

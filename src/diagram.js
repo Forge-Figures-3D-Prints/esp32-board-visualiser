@@ -49,7 +49,8 @@ const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow'
 // printed on the side without the chip, so it's drawn from there unless chip is set.
 // Everything is placed as seen from the chip side, and M() mirrors it for the other.
 const LEFT = ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], RIGHT = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
-export function moduleSvg(b, part, ticks = new Set(), chip = false) {
+// tags is false in the whole drawing, where real wires take their place.
+function modulePicture(b, part, ticks, chip, tags) {
   const kind = kinds(part.pins), y = i => 30 + i * 30, L = 176, R = 326, M = x => chip ? x : 440 - x;
   const done = w => ticks.has(tickKey(part, w)) ? ' done' : '';
   const text = (x, y, t, anchor, c = '', size = 15) => `<text class="${c}" x="${M(x)}" y="${y}" style="text-anchor:${chip ? anchor : { start: 'end', end: 'start' }[anchor] ?? anchor};font-size:${size}px">${esc(t)}</text>`;
@@ -62,14 +63,80 @@ export function moduleSvg(b, part, ticks = new Set(), chip = false) {
   };
   const [plus, minus, a1, a2] = part.also;
   const hole = (x, i, t, side) => `<circle class="pad" cx="${M(x)}" cy="${y(i)}" r="6"/>${text(side ? x - 12 : x + 12, y(i) + 5, t, side ? 'end' : 'start', 'on', 14)}`;
-  const edges = chip ? [LEFT, RIGHT] : [RIGHT, LEFT];
-  const says = `${part.name} module, ${chip ? 'chip' : 'label'} side up. Left edge from the top: ${edges[0].join(', ')}. Right edge from the top: ${edges[1].join(', ')}. The motor supply goes to VM and GND, and the motor to A01 and A02. ${part.pins.map(p => `${p.to} goes to ${p.id} on the board`).join(', ')}.`;
-  return `<svg class="diagram" viewBox="0 0 440 272" style="--wide:470px" role="img" aria-label="${esc(says)}">${rect(L - 10, 6, R - L + 20, 258, 'rx="6" fill="#b52b2b"')}${chip ? box(234, 84, 34, 102, '#17181a', 'rx="2"') : ''}
-<g class="lines">${wire('vm', plus, 100, 0)}${wire('gnd', minus, 100, 2)}${wire('mot', a1, 76, 3)}${wire('mot', a2, 76, 4)}${tag('VCC', 1)}${['PWMA', 'AIN2', 'AIN1', 'STBY'].map((t, i) => tag(t, i, true)).join('')}${tag('GND', 7, true)}</g>
+  return `${rect(L - 10, 6, R - L + 20, 258, 'rx="6" fill="#b52b2b"')}${chip ? box(234, 84, 34, 102, '#17181a', 'rx="2"') : ''}
+<g class="lines">${wire('vm', plus, 100, 0)}${wire('gnd', minus, 100, 2)}${wire('mot', a1, 76, 3)}${wire('mot', a2, 76, 4)}${tags ? tag('VCC', 1) + ['PWMA', 'AIN2', 'AIN1', 'STBY'].map((t, i) => tag(t, i, true)).join('') + tag('GND', 7, true) : ''}</g>
 ${rect(3, 14, 98, 86, 'class="thing" rx="5"')}${text(92, 36, '+', 'end')}${text(92, 94, '−', 'end')}${text(10, 42, 'Motor', 'start')}${text(10, 60, 'supply', 'start')}${text(10, 78, '4.5–13.5 V', 'start', '', 13)}
 <circle class="thing" cx="${M(54)}" cy="135" r="29"/>${text(54, 140, 'Motor', 'middle', '', 14)}
-${text(160, 200, 'Second motor', 'end', 'spare', 13)}${text(160, 245, 'Spare', 'end', 'spare', 13)}${text(342, 185, 'For a second', 'start', 'spare', 13)}${text(342, 202, 'motor', 'start', 'spare', 13)}
-${LEFT.map((t, i) => hole(L, i, t)).join('')}${RIGHT.map((t, i) => hole(R, i, t, true)).join('')}</svg>`;
+${text(160, 200, 'Second motor', 'end', 'spare', 13)}${text(160, 245, 'Spare', 'end', 'spare', 13)}${tags ? text(342, 185, 'For a second', 'start', 'spare', 13) + text(342, 202, 'motor', 'start', 'spare', 13) : ''}
+${LEFT.map((t, i) => hole(L, i, t)).join('')}${RIGHT.map((t, i) => hole(R, i, t, true)).join('')}`;
+}
+function moduleSays(part, chip) {
+  const edges = chip ? [LEFT, RIGHT] : [RIGHT, LEFT];
+  return `${part.name} module, ${chip ? 'chip' : 'label'} side up. Left edge from the top: ${edges[0].join(', ')}. Right edge from the top: ${edges[1].join(', ')}. The motor supply goes to VM and GND, and the motor to A01 and A02. ${part.pins.map(p => `${p.to} goes to ${p.id} on the board`).join(', ')}.`;
+}
+export const moduleSvg = (b, part, ticks = new Set(), chip = false) => `<svg class="diagram" viewBox="0 0 440 272" style="--wide:470px" role="img" aria-label="${esc(moduleSays(part, chip))}">${modulePicture(b, part, ticks, chip, true)}</svg>`;
+
+// The board without its tap targets, to sit inside a drawing.
+function miniBoard(b) {
+  const board = boardSvg(b), [, , bw, bh] = board.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  return { bh, svg: board.replace(/<svg [^>]*>/, `<svg class="mini" x="0" y="-20" width="${bw}" height="${bh}" viewBox="0 -20 ${bw} ${bh}">`).replace(/ role="button" tabindex="0"| data-tap="\w+"/g, '').replace(/class="tap"/g, '') };
+}
+
+// Every order of 0 to n - 1.
+const orders = n => n ? orders(n - 1).flatMap(o => o.concat(n - 1).map((_, i) => [...o.slice(0, i), n - 1, ...o.slice(i)])) : [[]];
+// How badly two wires get in each other's way: 1 for each crossing, and far more for
+// running along the same line, which would look like one wire.
+export function clash(p, q) {
+  let n = 0;
+  for (let i = 1; i < p.length; i++) for (let j = 1; j < q.length; j++) {
+    const [a, b] = [p[i - 1], p[i]], [c, d] = [q[j - 1], q[j]], lo = (u, v, k) => Math.min(u[k], v[k]), hi = (u, v, k) => Math.max(u[k], v[k]);
+    const flat = (u, v) => u[1] === v[1], up = (u, v) => u[0] === v[0], k = flat(a, b) && flat(c, d) ? 0 : up(a, b) && up(c, d) ? 1 : -1;
+    if (k >= 0) { if (Math.abs(a[1 - k] - c[1 - k]) < 7 && Math.min(hi(a, b, k), hi(c, d, k)) > Math.max(lo(a, b, k), lo(c, d, k))) n += 50; }
+    else if (hi(a, b, 0) >= lo(c, d, 0) && hi(c, d, 0) >= lo(a, b, 0) && hi(a, b, 1) >= lo(c, d, 1) && hi(c, d, 1) >= lo(a, b, 1)) n++;
+  }
+  return n;
+}
+
+// The whole job in one drawing: the board, every wire, and the part with all its pins
+// in their real places. Only the motor driver has more to show than diagramSvg does.
+// The module keeps its real pin order, so some wires have to cross: each gets its own
+// lane between the two, in whichever order crosses least. With the chip side up the
+// signal pins face left, so the module goes on the board's left. As in diagramSvg,
+// everything is worked out for a part on the right and mirrored with X().
+export function fullSvg(b, part, ticks = new Set(), chip = false) {
+  if (!part.also) return diagramSvg(b, part, ticks);
+  const kind = kinds(part.pins), h = height(b), w = b.draw.w, X = x => chip ? w - x : x, near = chip ? 'left' : 'right', mini = miniBoard(b);
+  const ends = part.pins.map((p, i) => {
+    const [side, n] = p.slot.split('-'), at = pad(b, side, +n);
+    return { ...p, kind: kind[i], near: side === near, x: X(at.x), y: at.y, y2: at.y + (at.inner ? GAP / 2 : 0) };
+  });
+  const far = ends.filter(e => !e.near).sort((x, y) => y.y2 - x.y2), floor = Math.max(h, mini.bh - 20) + 14, outer = -58;
+  const lane = i => w + 58 + i * LANE, P = lane(ends.length) + 18, power = P + 150;
+  const route = (e, i, top) => {
+    const x = lane(i), row = n => top + n * 30, down = far.indexOf(e);
+    const out = [[e.x, e.y], ...(e.y2 === e.y ? [] : [[e.x + (e.near ? 1 : -1) * GAP / 2, e.y2]]), ...(e.near ? [[x, e.y2]] : [[outer - down * LANE, e.y2], [outer - down * LANE, floor + down * LANE], [x, floor + down * LANE]])];
+    // VCC is on the module's other edge, so its wire goes over the top.
+    return e.to === 'VCC' ? [...out, [x, row(0) - 40], [power + 30, row(0) - 40], [power + 30, row(1)], [power + 6, row(1)]] : [...out, [x, row(RIGHT.indexOf(e.to))], [P - 6, row(RIGHT.indexOf(e.to))]];
+  };
+  let best = { cost: Infinity };
+  for (const shift of [0, 6, -6, 12, -12]) {
+    const top = h / 2 - 105 + shift, paths = ends.map(e => ends.map((_, i) => route(e, i, top)));
+    const between = ends.map((e, m) => ends.map((f, n) => n <= m ? null : paths[m].map(p => paths[n].map(q => e.slot === f.slot ? 0 : clash(p, q)))));
+    for (const o of orders(ends.length)) {
+      let cost = 0;
+      for (let m = 0; m < o.length; m++) for (let n = m + 1; n < o.length; n++) cost += between[m][n][o[m]][o[n]];
+      if (cost < best.cost) best = { cost, top, paths: ends.map((_, m) => paths[m][o[m]]) };
+    }
+  }
+  const shown = id => b.pins[id].power ? id : b.pins[id].label ?? `IO${id}`;
+  const d = ends.map((_, m) => 'M' + best.paths[m].map(([x, y]) => `${X(x)} ${y}`).join('L'));
+  const lines = ends.map((e, m) => {
+    // The gap where one wire crosses another. Wires from the same pin join, so theirs all go first.
+    const gaps = ends.findIndex(f => f.slot === e.slot) === m ? ends.map((f, n) => f.slot === e.slot ? `<path class="edge" d="${d[n]}"/>` : '').join('') : '';
+    return `${gaps}<g class="${e.kind}${ticks.has(tickKey(part, e)) ? ' done' : ''}"><path d="${d[m]}"/><circle cx="${X(e.x)}" cy="${e.y}" r="8"/><text class="pn" x="${X(e.near ? w + 5 : -5)}" y="${e.y2 - 6}" style="text-anchor:${e.near === !chip ? 'start' : 'end'}">${esc(shown(e.id))}</text></g>`;
+  }).join('');
+  const x0 = far.length ? outer - (far.length - 1) * LANE - 8 : -8, x1 = P + 328, y0 = Math.min(-20, best.top - 50), y1 = Math.max(far.length ? floor + (far.length - 1) * LANE + 8 : floor - 6, best.top + 240);
+  return `<svg class="diagram full" viewBox="${chip ? w - x1 : x0} ${y0} ${x1 - x0} ${y1 - y0}" role="img" aria-label="${esc(`The ${b.name} wired to the motor driver. ${moduleSays(part, chip)}`)}">${mini.svg}<g transform="translate(${X(P) - (chip ? 326 : 114)} ${best.top - 30})">${modulePicture(b, part, ticks, chip, false)}</g><g class="lines">${lines}</g></svg>`;
 }
 
 export function diagramSvg(b, part, ticks = new Set()) {
@@ -86,7 +153,7 @@ export function diagramSvg(b, part, ticks = new Set()) {
   const inline = PARTS[part.k].inline, label = 58, lane0 = w + label, laneX = i => lane0 + i * LANE, boxX = laneX(order.length) + (inline ? 62 : 12);
   const first = a.length ? Math.min(...a.map((e, i) => e.y2 - i * GAP)) : Math.max(20, h / 2 - order.length * GAP / 2);
   const tall = Math.max(84, order.length * GAP + 14), ty = i => first + i * GAP, mid = (ty(0) + ty(order.length - 1)) / 2, top = mid - tall / 2;
-  const board = boardSvg(b), [, , bw, bh] = board.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  const { svg: mini, bh } = miniBoard(b);
   const floor = Math.max(h, bh - 20) + 14, outer = -label;
   const text = (x, y, t, c, anchor) => `<text class="${c}" x="${X(x)}" y="${y}" style="text-anchor:${right ? anchor : { start: 'end', end: 'start' }[anchor]}">${esc(t)}</text>`;
   const shown = id => b.pins[id].power ? id : b.pins[id].label ?? `IO${id}`;
@@ -105,7 +172,6 @@ export function diagramSvg(b, part, ticks = new Set()) {
   const at = k => ty(order.findIndex(e => e.kind === k)), [j0, j1] = [at('gnd'), at('sig1')], jx = X(boxX + 74), jm = (j0 + j1) / 2;
   const joined = PARTS[part.k].divider ? `${line(`M${X(boxX + 66)} ${j0}H${jx}V${j1}H${X(boxX + 58)}`, '#8a8f94', 2)}<rect class="res" x="${jx - 5}" y="${jm - 15}" width="10" height="30" rx="3"/>` : '';
   const x0 = far.length ? outer - (far.length - 1) * LANE - 8 : -8, x1 = boxX + BOX + 6, y0 = Math.min(-20, top - 4), y1 = Math.max(far.length ? floor + (far.length - 1) * LANE + 8 : floor - 6, top + tall + 4);
-  const mini = board.replace(/<svg [^>]*>/, `<svg class="mini" x="0" y="-20" width="${bw}" height="${bh}" viewBox="0 -20 ${bw} ${bh}">`).replace(/ role="button" tabindex="0"| data-tap="\w+"/g, '').replace(/class="tap"/g, '');
   const says = `${part.name} beside the ${b.name}. ${part.pins.map(p => `${shown(p.id)} to ${p.to}`).join(', ')}.`;
   const left = right ? x0 : w - x1;
   return `<svg class="diagram" viewBox="${left} ${y0} ${x1 - x0} ${y1 - y0}" style="--wide:${Math.round((x1 - x0) * 1.05)}px" role="img" aria-label="${esc(says)}">${mini}${module}<g class="lines">${lines}</g>${joined}${holes}</svg>`;

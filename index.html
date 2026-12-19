@@ -126,6 +126,12 @@
   <progress id="flashbar" max="1" value="0" hidden></progress>
   <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="byhand">Use the Arduino IDE instead</button><button data-close>Close</button></div>
 </dialog>
+<dialog id="whole" aria-labelledby="wholetitle">
+  <h2 id="wholetitle"></h2>
+  <p class="small" id="wholehint"></p>
+  <div id="wholeview" tabindex="0" role="group" aria-labelledby="wholetitle"></div>
+  <div class="chips"><button id="wholeflip"></button><button data-close>Close</button></div>
+</dialog>
 <dialog id="mover" aria-labelledby="movertitle">
   <h2 id="movertitle">Move to another board</h2>
   <div class="field"><label for="moveto">Which board?</label><select id="moveto"></select></div>

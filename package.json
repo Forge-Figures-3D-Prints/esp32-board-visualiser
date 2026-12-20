@@ -2,6 +2,7 @@
   "name": "esp32-board-visualiser",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.js",

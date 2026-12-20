@@ -1,5 +1,5 @@
-// The panel beside the board: its tabs, how tall it is on a phone, the small
-// menus, the message that pops up after a change, and keeping a pin in view.
+// The panel beside the board: its tabs, how tall it is on a phone, folding it
+// away on a computer, the small menus, the message that pops up after a change, and keeping a pin in view.
 import { $ } from './state.js';
 
 const TABS = { build: 'build', pin: 'pin', wiring: 'wiring', code: 'code-tab', monitor: 'monitor' };
@@ -14,7 +14,28 @@ export function setSize(z) {
   $('panel').dataset.size = document.documentElement.dataset.sheet = z;
   $('handle').setAttribute('aria-label', z === 'full' ? 'Make this panel smaller' : 'Make this panel bigger');
 }
-export function openTab(name, z = ['wiring', 'code', 'monitor'].includes(name) ? 'full' : 'half') {
+// On a computer the panel folds away to a rail of its tabs, so the board gets the room.
+// It stays that way on the next visit: src/theme.js folds it before the page draws.
+const root = document.documentElement, FOLD = 'panel';
+const folded = () => !isPhone() && root.dataset.panel === 'folded';
+function setFold(on) {
+  root.dataset.panel = on ? 'folded' : 'open';
+  try { localStorage.setItem(FOLD, root.dataset.panel); } catch { /* storage is optional */ }
+  showFold();
+}
+function showFold() {
+  const on = folded();
+  $('fold').setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel');
+  $('fold').title = on ? 'Show the panel' : 'Hide the panel';
+  $('tabs').setAttribute('aria-orientation', on ? 'vertical' : 'horizontal');
+}
+$('fold').addEventListener('click', () => setFold(!folded()));
+phone.addEventListener('change', showFold);
+showFold();
+
+// Opening a tab unfolds the panel, unless stay is set.
+export function openTab(name, z = ['wiring', 'code', 'monitor'].includes(name) ? 'full' : 'half', stay = false) {
+  if (folded() && !stay) setFold(false);
   if (name !== tab) $('body').scrollTop = 0;
   tab = name;
   for (const [k, id] of Object.entries(TABS)) {
@@ -34,7 +55,7 @@ $('tabs').addEventListener('click', e => {
 });
 $('tabs').addEventListener('keydown', e => {
   const names = Object.keys(TABS).filter(k => !$(`tab-${k}`).hidden), n = names.length, i = names.indexOf(tab);
-  const to = { ArrowRight: names[(i + 1) % n], ArrowLeft: names[(i + n - 1) % n], Home: names[0], End: names[n - 1] }[e.key];
+  const to = { [folded() ? 'ArrowDown' : 'ArrowRight']: names[(i + 1) % n], [folded() ? 'ArrowUp' : 'ArrowLeft']: names[(i + n - 1) % n], Home: names[0], End: names[n - 1] }[e.key];
   if (!to) return;
   e.preventDefault();
   openTab(to);

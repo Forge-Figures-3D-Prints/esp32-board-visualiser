@@ -38,7 +38,8 @@ onOpen(() => {
   Object.entries(docs(id)).forEach(([k, href]) => { $(k).href = href; });
   hideToast();
   // Someone sent a link with parts in it wants to wire them up. Everyone else starts at the beginning.
-  openTab(app.sent && connections(app.s) ? 'wiring' : 'build', 'half');
+  const wire = app.sent && connections(app.s);
+  openTab(wire ? 'wiring' : 'build', 'half', !wire);
 });
 onDraw('bar', () => {
   $('shared').hidden = !app.sent;

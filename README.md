@@ -8,7 +8,7 @@
 
 **Try it: [esp32visualiser.forgeandfigures.co.za](https://esp32visualiser.forgeandfigures.co.za)**
 
-A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel with tabs (on a phone, a sheet at the bottom of the screen):
+A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel with tabs (on a phone, a sheet at the bottom of the screen; on a computer, the arrow beside the tabs folds it away to the right edge, and it stays folded on the next visit until a tab or a pin opens it):
 
 - **Build**: add parts one at a time, or start from an example. The page picks the pins.
 - **Pin**: what the pin you tapped can do, and how it's used: output (steady or blinking), input, PWM, analog or bus.

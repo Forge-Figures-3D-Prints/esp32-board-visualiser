@@ -41,7 +41,6 @@ These work anywhere, with no board:
 - “Copy link to this setup” in the Share menu puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it. A link with parts in it opens on the Wiring tab.
 - Adding a part (an LED, a relay, a DHT22, an OLED display and so on) picks good pins for it, keeps everything already set up, shows the wiring and writes the sketch. “Undo” takes back any change. Parts and their wiring notes live in `src/parts.js`. Some sketches need an Arduino library, and the page says which.
 - The drawings on the Wiring tab come from `src/diagram.js`. The part goes on the side of the board with most of its pins, and its own pins are put in an order that keeps wires from crossing, which the tests check for every part on every board. Real parts order their pins differently, so the page says to go by the printed names.
-- “Get this built” on the Build tab opens WhatsApp with a quote request for the setup: the board, the parts and their pins, any names given to pins, a link that opens the setup, and a few questions to fill in. The visitor sends it; the page sends nothing. The text is in `src/quote.js`.
 - Wiring ticks are kept on the visitor's device for each board (`ff-wired-<board>`). They're never part of a link, and a part's ticks go when its pins change.
 - “Move this setup to another board”, under the board's name, carries a setup over, finding each pin's nearest match, and lists what changes and what that board can't do before anything moves.
 - “ESPHome” on the Code tab gives the same setup as an ESPHome file for Home Assistant. Wi-Fi details stay in ESPHome's own secrets file.
@@ -111,7 +110,7 @@ npm test
 - `src/pick.js`: chooses pins for parts, and for a setup moving to another board
 - `src/esphome.js`: the setup as an ESPHome file
 - `src/diagram.js`: the drawing of a part wired to the board
-- `src/quote.js`: the “Get this built” message
+- `src/quote.js`: a WhatsApp quote request for a setup. Nothing on the page uses it since the “Get this built” card was taken off the Build tab (2026-12-20); kept in case it comes back
 - `src/battery.js`: the battery life sums
 - `src/share.js`: a setup as a link, and back
 - `src/card.js`: the printed pinout card

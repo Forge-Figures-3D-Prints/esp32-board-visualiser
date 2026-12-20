@@ -136,7 +136,6 @@ input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-s
 .part details{border-top:1px solid var(--line);padding-top:8px}.part summary{font-size:15px}#flip{margin:10px 0 14px}.part .whole{margin:6px 0 12px}
 #whole{width:min(1240px,calc(100vw - 32px))}#wholeview{overflow:auto}#wholeview .diagram{max-width:none;max-height:calc(100dvh - 270px);margin:0}.swipe{display:none}
 @media(max-width:800px){#wholeview .full{width:690px;max-height:none}.swipe{display:inline}}
-#built{display:grid;gap:10px;justify-items:start;padding:16px}#built[hidden]{display:none}.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:4px;font-weight:500;line-height:1.2;text-decoration:none;background:var(--ink);color:var(--paper)}
 /* The pinout card only exists on paper. */
 #card{display:none}
 @media print{@page{size:A4;margin:12mm}.printing body{background:#fff}.printing body>:not(#card){display:none!important}

@@ -1,6 +1,7 @@
 // The Wiring tab: problems first, then each part's wires to tick off, then advice.
 import { warnings, wires } from './sim.js';
 import { diagramSvg, fullSvg, moduleSvg } from './diagram.js';
+import { allSvg } from './diagram-all.js';
 import { prune, tickKey } from './ticks.js';
 import { $, app, onDraw, onOpen, onSave, draw } from './state.js';
 import { isPhone, setSize } from './panel.js';
@@ -19,9 +20,16 @@ onSave(() => { app.ticks = prune(app.ticks, wires(app.s)); store(); });
 
 // Which drawings are open, by part. The first one is until it's closed.
 const drawn = new Map();
-// The part whose whole drawing is on show, large, in a dialog.
+// The part whose whole drawing is on show, large, in a dialog. Or 'all', for every part in one.
 let whole = null;
 function drawWhole() {
+  if (whole === 'all') {
+    $('wholetitle').textContent = `All parts wired to the ${app.b.name}`;
+    $('wholehint').innerHTML = 'Wires join where there’s a dot, so those parts share one pin on the board. A breadboard is an easy way to join them. Lines that cross without a dot don’t touch. Go by the names printed on your parts, since the order of their pins can differ.<span class="swipe"> Swipe to see it all.</span>';
+    $('wholeview').innerHTML = allSvg(app.b, wires(app.s), app.ticks);
+    $('wholeflip').hidden = true;
+    return;
+  }
   const p = wires(app.s).find(x => place(x) === whole);
   if (!p) return $('whole').close();
   $('wholetitle').textContent = `${p.name} and ${app.b.name}`;
@@ -42,7 +50,7 @@ onDraw('wiring', () => {
   const wrong = all.filter(w => w[2] === 'problem'), tips = all.filter(w => w[2] === 'advice');
   const name = id => pins[id].power ? id : pins[id].name + (pins[id].label ? ` (${pins[id].label})` : '');
   $('wiring').innerHTML = `${wrong.length ? `<div><h2>To fix</h2>${wrong.map(([g, t]) => `<p class="note problem">${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}</div>` : ''}
-${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go. Go by the names printed on your part, since the order of its pins can differ from the drawing.</p></div>
+${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect anything.</b> Tick each wire as you go. Go by the names printed on your part, since the order of its pins can differ from the drawing.</p>${parts.length > 1 ? '<button class="whole" data-full="all" aria-haspopup="dialog">Show all parts in one diagram</button>' : ''}</div>
 ${parts.map((p, i) => { const all = [...p.pins, ...p.also ?? []], done = all.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === all.length ? 'All connected' : `${done} of ${all.length}`}</span></legend>
 <button class="whole" data-full="${place(p)}" aria-haspopup="dialog">Full diagram<span class="sr"> of the ${p.name}</span></button>
 <details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>${p.also ? 'From the board' : 'Drawing'}</summary>${diagramSvg(app.b, p, ticks)}</details>
@@ -65,7 +73,7 @@ $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) draw
 $('wiring').addEventListener('click', e => {
   if (e.target.id === 'flip') { chip = !chip; draw(); $('flip').focus({ preventScroll: true }); return; }
   const full = e.target.closest('[data-full]');
-  if (full) { whole = full.dataset.full; drawWhole(); $('whole').showModal(); return; }
+  if (full) { whole = full.dataset.full; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
   if (e.target.id !== 'showpins') return;
   if (isPhone()) setSize('half');
   flashPins();

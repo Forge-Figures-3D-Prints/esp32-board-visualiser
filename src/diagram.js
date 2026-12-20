@@ -7,15 +7,15 @@ import { PARTS } from './parts.js';
 import { esc } from './page.js';
 import { tickKey } from './ticks.js';
 
-const GAP = 25.4, LANE = 13, BOX = 152;
+export const GAP = 25.4, LANE = 13, BOX = 152;
 const box = (x, y, w, h, fill, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${more}/>`;
 const dot = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`;
-const line = (d, stroke, w = 3) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+export const line = (d, stroke, w = 3) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const chip = (t, size = 12) => box(8, 14, 48, 36, '#17181a', 'rx="2" stroke="#b9bdc0" stroke-width="3" stroke-dasharray="3 4"') + `<text class="on" x="32" y="36" style="font-size:${size}px">${t}</text>`;
 
 // A simple picture of each part in a 64 by 64 square, and the colour of its circuit
 // board. Parts without one, such as a bare LED, have none.
-const LOOK = {
+export const LOOK = {
   led: [null, `<path d="M16 44V26a16 16 0 0 1 32 0v18z" fill="#ff6a5e"/>${box(12, 44, 40, 7, '#d9473c', 'rx="2"')}${line('M24 52v9M40 52v6', '#8a8f94')}`],
   button: [null, box(8, 8, 48, 48, '#3a3d41', 'rx="4"') + dot(32, 32, 15, '#c4c8ca')],
   relay: ['#1d4f91', box(8, 10, 48, 44, '#3f8ee0', 'rx="2"') + '<text class="on" x="32" y="36" style="font-size:11px">RELAY</text>'],
@@ -37,7 +37,7 @@ const LOOK = {
   mpu6050: ['#1d4f91', chip('X Y Z')],
   ina219: ['#6b2a86', chip('V  A') + box(16, 52, 32, 10, '#2e8b57')],
 };
-const DOTTED = new Set(['3V3', '5V', 'VIN', 'VBUS', 'VCC']);
+export const DOTTED = new Set(['3V3', '5V', 'VIN', 'VBUS', 'VCC']);
 const SIGNAL = ['sig1', 'sig2', 'sig3'];
 
 // What one wire carries: red for power, black (white in the dark) for ground, and
@@ -77,7 +77,7 @@ function moduleSays(part, chip) {
 export const moduleSvg = (b, part, ticks = new Set(), chip = false) => `<svg class="diagram" viewBox="0 0 440 272" style="--wide:470px" role="img" aria-label="${esc(moduleSays(part, chip))}">${modulePicture(b, part, ticks, chip, true)}</svg>`;
 
 // The board without its tap targets, to sit inside a drawing.
-function miniBoard(b) {
+export function miniBoard(b) {
   const board = boardSvg(b), [, , bw, bh] = board.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
   return { bh, svg: board.replace(/<svg [^>]*>/, `<svg class="mini" x="0" y="-20" width="${bw}" height="${bh}" viewBox="0 -20 ${bw} ${bh}">`).replace(/ role="button" tabindex="0"| data-tap="\w+"/g, '').replace(/class="tap"/g, '') };
 }

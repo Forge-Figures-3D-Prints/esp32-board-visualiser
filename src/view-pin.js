@@ -22,7 +22,7 @@ function control(g, c) {
   const l = linkOf(app.s, g), from = inputs(), named = x => { const n = nameOf(x); return n === `GPIO${x}` ? n : `${esc(n)} (GPIO${x})`; };
   const r = ruleOf(app.s, g), reads = sensors(app.s), sensor = ({ by, part }) => PARTS[part]?.i2c ? PARTS[part].name : named(by);
   const by = choice('by', 'Controlled by', [['none', 'Nothing'], ...from.map(x => [x, named(x)]), ...reads.map(x => [`${x.by}:${x.part}`, sensor(x)])], r ? `${r.by}:${partOf(r.read)}` : l?.by ?? 'none');
-  const level = c.mode === 'output' ? choice('value', 'The pin turns it on when it’s', [[0, 'High'], [1, 'Low']], c.value) : '';
+  const level = c.mode === 'output' && !motorAt(app.s, g) ? choice('value', 'The pin turns it on when it’s', [[0, 'High'], [1, 'Low']], c.value) : '';
   if (r) return by + ruled(r) + level;
   if (!l) return `${by}${from.length + reads.length ? '' : `<p class="small">A button, a motion sensor or a reading such as temperature can switch this. <button class="quiet" data-bring="button">Add a button</button> <button class="quiet" data-bring="pir">Add a motion sensor</button> <button class="quiet" data-bring="dht22">Add a temperature sensor</button></p>`}`;
   const when = PRESSED[app.s.cfg[l.by].part] ?? 'it’s on', each = { button: 'Each press', touch: 'Each touch', pir: 'Each movement' }[app.s.cfg[l.by].part] ?? 'Each time it’s switched on';
@@ -74,7 +74,7 @@ onDraw('pin', () => {
   const blink = () => choice('blink', 'Blink', [[0, 'Steady'], ...BLINKS], c.blink ?? 0);
   const linked = driven(s, sel), linking = () => canBeControlled(c) ? control(+sel, c) : '';
   const controls = {
-    output: () => linked ? linking() : motorSet(sel) ? motorSet(sel) + linking() : (c.blink ? '' : choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value)) + blink() + linking(),
+    output: () => linked || (motorAt(s, sel) && !motorSet(sel)) ? linking() + (motorAt(s, sel) ? '<p class="small">The motor only goes one way at a time. Switching one way on switches the other off.</p>' : '') : motorSet(sel) ? motorSet(sel) + linking() : (c.blink ? '' : choice('value', 'Level', [[1, 'High'], [0, 'Low']], c.value)) + blink() + linking(),
     input: () => (p.inputOnly ? '' : choice('pull', 'Internal resistor', [['up', 'Pull-up'], ['down', 'Pull-down'], ['none', 'None']], c.pull)) + choice('ext', 'Try a signal on it', [['open', 'Nothing'], ['high', '3.3 V'], ['low', 'Ground']], c.ext) + controlling(+sel, c) + reading(+sel),
     pwm: () => motorSet(sel) + slider('duty', motorOf(sel) ? 'Speed (duty cycle)' : 'Duty cycle', 100, 1, c.duty, show.duty(c.duty)) + `<div class="field"><label for="freq">Frequency</label><select id="freq">${Object.keys(FREQS).map(f => `<option value="${f}"${+f === c.freq ? ' selected' : ''}>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz (servo)'}</option>`).join('')}</select></div>`,
     analog: () => slider('mv', 'Try a voltage on it', 3300, 10, c.mv, show.mv(c.mv)) + reading(+sel),

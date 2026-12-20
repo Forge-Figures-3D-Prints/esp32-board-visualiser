@@ -1,6 +1,6 @@
 // The same setup as an ESPHome file, for people who use Home Assistant.
 import { BOARDS } from './boards.js';
-import { BOUNCE, COLORS, controls, driven, followers, motorAt, motors } from './sim.js';
+import { BOUNCE, COLORS, controls, driven, followers, motorAt, motors, otherWay } from './sim.js';
 import { partOf } from './readings.js';
 import { PARTS, partsOf } from './parts.js';
 
@@ -33,7 +33,7 @@ export function esphome(s) {
     const outs = followers(s, by, partOf(read)).filter(([, r]) => r.read === read), num = v => read === 'ina219-amps' ? v / 1000 : v;
     const when = (g, how, test) => ['  - if:', '      condition:', `        lambda: "return ${test};"`, '      then:', `        ${call(g, how)}`];
     return !outs.length ? [] : ['filters:', '  - filter_out: nan', `  - timeout: ${secs * 3 + 5}s  # no answer`,
-      'on_value:', ...outs.flatMap(([g, r]) => [...when(g, 'turn_on', `x ${r.above ? '>=' : '<='} ${num(r.on)}`), ...when(g, 'turn_off', `std::isnan(x) || x ${r.above ? '<=' : '>='} ${num(r.off)}`)])];
+      'on_value:', ...outs.flatMap(([g, r]) => [...when(g, 'turn_on', `x ${r.above ? '>=' : '<='} ${num(r.on)}${otherWay(s, g) === null ? '' : ` && !id(pin${otherWay(s, g)}).state`}`), ...when(g, 'turn_off', `std::isnan(x) || x ${r.above ? '<=' : '>='} ${num(r.off)}`)])];
   };
   const sub = (...a) => follows(...a).map(l => `  ${l}`);
   // A motor is one fan with a speed and a direction, unless a button switches its pins.
@@ -49,7 +49,7 @@ export function esphome(s) {
     const name = naming(c, g, part && c.mode !== 'bus' ? c.part === 'tb6612' ? 'Motor speed' : part.name : motorAt(s, g) ? motorAt(s, g).in1 === +g ? 'Motor' : 'Motor reverse' : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
     if (c.mode === 'output') {
       const on = c.blink || driven(s, g) ? false : low ? !c.value : !!c.value;
-      add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`);
+      add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`, ...(motorAt(s, g) ? [`interlock: [pin${motorAt(s, g).in1}, pin${motorAt(s, g).in2}]  # only one way at a time`] : []));
       if (c.blink && (!c.part || c.part === 'led')) add('interval', `interval: ${c.blink}ms`, 'then:', `  - switch.toggle: pin${g}`);
     }
     if (c.mode === 'input' && c.part === 'dht22') add('sensor', 'platform: dht', 'model: DHT22', `pin: GPIO${g}`, 'update_interval: 30s', 'temperature:', `  name: ${q(`${name} temperature`)}`, ...sub(g, 'dht22-temp', 30), 'humidity:', `  name: ${q(`${name} humidity`)}`, ...sub(g, 'dht22-hum', 30));

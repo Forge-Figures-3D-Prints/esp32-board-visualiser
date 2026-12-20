@@ -3,7 +3,7 @@
 import { esc } from './page.js';
 import { PARTS } from './parts.js';
 import { READINGS, amount, partOf } from './readings.js';
-import { active, called, canBeControlled, canControl, controls, driven, level, link, list, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, stayText, upper, usual, usualRule } from './sim.js';
+import { active, called, canBeControlled, canControl, controls, driven, level, link, list, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, settle, stayText, upper, usual, usualRule } from './sim.js';
 import { $, app, change, draw, onDraw, onOpen } from './state.js';
 import { toast } from './panel.js';
 
@@ -89,7 +89,7 @@ onOpen(() => [...waits.keys()].forEach(stop));
 onDraw('try', () => {
   const staying = new Map(controls(app.s).flatMap(([, outs]) => outs).filter(([g, l]) => l.stay && app.s.on?.[g]));
   for (const g of waits.keys()) if (!staying.has(g)) stop(g);
-  for (const [g, l] of staying) if (!waits.has(g)) waits.set(g, setTimeout(() => { stop(g); app.s = { ...app.s, on: { ...app.s.on, [g]: false } }; draw(); }, l.stay * 1000));
+  for (const [g, l] of staying) if (!waits.has(g)) waits.set(g, setTimeout(() => { stop(g); app.s = settle({ ...app.s, on: { ...app.s.on, [g]: false } }); draw(); }, l.stay * 1000));
   drawTry($('try'));
 });
 

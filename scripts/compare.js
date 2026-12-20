@@ -53,6 +53,14 @@ for (const id of Object.keys(BOARDS)) {
   for (const k of Object.keys(MOTOR)) setups.push(setMotor(motor, m, k));
   const one = addPart(motor, 'button'), two = one.s && addPart(one.s, 'button');
   for (const how of [{ toggle: true }, {}, { stay: 5 }]) { const l = link(one.s, m.in1, one.at, how); setups.push(l, ...(two.s ? [link({ ...l, cfg: { ...two.s.cfg, ...l.cfg } }, m.in2, two.at, how)] : [])); }
+  // Both directions from one button, from a button and a reading, and from two readings that are both met.
+  if (one.s) for (const how of [{ toggle: true }, {}]) setups.push(link(link(one.s, m.in1, one.at, how), m.in2, one.at, how));
+  const hot = one.s && addPart(one.s, 'dht22');
+  if (hot?.s) for (const [x, y] of [[m.in1, m.in2], [m.in2, m.in1]]) {
+    const r = link(hot.s, x, hot.at, { rule: ruleFor('dht22-temp', true) });
+    for (const how of [{ toggle: true }, {}, { stay: 5 }]) setups.push(link(r, y, one.at, how));
+    for (const read of ['dht22-hum', 'dht22-temp']) for (const above of [true, false]) setups.push(link(r, y, hot.at, { rule: ruleFor(read, above) }));
+  }
   for (let n = 0; n < 20; n++) {
     const cfg = {}, parts = Object.keys(PARTS);
     for (const [g, p] of Object.entries(BOARDS[id].pins)) {
@@ -72,7 +80,7 @@ const runners = new Map(), key = s => `${BOARDS[s.board].chip}-${radio(s) ? 'rad
 for (const s of setups) if (!runners.has(key(s))) runners.set(key(s), await build(key(s), runner(BOARDS[s.board].chip, radio(s))));
 const trace = async (file, env) => (await run(file, { env: { ...process.env, ...env }, maxBuffer: 1 << 28 })).stdout;
 const jobs = [...new Map(setups.map(s => [`${key(s)}\n${sketch(s)}`, s])).values()];
-let next = 0, lines = 0;
+let next = 0, lines = 0, ran = 0;
 const wrong = [];
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
   while (next < jobs.length) {
@@ -83,6 +91,15 @@ await Promise.all(Array.from({ length: availableParallelism() }, async () => {
       const clean = t => t.split('\n').filter(l => l !== '0 Serial.begin 115200 0 -2 -2');
       const a = clean(await trace(own, env)), b = clean(await trace(runners.get(key(s)), { ...env, SETUP: blob }));
       lines += a.length;
+      // A motor never goes both ways at once.
+      for (const m of motors(s)) {
+        const high = new Set();
+        for (const [, pin, v] of b.map(l => l.match(/ write (\d+) ([01])$/)).filter(Boolean)) if ([m.in1, m.in2].includes(+pin)) {
+          v === '1' ? high.add(pin) : high.delete(pin);
+          if (high.size > 1) { wrong.push({ s, both: 'directions on' }); break; }
+          if (v === '1') ran++;
+        }
+      }
       const at = a.findIndex((l, j) => l !== b[j]);
       if (at >= 0 || a.length !== b.length) wrong.push({ s, at, sketch: a.slice(Math.max(0, at - 2), at + 3), firmware: b.slice(Math.max(0, at - 2), at + 3) });
     }
@@ -99,5 +116,5 @@ for (const SETUP of ['', join(work, 'bad.bin')]) {
 }
 rmSync(work, { recursive: true, force: true });
 for (const w of wrong.slice(0, 5)) console.log(JSON.stringify(w, null, 1));
-console.log(`${jobs.length} setups, ${lines} lines compared, ${wrong.length} different`);
+console.log(`${jobs.length} setups, ${lines} lines compared, ${wrong.length} different. Motors started ${ran} times.`);
 process.exitCode = wrong.length ? 1 : 0;

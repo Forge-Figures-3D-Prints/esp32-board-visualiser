@@ -54,10 +54,21 @@ ${ORDERS.map((o, i) => o ? `    case ${i}: rgbLedWriteOrdered(s.pin, LED_COLOR_O
   }
 }
 
-// Switches an output that something controls.
+// The step that controls a motor's other direction, if this one controls a direction and something controls both. Or -1.
+int otherWay(int i) {
+  for (int k = 0; k < count; k++) if (steps[k].op == ${STEP.lock} && (steps[k].a == steps[i].pin || steps[k].b == steps[i].pin)) {
+    int pin = steps[k].a == steps[i].pin ? steps[k].b : steps[k].a;
+    for (int j = 0; j < count; j++) if ((steps[j].op == ${STEP.link} || steps[j].op == ${STEP.rule}) && steps[j].pin == pin) return j;
+  }
+  return -1;
+}
+
+// Switches an output that something controls. A motor's other direction goes off first.
 void turn(int i, bool on) {
   const Step &link = steps[i], &s = steps[link.pin];
   if (on == lit[i]) return;
+  int other = on ? otherWay(i) : -1;
+  if (other >= 0) turn(other, false);
   lit[i] = on;
   if (s.op == ${STEP.rgb}) {
     color(s, on);
@@ -80,7 +91,10 @@ void check(int pin, int reading, float value) {
       }
       since[j] = 0;
       float on = r.a / scale[reading] - plus[reading], off = r.b / scale[reading] - plus[reading];
-      if (r.c & 1 ? value >= on : value <= on) turn(j, true);
+      if (r.c & 1 ? value >= on : value <= on) {
+        int other = otherWay(j);
+        if (other < 0 || !lit[other]) turn(j, true);
+      }
       else if (r.c & 1 ? value <= off : value >= off) turn(j, false);
     }
   }

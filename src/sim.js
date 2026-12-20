@@ -28,6 +28,12 @@ export const switches = c => c.part === 'd4184' && blinks(c);
 // direction pin belongs to. Forward is in1 high, backward is in2 high, and both low is stopped.
 export const motors = s => Object.entries(s.cfg).filter(([, c]) => c.part === 'tb6612').map(([g, c]) => ({ g: +g, in1: c.in1, in2: c.in2 }));
 export const motorAt = (s, g) => motors(s).find(m => m.in1 === +g || m.in2 === +g);
+// A motor can only go one way at a time, so when something controls both of its
+// direction pins, switching one on switches the other off first. otherWay() is that
+// other pin. A reading waits for the other way to go off instead, or two readings
+// could keep swapping it. An output that's switched off like this while its button is
+// held is in s.kept, and stays off until the next press.
+export const otherWay = (s, g) => { const m = motorAt(s, g), x = m && (m.in1 === +g ? m.in2 : m.in1); return m && driven(s, g) && driven(s, x) ? x : null; };
 // Every pin a part uses, from its signal pin.
 export const partPins = (s, g) => [+g, ...(s.cfg[g]?.part === 'tb6612' ? [s.cfg[g].in1, s.cfg[g].in2] : [])];
 // How long each step of the motor's test lasts, in ms, or 0 when it isn't on: forward, stop, backward, stop.
@@ -57,7 +63,7 @@ export function active(s, g) {
   const { v } = level(s, String(g));
   return v !== null && v === (onLow(cfgOf(s, g)) ? 0 : 1);
 }
-const isOn = (s, g) => { const l = linkOf(s, g); return s.run === 'normal' && (l ? !!s.on?.[g] || (!l.toggle && active(s, l.by)) : !!ruleOf(s, g) && !!s.on?.[g]); };
+const isOn = (s, g) => { const l = linkOf(s, g); return s.run === 'normal' && (l ? !!s.on?.[g] || (!l.toggle && !s.kept?.[g] && active(s, l.by)) : !!ruleOf(s, g) && !!s.on?.[g]); };
 
 // A reading can control an output too: src/readings.js has what each sensor measures.
 // The output's pin then holds by and rule. The readings to try are in s.now, which
@@ -71,39 +77,42 @@ export const followers = (s, by, part) => readsOf(part).flatMap(read => list(s).
 export const reading = (s, by, read) => read === 'analog-volts' ? s.cfg[by].mv / 1000 : s.now?.[`${by}:${read}`] ?? READINGS[read].now;
 // Switches what follows a reading, and leaves anything between its two levels as it is.
 export function settle(s) {
-  let on = s.on;
-  for (const [g] of list(s)) {
-    const r = ruleOf(s, g), was = !!on?.[g];
-    if (!r) continue;
-    const is = decide(r, reading(s, r.by, r.read), was);
-    if (is !== was) on = { ...on, [g]: is };
+  // With both of a motor's inputs on from the start, the last one wins, as on a board.
+  for (const [, outs] of controls(s)) for (const [g] of outs) { const x = otherWay(s, g); if (x !== null && linkOf(s, x) && isOn(s, g) && isOn(s, x)) s = setOff(s, controls(s).flatMap(([, o]) => o.map(([y]) => y)).find(y => y === g || y === x)); }
+  for (const { by, part } of sensors(s)) for (const [g, r] of followers(s, by, part)) {
+    const was = !!s.on?.[g], x = otherWay(s, g), is = decide(r, reading(s, r.by, r.read), was) && (x === null || !isOn(s, x));
+    if (is !== was) s = { ...s, on: { ...s.on, [g]: is } };
   }
-  return on === s.on ? s : { ...s, on };
+  return s;
 }
+// Switches an output off, even if what controls it is still on.
+const setOff = (s, g) => { const l = linkOf(s, g); return { ...s, on: { ...s.on, [g]: false }, kept: { ...s.kept, [g]: !!l && !l.toggle && active(s, l.by) } }; };
 // Tries a reading.
 export const sense = (s, by, read, v) => settle(read === 'analog-volts' ? { ...s, cfg: { ...s.cfg, [by]: { ...s.cfg[by], mv: Math.round(v * 1000) } } } : { ...s, now: { ...s.now, [`${by}:${read}`]: v } });
 export const usualRule = (s, by, part) => newRule(readsOf(part)[0], s.cfg[by]);
 // What the links do when a setup's inputs change from how they were in before.
 export function react(before, s) {
-  const on = { ...s.on };
   for (const [g] of list(s)) {
     const l = linkOf(s, g);
     if (!l) continue;
-    const was = active(before, l.by), is = active(s, l.by);
-    if (l.toggle) { if (is && !was) on[g] = !on[g]; } else if (is) on[g] = false; else if (was && l.stay) on[g] = true;
+    const was = active(before, l.by), is = active(s, l.by), kept = !!s.kept?.[g], x = otherWay(s, g);
+    const put = on => { s = { ...s, on: { ...s.on, [g]: on }, ...(was === is ? {} : { kept: { ...s.kept, [g]: false } }) }; };
+    if (l.toggle) { if (is && !was) put(!s.on?.[g]); } else if (is) put(false); else if (was) put(!!l.stay && !kept);
+    if (is && !was && x !== null && isOn(s, g) && isOn(s, x)) s = setOff(s, x);
   }
-  return { ...s, on };
+  return settle(s);
 }
 // Presses or lets go of a button, or changes what a switch or sensor says.
 export const signal = (s, g, ext) => react(s, { ...s, cfg: { ...s.cfg, [g]: { ...s.cfg[g], ext } } });
 export const press = (s, g, down) => { const c = s.cfg[g]; return signal(s, g, down ? onLow(c) ? 'low' : 'high' : c.pull === 'none' ? 'low' : 'open'); };
 // Links an output to an input, or to a sensor with how.rule, or with neither sets it free. A relay keeps the level that means off.
 export function link(s, g, by, how = {}) {
-  const { by: _, toggle, stay, rule, blink, ...c } = s.cfg[g], l = boardOf(s).pins[g].led, on = { ...s.on };
+  const { by: _, toggle, stay, rule, blink, ...c } = s.cfg[g], l = boardOf(s).pins[g].led, on = { ...s.on }, kept = { ...s.kept };
   delete on[g];
-  if (by === null) return { ...s, on, cfg: { ...s.cfg, [g]: c } };
+  delete kept[g];
+  if (by === null) return { ...s, on, ...(s.kept ? { kept } : {}), cfg: { ...s.cfg, [g]: c } };
   if (c.mode === 'output' && s.cfg[g].by === undefined && c.part !== 'relay') c.value = l && !l.rgb ? 1 - l.on : 0;
-  const out = { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.rule ? { rule: how.rule } : how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
+  const out = { ...s, on, ...(s.kept ? { kept } : {}), cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.rule ? { rule: how.rule } : how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
   // A motor stops its test, and waits for the input.
   const m = motorAt(s, g), other = m && (m.in1 === +g ? m.in2 : m.in1);
   if (m && s.cfg[g].by === undefined && !driven(s, other)) { const { blink: _, ...o } = s.cfg[other]; out.cfg[other] = { ...o, value: 0 }; }
@@ -127,6 +136,11 @@ export function tidy(s) {
     delete rest.blink;
     if (r) { cfg[g] = { ...rest, by, rule: r }; continue; }
     cfg[g] = { ...rest, by, ...(toggle === true ? { toggle } : STAYS.includes(stay) ? { stay } : {}) };
+  }
+  // High always runs a motor, and a direction nothing controls stays off when something controls the other.
+  for (const m of motors({ cfg })) {
+    const both = [m.in1, m.in2], way = { ...s, cfg };
+    if (both.some(g => driven(way, g))) for (const g of both) { const { blink, ...c } = cfg[g]; cfg[g] = { ...c, value: 0 }; }
   }
   return settle({ ...s, cfg });
 }
@@ -234,7 +248,7 @@ export function reset(s) {
   const { pin, other, bad } = boardOf(s).c.boot;
   const ext = g => cfgOf(s, g).mode === 'input' ? cfgOf(s, g).ext : 'open';
   const low = s.boot || ext(pin) === 'low';
-  return settle({ ...s, on: {}, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' });
+  return settle({ ...s, on: {}, kept: {}, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' });
 }
 
 export const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
@@ -399,10 +413,11 @@ export function compose(s, all = false) {
       if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`);
       setup.push(...send(false).map((l, i) => i ? l : `${l}  // ${what} off`));
       vars.push(`bool on${g} = false;`);
-      turns.push(`// Switches ${what} on or off.
+      const x = otherWay(s, g);
+      turns.push(`${x !== null && !turns.some(t => t.includes(`void turn${x}(bool on) {`)) ? `void turn${x}(bool on);\n\n` : ''}// Switches ${what} on or off.${x === null ? '' : ' It can only go one way at a time, so the other way goes off first.'}
 void turn${g}(bool on) {
   if (on == on${g}) return;
-  on${g} = on;
+${x === null ? '' : `  if (on) turn${x}(false);\n`}  on${g} = on;
 ${send(true).map(l => `  ${l}`).join('\n')}
   Serial.println(on ? "GPIO${g} switched on" : "GPIO${g} switched off");
 }`);
@@ -418,7 +433,7 @@ ${analog ? '' : `  if (isnan(value)) {  // the sensor didn't answer
     return;
   }
   missed${g} = 0;
-`}  if (value ${on} ${inCode(r.read, r.on)}) turn${g}(true);
+`}  if (value ${on} ${inCode(r.read, r.on)}${x === null ? '' : ` && !on${x}`}) turn${g}(true);
   else if (value ${off} ${inCode(r.read, r.off)}) turn${g}(false);
 }`);
       }

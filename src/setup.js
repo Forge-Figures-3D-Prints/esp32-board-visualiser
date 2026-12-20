@@ -7,9 +7,9 @@
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
 import { READS, toRaw } from './readings.js';
-import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, sensors, switches, testing } from './sim.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, otherWay, sensors, switches, testing } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18, lock: 19 };
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
@@ -62,6 +62,8 @@ export function steps(s) {
       add('rule', at.get(g), toRaw(r.read, r.on), toRaw(r.read, r.off), (r.above ? 1 : 0) | (pairs.has(g) ? 2 : 0));
     }
   }
+  // A motor's two directions, by the steps that set them up: only one can be on.
+  for (const m of motors(s)) if (otherWay(s, m.in1) !== null) add('lock', 0, at.get(m.in1), at.get(m.in2));
   if (s.wifi) add('wifi');
   if (s.ble && b.c.ble) add('ble');
   if (i2c) {

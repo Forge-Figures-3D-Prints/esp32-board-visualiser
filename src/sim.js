@@ -1,6 +1,7 @@
 import { BOARDS, DEFAULT } from './boards.js';
 import { PARTS, partsOf, cleanParts } from './parts.js';
 import { addPart } from './pick.js';
+import { READINGS, READS, amount, cleanRule, decide, inCode, newRule, partOf, readsOf, sensorsOn } from './readings.js';
 
 export const FREQS = { 50: 14, 1000: 12, 5000: 12, 20000: 10 }; // Hz -> duty bits
 export const DEFAULTS = {
@@ -56,7 +57,32 @@ export function active(s, g) {
   const { v } = level(s, String(g));
   return v !== null && v === (onLow(cfgOf(s, g)) ? 0 : 1);
 }
-const isOn = (s, g) => { const l = linkOf(s, g); return s.run === 'normal' && !!l && (!!s.on?.[g] || (!l.toggle && active(s, l.by))); };
+const isOn = (s, g) => { const l = linkOf(s, g); return s.run === 'normal' && (l ? !!s.on?.[g] || (!l.toggle && active(s, l.by)) : !!ruleOf(s, g) && !!s.on?.[g]); };
+
+// A reading can control an output too: src/readings.js has what each sensor measures.
+// The output's pin then holds by and rule. The readings to try are in s.now, which
+// isn't saved, except an analog pin's, which is the voltage on it.
+export const ruleOf = (s, g) => { const c = s.cfg[g]; return canBeControlled(c) && c.rule && c.by !== undefined && sensorsOn(s.cfg[c.by]).includes(partOf(c.rule.read)) ? { by: c.by, ...c.rule } : null; };
+// Whether anything controls an output, so it starts off.
+export const driven = (s, g) => !!(linkOf(s, g) || ruleOf(s, g));
+// Each sensor in a setup, as { by, part }, and the outputs that follow one: [GPIO, rule], in the order they're checked.
+export const sensors = s => list(s).flatMap(([by, c]) => sensorsOn(c).map(part => ({ by, part })));
+export const followers = (s, by, part) => readsOf(part).flatMap(read => list(s).map(([g]) => [g, ruleOf(s, g)]).filter(([, r]) => r && r.by === +by && r.read === read));
+export const reading = (s, by, read) => read === 'analog-volts' ? s.cfg[by].mv / 1000 : s.now?.[`${by}:${read}`] ?? READINGS[read].now;
+// Switches what follows a reading, and leaves anything between its two levels as it is.
+export function settle(s) {
+  let on = s.on;
+  for (const [g] of list(s)) {
+    const r = ruleOf(s, g), was = !!on?.[g];
+    if (!r) continue;
+    const is = decide(r, reading(s, r.by, r.read), was);
+    if (is !== was) on = { ...on, [g]: is };
+  }
+  return on === s.on ? s : { ...s, on };
+}
+// Tries a reading.
+export const sense = (s, by, read, v) => settle(read === 'analog-volts' ? { ...s, cfg: { ...s.cfg, [by]: { ...s.cfg[by], mv: Math.round(v * 1000) } } } : { ...s, now: { ...s.now, [`${by}:${read}`]: v } });
+export const usualRule = (s, by, part) => newRule(readsOf(part)[0], s.cfg[by]);
 // What the links do when a setup's inputs change from how they were in before.
 export function react(before, s) {
   const on = { ...s.on };
@@ -71,16 +97,16 @@ export function react(before, s) {
 // Presses or lets go of a button, or changes what a switch or sensor says.
 export const signal = (s, g, ext) => react(s, { ...s, cfg: { ...s.cfg, [g]: { ...s.cfg[g], ext } } });
 export const press = (s, g, down) => { const c = s.cfg[g]; return signal(s, g, down ? onLow(c) ? 'low' : 'high' : c.pull === 'none' ? 'low' : 'open'); };
-// Links an output to an input, or with no input sets it free. A relay keeps the level that means off.
+// Links an output to an input, or to a sensor with how.rule, or with neither sets it free. A relay keeps the level that means off.
 export function link(s, g, by, how = {}) {
-  const { by: _, toggle, stay, blink, ...c } = s.cfg[g], l = boardOf(s).pins[g].led, on = { ...s.on };
+  const { by: _, toggle, stay, rule, blink, ...c } = s.cfg[g], l = boardOf(s).pins[g].led, on = { ...s.on };
   delete on[g];
   if (by === null) return { ...s, on, cfg: { ...s.cfg, [g]: c } };
   if (c.mode === 'output' && s.cfg[g].by === undefined && c.part !== 'relay') c.value = l && !l.rgb ? 1 - l.on : 0;
-  const out = { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
+  const out = { ...s, on, cfg: { ...s.cfg, [g]: { ...c, by: +by, ...(how.rule ? { rule: how.rule } : how.toggle ? { toggle: true } : how.stay ? { stay: how.stay } : {}) } } };
   // A motor stops its test, and waits for the input.
   const m = motorAt(s, g), other = m && (m.in1 === +g ? m.in2 : m.in1);
-  if (m && s.cfg[g].by === undefined && !linkOf(s, other)) { const { blink: _, ...o } = s.cfg[other]; out.cfg[other] = { ...o, value: 0 }; }
+  if (m && s.cfg[g].by === undefined && !driven(s, other)) { const { blink: _, ...o } = s.cfg[other]; out.cfg[other] = { ...o, value: 0 }; }
   return out;
 }
 // What people expect: a button switches something with each press, and a sensor or switch is followed.
@@ -96,12 +122,13 @@ export function tidy(s) {
     if (fine) taken.add(g); else { delete c.part; s.cfg[g] = c; }
   }
   for (const [g, c] of Object.entries(s.cfg)) {
-    const { by, toggle, stay, ...rest } = c, l = linkOf(s, g);
-    if (!l) { cfg[g] = rest; continue; }
+    const { by, toggle, stay, rule, ...rest } = c, l = linkOf(s, g), r = ruleOf(s, g) && cleanRule(rule);
+    if (!l && !r) { cfg[g] = rest; continue; }
     delete rest.blink;
+    if (r) { cfg[g] = { ...rest, by, rule: r }; continue; }
     cfg[g] = { ...rest, by, ...(toggle === true ? { toggle } : STAYS.includes(stay) ? { stay } : {}) };
   }
-  return { ...s, cfg };
+  return settle({ ...s, cfg });
 }
 export const partOrPin = (s, g) => { const c = s.cfg[g], l = boardOf(s).pins[g].led, m = motorAt(s, g); return c.label ?? (m && (m.in1 === +g ? 'Motor' : 'Motor reverse')) ?? PARTS[c.part]?.name ?? l?.name ?? (l ? l.rgb ? 'RGB LED' : 'Onboard LED' : null); };
 // The same in a sentence: the name someone gave it, “the relay”, or its pin. With two alike, the pin says which.
@@ -114,11 +141,14 @@ export function called(s, g, pin = false) {
 export const upper = t => t[0].toUpperCase() + t.slice(1);
 export const stayText = n => n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`;
 // A link in words, such as “each press of Button on GPIO5 switches it”. It can include names from a link, so escape it.
+export const sensorName = (s, by, part) => PARTS[part]?.i2c ? `the ${PARTS[part].name}` : called(s, by, true);
+export const ruleText = r => `on at ${amount(r.read, r.on)} or ${r.above ? 'above' : 'below'}, off at ${amount(r.read, r.off)}`;
 export function linkText(s, g) {
-  const l = linkOf(s, g);
+  const l = linkOf(s, g), r = ruleOf(s, g);
+  if (r) return `${READINGS[r.read].name.toLowerCase()} from ${sensorName(s, r.by, partOf(r.read))} switches it: ${ruleText(r)}`;
   return !l ? '' : l.toggle ? `${{ touch: 'each touch of', button: 'each press of' }[s.cfg[l.by].part] ?? 'each signal from'} ${called(s, l.by, true)} switches it on or off` : `on with ${called(s, l.by, true)}${l.stay ? `, then for ${stayText(l.stay)}` : ''}`;
 }
-export const linkLines = s => list(s).filter(([g]) => linkOf(s, g)).map(([g]) => `${upper(called(s, g, true))}: ${linkText(s, g)}`);
+export const linkLines = s => list(s).filter(([g]) => driven(s, g)).map(([g]) => `${upper(called(s, g, true))}: ${linkText(s, g)}`);
 
 export const COLORS = { red: [64, 0, 0], green: [0, 64, 0], blue: [0, 0, 64], white: [64, 64, 64], off: [0, 0, 0] };
 export const boardOf = s => BOARDS[s.board];
@@ -170,11 +200,11 @@ export function level(s, id) {
   const high = { v: 1, text: 'High', kind: 'high' }, low = { v: 0, text: 'Low', kind: 'low' };
   if (isBoot && s.boot && !['pwm', 'output'].includes(c.mode)) return low;
   if (blinks(c) && c.mode === 'output') return { v: 0.5, text: 'Blinking', kind: 'pwm' };
-  if (c.mode === 'output' && linkOf(s, p.gpio)) return isOn(s, p.gpio) ? { ...(c.value ? low : high), text: 'On' } : { ...(c.value ? high : low), text: 'Off' };
+  if (c.mode === 'output' && driven(s, p.gpio)) return isOn(s, p.gpio) ? { ...(c.value ? low : high), text: 'On' } : { ...(c.value ? high : low), text: 'Off' };
   if (c.mode === 'output') return c.value ? high : low;
   if (c.mode === 'pwm') return { v: c.duty / 100, text: `${c.duty}%`, kind: 'pwm' };
   if (c.mode === 'analog') return { v: c.mv / 3300, text: `${(c.mv / 1000).toFixed(2)} V`, kind: 'analog' };
-  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' || (linkOf(s, p.gpio) && !isOn(s, p.gpio)) ? 'LED off' : blinks(c) ? 'Blinking' : 'Data', kind: 'bus' };
+  if (c.mode === 'rgb') return { v: null, text: c.color === 'off' || (driven(s, p.gpio) && !isOn(s, p.gpio)) ? 'LED off' : blinks(c) ? 'Blinking' : 'Data', kind: 'bus' };
   if (c.mode === 'bus') return { v: null, text: 'In use', kind: 'bus' };
   if (c.mode === 'input') {
     const r = c.ext === 'open' ? c.pull : c.ext;
@@ -194,7 +224,7 @@ export function led(s, i = 0) {
   const d = boardOf(s).leds[i];
   if (!d) return 0;
   const c = cfgOf(s, d.gpio), l = level(s, String(d.gpio));
-  if (d.rgb) return s.run === 'normal' && c.mode === 'rgb' && c.color !== 'off' && (!linkOf(s, d.gpio) || isOn(s, d.gpio)) ? 1 : 0;
+  if (d.rgb) return s.run === 'normal' && c.mode === 'rgb' && c.color !== 'off' && (!driven(s, d.gpio) || isOn(s, d.gpio)) ? 1 : 0;
   if (s.run === 'normal' && c.mode === 'output' && blinks(c)) return 1;
   return ['output', 'pwm'].includes(c.mode) && l.v !== null ? (d.on ? l.v : 1 - l.v) : 0;
 }
@@ -204,7 +234,7 @@ export function reset(s) {
   const { pin, other, bad } = boardOf(s).c.boot;
   const ext = g => cfgOf(s, g).mode === 'input' ? cfgOf(s, g).ext : 'open';
   const low = s.boot || ext(pin) === 'low';
-  return { ...s, on: {}, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' };
+  return settle({ ...s, on: {}, run: !low ? 'normal' : ext(other) === bad ? 'invalid' : 'download' });
 }
 
 export const list = s => Object.entries(s.cfg).filter(([, c]) => c.mode !== 'off').map(([g, c]) => [+g, c]);
@@ -309,7 +339,8 @@ export const controls = s => [...list(s).reduce((m, [g]) => { const l = linkOf(s
 
 // The pieces of a setup's sketch. scripts/runner.js builds the firmware that runs any
 // setup from the same functions, so the two do the same thing.
-export function compose(s) {
+// The firmware needs every reading kept, whether or not a rule uses it: that's what all is for.
+export function compose(s, all = false) {
   const b = boardOf(s), { I2C, SPI, UART } = b.bus, top = [], vars = [], setup = [], loop = [], reads = [], pins = list(s);
   const use = g => g !== undefined && inBus(s, g) ? g : -1;
   if (I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL)) { top.push('#include <Wire.h>'); setup.push(`Wire.begin(${I2C.SDA}, ${I2C.SCL});  // SDA, SCL`); }
@@ -320,13 +351,19 @@ export function compose(s) {
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) setup.push(`Serial1.begin(115200, SERIAL_8N1, ${use(UART.RX)}, ${use(UART.TX)});  // RX, TX`);
   const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
   const dht = [], turns = [];
+  // The readings a rule uses are kept as they're read. Each is NAN until there's an answer.
+  const kept = part => readsOf(part).filter(r => all || list(s).some(([g]) => ruleOf(s, g)?.read === r));
+  const clear = part => kept(part).map(r => `  ${READINGS[r].value} = NAN;\n`).join('');
+  const keep = (read, value, pad = '  ') => kept(partOf(read)).includes(read) ? `${pad}${READINGS[read].value} = ${value};\n` : '';
+  const checks = (by, part) => followers(s, by, part).map(([g, r]) => `check${g}(${READINGS[r.read].value ?? `volts${by}`});`);
+  for (const part of new Set(READS.map(partOf))) if (part !== 'analog') vars.push(...kept(part).map(r => `float ${READINGS[r].value} = NAN;`));
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
     if (c.part === 'dht22') {
       if (!dht.length) top.push('#include <DHT.h>');
       vars.push(`DHT dht${g}(${g}, DHT22);`);
       setup.push(`dht${g}.begin();`);
-      dht.push(`readDHT(dht${g}, ${g});`);
+      dht.push(`readDHT(dht${g}, ${g});`, ...checks(g, 'dht22'));
       continue;
     }
     const motor = motors(s).find(m => m.g === g), m = motor ?? motorAt(s, g), test = m && testing(s, m);
@@ -356,7 +393,7 @@ export function compose(s) {
     // the other version's pin as well, unless that pin is in use.
     const also = c.mode === 'rgb' && l?.also !== undefined && cfgOf(s, l.also).mode === 'off' ? l.also : null;
     // An output that something controls starts off. The rest is below, once every pin is set up.
-    if (linkOf(s, g)) {
+    if (driven(s, g)) {
       const send = on => c.mode === 'rgb' ? [g, ...(also === null ? [] : [also])].map(p => `${rgbCall(b, p)}${COLORS[c.color].map(v => on && v ? `on ? ${v} : 0` : '0').join(', ')});`) : [`digitalWrite(${g}, ${on ? c.value ? 'on ? LOW : HIGH' : 'on ? HIGH : LOW' : c.value ? 'HIGH' : 'LOW'});`];
       const what = m ? m.in1 === g ? 'the motor' : 'the motor reverse' : name ? `the ${name}` : (c.part ? `the ${PARTS[c.part].name.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : `GPIO${g}`);
       if (c.mode === 'output') setup.push(`pinMode(${g}, OUTPUT);`);
@@ -369,6 +406,22 @@ void turn${g}(bool on) {
 ${send(true).map(l => `  ${l}`).join('\n')}
   Serial.println(on ? "GPIO${g} switched on" : "GPIO${g} switched off");
 }`);
+      const r = ruleOf(s, g);
+      if (r) {
+        const analog = r.read === 'analog-volts', say = v => analog ? `${Math.round(v * 1000)} mV` : amount(r.read, v).replace('°', ''), [on, off] = r.above ? ['>=', '<='] : ['<=', '>='];
+        if (!analog) vars.push(`int missed${g} = 0;`);
+        turns.push(`// Switches ${what} on at ${say(r.on)} or ${r.above ? 'above' : 'below'}, and off again at ${say(r.off)}.
+// In between it stays as it is, so it doesn't flicker.
+void check${g}(${analog ? 'int' : 'float'} value) {
+${analog ? '' : `  if (isnan(value)) {  // the sensor didn't answer
+    if (missed${g} < 3 && ++missed${g} == 3) turn${g}(false);  // three times in a row, so play it safe
+    return;
+  }
+  missed${g} = 0;
+`}  if (value ${on} ${inCode(r.read, r.on)}) turn${g}(true);
+  else if (value ${off} ${inCode(r.read, r.off)}) turn${g}(false);
+}`);
+      }
       continue;
     }
     if (blinks(c)) {
@@ -384,7 +437,8 @@ ${send(true).map(l => `  ${l}`).join('\n')}
       const bits = FREQS[c.freq];
       setup.push(`ledcAttach(${g}, ${c.freq}, ${bits});`, `ledcWrite(${g}, ${Math.round(c.duty / 100 * (2 ** bits - 1))});  // ${c.duty}% duty${motor ? ', the motor speed' : ''}`);
     }
-    if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
+    if (c.mode === 'analog' && followers(s, g, 'analog').length) { reads.push(`int volts${g} = analogReadMilliVolts(${g});`); read(g, `volts${g}`); reads.push(...checks(g, 'analog')); }
+    else if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
   // Something prints regularly, so a serial monitor shows the sketch is alive:
   // pin readings, an I2C scan, a Wi-Fi or Bluetooth scan, or else a line saying what the sketch is doing.
@@ -461,7 +515,7 @@ void checkBluetooth() {
     fns.push(`// Prints the temperature and humidity from a DHT22.
 void readDHT(DHT &sensor, int pin) {
   float humidity = sensor.readHumidity(), temperature = sensor.readTemperature();
-  if (isnan(humidity) || isnan(temperature)) Serial.printf("No answer from the DHT22 on GPIO%d. Check the wiring.\\n", pin);
+${keep('dht22-temp', 'temperature')}${keep('dht22-hum', 'humidity')}  if (isnan(humidity) || isnan(temperature)) Serial.printf("No answer from the DHT22 on GPIO%d. Check the wiring.\\n", pin);
   else Serial.printf("DHT22 temperature (GPIO%d): %.1f C, humidity (GPIO%d): %.0f %%\\n", pin, temperature, pin, humidity);
 }`);
     jobs.push([2500, 'sensed', dht]);
@@ -473,16 +527,16 @@ void readDHT(DHT &sensor, int pin) {
     fns.push(`// Prints the temperature, humidity and air pressure from a BME280.
 // If the sensor is missing or comes loose, it keeps looking for it.
 void readClimate() {
-  if (!climateReady) climateReady = climate.begin(0x76) || climate.begin(0x77);
+${clear('bme280')}  if (!climateReady) climateReady = climate.begin(0x76) || climate.begin(0x77);
   float temperature = climateReady ? climate.readTemperature() : NAN;
   if (isnan(temperature)) {
     climateReady = false;
     Serial.println("No BME280 found at 0x76 or 0x77. Check the wiring.");
     return;
   }
-  Serial.printf("BME280 temperature: %.1f C, humidity: %.0f %%, pressure: %.0f hPa\\n", temperature, climate.readHumidity(), climate.readPressure() / 100);
+${keep('bme280-temp', 'temperature')}${keep('bme280-hum', 'climate.readHumidity()')}  Serial.printf("BME280 temperature: %.1f C, humidity: %.0f %%, pressure: %.0f hPa\\n", temperature, climate.readHumidity(), climate.readPressure() / 100);
 }`);
-    jobs.push([2000, 'climateRead', ['readClimate();']]);
+    jobs.push([2000, 'climateRead', ['readClimate();', ...checks(I2C.SDA, 'bme280')]]);
   }
   if (onBus.includes('oled')) {
     top.push('#include <Adafruit_SSD1306.h>');
@@ -508,7 +562,7 @@ void drawDisplay() {
     fns.push(`// Prints the light level in lux from a VEML7700, without needing a library.
 // If the sensor is missing or comes loose, it keeps looking for it.
 void readLight() {
-  if (!lightReady) {
+${clear('veml7700')}  if (!lightReady) {
     Wire.beginTransmission(0x10);
     Wire.write(0x00);  // settings: on, gain 1/8, 100 ms per reading
     Wire.write(0x00);  // low byte
@@ -529,17 +583,17 @@ void readLight() {
   float lux = counts * 0.5376;
   // Vishay's correction, which matters most above 1000 lux.
   lux = (((6.0135e-13 * lux - 9.3924e-9) * lux + 8.1488e-5) * lux + 1.0023) * lux;
-  const char *light = counts == 65535 ? "too bright to measure" : lux < 1 ? "dark" : lux < 50 ? "dim" : lux < 1000 ? "indoor light" : lux < 10000 ? "bright" : "daylight";
+${keep('veml7700-light', 'lux')}  const char *light = counts == 65535 ? "too bright to measure" : lux < 1 ? "dark" : lux < 50 ? "dim" : lux < 1000 ? "indoor light" : lux < 10000 ? "bright" : "daylight";
   Serial.printf("Light: %.1f lux (%s)\\n", lux, light);
 }`);
-    jobs.push([1000, 'measured', ['readLight();']]);
+    jobs.push([1000, 'measured', ['readLight();', ...checks(I2C.SDA, 'veml7700')]]);
   }
   if (onBus.includes('aht20')) {
     vars.push('bool ahtAsked = false;');
     fns.push(`// Prints the temperature and humidity from an AHT20, without needing a library.
 // Each time, it reads the answer to the last request and then asks again.
 void readAHT20() {
-  if (!ahtAsked) {
+${clear('aht20')}  if (!ahtAsked) {
     Wire.beginTransmission(0x38);
     Wire.write(0xBE);  // set the sensor up
     Wire.write(0x08);
@@ -551,7 +605,9 @@ void readAHT20() {
     for (uint8_t &b : d) b = Wire.read();
     uint32_t humidity = (uint32_t)d[1] << 12 | (uint32_t)d[2] << 4 | d[3] >> 4;
     uint32_t temperature = (uint32_t)(d[3] & 0x0F) << 16 | (uint32_t)d[4] << 8 | d[5];
-    if (!(d[0] & 0x80)) Serial.printf("AHT20 temperature: %.1f C, humidity: %.0f %%\\n", temperature * 200.0 / 1048576 - 50, humidity * 100.0 / 1048576);
+${kept('aht20').length ? `    if (!(d[0] & 0x80)) {
+${keep('aht20-temp', 'temperature * 200.0 / 1048576 - 50', '      ')}${keep('aht20-hum', 'humidity * 100.0 / 1048576', '      ')}      Serial.printf("AHT20 temperature: %.1f C, humidity: %.0f %%\\n", temperature * 200.0 / 1048576 - 50, humidity * 100.0 / 1048576);
+    }` : '    if (!(d[0] & 0x80)) Serial.printf("AHT20 temperature: %.1f C, humidity: %.0f %%\\n", temperature * 200.0 / 1048576 - 50, humidity * 100.0 / 1048576);'}
   }
   Wire.beginTransmission(0x38);
   Wire.write(0xAC);  // take a reading, ready in 80 ms
@@ -560,14 +616,14 @@ void readAHT20() {
   ahtAsked = Wire.endTransmission() == 0;
   if (!ahtAsked) Serial.println("No AHT20 found at 0x38. Check the wiring.");
 }`);
-    jobs.push([2000, 'ahtRead', ['readAHT20();']]);
+    jobs.push([2000, 'ahtRead', ['readAHT20();', ...checks(I2C.SDA, 'aht20')]]);
   }
   if (onBus.includes('bh1750')) {
     vars.push('bool luxReady = false;');
     fns.push(`// Prints the light level in lux from a BH1750, without needing a library.
 // If the sensor is missing or comes loose, it keeps looking for it.
 void readBH1750() {
-  if (!luxReady) {
+${clear('bh1750')}  if (!luxReady) {
     Wire.beginTransmission(0x23);
     Wire.write(0x10);  // measure all the time, to the nearest lux
     luxReady = Wire.endTransmission() == 0;
@@ -581,9 +637,9 @@ void readBH1750() {
   }
   uint16_t counts = Wire.read() << 8;
   counts |= Wire.read();
-  Serial.printf("BH1750 light: %.1f lux\\n", counts / 1.2);
+${keep('bh1750-light', 'counts / 1.2')}  Serial.printf("BH1750 light: %.1f lux\\n", counts / 1.2);
 }`);
-    jobs.push([1000, 'luxRead', ['readBH1750();']]);
+    jobs.push([1000, 'luxRead', ['readBH1750();', ...checks(I2C.SDA, 'bh1750')]]);
   }
   if (onBus.includes('mpu6050')) {
     vars.push('bool motionReady = false;');
@@ -629,14 +685,14 @@ bool readINA219(uint8_t address, uint16_t &value) {
 // Prints the voltage and current from an INA219, without needing a library.
 // The sums are for the usual module, with a 0.1 ohm resistor marked R100.
 void readPower() {
-  uint16_t shunt, bus;
+${clear('ina219')}  uint16_t shunt, bus;
   if (!readINA219(0x01, shunt) || !readINA219(0x02, bus)) {
     Serial.println("No INA219 found at 0x40. Check the wiring.");
     return;
   }
-  Serial.printf("INA219 voltage: %.2f V, current: %.1f mA\\n", (bus >> 3) * 0.004, (int16_t)shunt * 0.1);
+${keep('ina219-volts', '(bus >> 3) * 0.004')}${keep('ina219-amps', '(int16_t)shunt * 0.1')}  Serial.printf("INA219 voltage: %.2f V, current: %.1f mA\\n", (bus >> 3) * 0.004, (int16_t)shunt * 0.1);
 }`);
-    jobs.push([1000, 'powerRead', ['readPower();']]);
+    jobs.push([1000, 'powerRead', ['readPower();', ...checks(I2C.SDA, 'ina219')]]);
   }
   if (i2c && !onBus.length) {
     fns.push(`// Lists every device that answers on the I2C bus.
@@ -698,7 +754,7 @@ export function restore(raw, board = DEFAULT) {
     if (part) d.part = part;
     if (part === 'tb6612') Object.assign(d, { in1: c.in1, in2: c.in2 });
     if (c.mode !== 'off' && cleanLabel(c.label)) d.label = cleanLabel(c.label);
-    if (Number.isInteger(c.by) && canBeControlled(d)) Object.assign(d, { by: c.by, toggle: c.toggle, stay: c.stay });
+    if (Number.isInteger(c.by) && canBeControlled(d)) Object.assign(d, { by: c.by, toggle: c.toggle, stay: c.stay, rule: cleanRule(c.rule) });
     out.cfg[g] = d;
   }
   return tidy(out);

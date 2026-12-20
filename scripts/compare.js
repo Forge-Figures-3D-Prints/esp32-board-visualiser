@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
+import { READS, cleanRule, partOf, readsOf, sensorsOn } from '../src/readings.js';
 import { encode, radio } from '../src/setup.js';
 import { BLINKS, COLORS, FREQS, MOTOR, STAYS, blank, canBeControlled, canControl, configure, initial, link, modesFor, motors, presets, setMotor, restore, sketch } from '../src/sim.js';
 import { runner } from './runner.js';
@@ -29,7 +30,8 @@ const build = async (name, code) => {
 // Every example and part on every board, everything at once, and a few hundred at random.
 let seed = 7;
 const any = a => a[(seed = (seed * 1103515245 + 12345) % 2147483648) % a.length];
-const setups = [];
+const setups = [], LEVELS = { temp: [24.3, 26.1], hum: [47, 53], light: [400, 900], volts: [1.15, 2.2], amps: [100, 900] };
+const ruleFor = (read, above) => { const [a, b] = LEVELS[read.split('-')[1]]; return cleanRule({ read, above, on: above ? b : a, off: above ? a : b }); };
 for (const id of Object.keys(BOARDS)) {
   for (const k of Object.keys(presets(id))) setups.push(initial(id, k));
   for (const k of Object.keys(PARTS)) { const { s } = addPart(blank(id), k); if (s) setups.push(s); }
@@ -39,6 +41,12 @@ for (const id of Object.keys(BOARDS)) {
   for (const from of ['button', 'touch', 'pir']) for (const to of ['relay', 'led', 'd4184', 'buzzer']) for (const how of [{ toggle: true }, {}, { stay: 5 }]) {
     const a = addPart(blank(id), from), z = addPart(a.s, to);
     setups.push(link(z.s, z.at, a.at, how));
+  }
+  // Each reading controlling each kind of output, both ways, with levels the pretend sensors pass.
+  for (const read of READS) for (const to of ['relay', 'led', 'light']) for (const above of [true, false]) {
+    const part = partOf(read), a = addPart(blank(id), part === 'analog' ? 'pot' : part), light = BOARDS[id].leds[0];
+    const z = !a.s ? {} : to !== 'light' ? addPart(a.s, to) : light && !a.s.cfg[light.gpio] ? { at: light.gpio, s: { ...a.s, cfg: { ...a.s.cfg, [light.gpio]: light.rgb ? { mode: 'rgb', color: 'blue' } : { mode: 'output', value: light.on } } } } : {};
+    if (z.s) setups.push(link(z.s, z.at, a.at, { rule: ruleFor(read, above) }));
   }
   // A motor doing each thing it can, and with a button for each direction.
   const motor = addPart(blank(id), 'tb6612').s, [m] = motors(motor);
@@ -54,6 +62,8 @@ for (const id of Object.keys(BOARDS)) {
     }
     const inputs = Object.keys(cfg).filter(g => canControl(cfg[g]));
     for (const c of Object.values(cfg)) if (inputs.length && canBeControlled(c)) Object.assign(c, { by: any([undefined, +any(inputs)]), ...any([{ toggle: true }, {}, { stay: any(STAYS.slice(0, 1)) }]) });
+    const readers = Object.keys(cfg).filter(g => sensorsOn(cfg[g]).length);
+    for (const c of Object.values(cfg)) if (readers.length && canBeControlled(c) && any([0, 1])) { const g = any(readers); Object.assign(c, { by: +g, rule: ruleFor(any(readsOf(any(sensorsOn(cfg[g])))), any([true, false])) }); }
     setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]) }, id));
   }
 }

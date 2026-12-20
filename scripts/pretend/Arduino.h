@@ -49,16 +49,19 @@ struct TwoWire {
   void begin(int a, int b) { note("Wire.begin %d %d", a, b); }
   void beginTransmission(int a) { to = a; note("to %d", a); }
   void write(int v) { note("send %d", v); }
-  int endTransmission(bool stop = true) { note("end %d", stop); return answers_ && to > 8 && now_ % 5000 < 4000 ? 0 : 2; }
+  int endTransmission(bool stop = true) { note("end %d", stop); return answers_ && to > 8 && now_ % 20000 < 13000 ? 0 : 2; }
   int requestFrom(int a, int n) { note("ask %d %d", a, n); return answers_ ? n : 0; }
   int read() { static int v = 3; return v = (v * 73 + 41) & 127; }
 };
 inline TwoWire Wire;
 struct SPIClass { void begin(int a, int b, int c, int d) { note("SPI.begin %d %d %d %d", a, b, c, d); } };
 inline SPIClass SPI;
+// Up and down between two levels every 10 seconds, so a rule switches both ways. The sensors
+// then stop answering for long enough to switch what follows them off.
+inline float wave_(float a, float b) { float t = now_ % 10000 / 5000.0f; return a + (b - a) * (t < 1 ? t : 2 - t); }
 enum { DHT22 = 22 };
-struct DHT { int p; DHT(int pin, int) : p(pin) {} void begin() { note("dht %d", p); } float readHumidity() { return answers_ ? 50 + p : NAN; } float readTemperature() { return answers_ ? 20 + p : NAN; } };
-struct Adafruit_BME280 { bool begin(int a) { note("bme %d", a); return answers_; } float readTemperature() { return 21; } float readHumidity() { return 40; } float readPressure() { return 101300; } };
+struct DHT { int p; DHT(int pin, int) : p(pin) {} void begin() { note("dht %d", p); } bool ok() { return answers_ && now_ % 24000 < 15000; } float readHumidity() { return ok() ? wave_(40, 60) : NAN; } float readTemperature() { return ok() ? wave_(20, 30) : NAN; } };
+struct Adafruit_BME280 { bool ok() { return answers_ && now_ % 24000 < 15000; } bool begin(int a) { note("bme %d", a); return ok(); } float readTemperature() { return ok() ? wave_(20, 30) : NAN; } float readHumidity() { return wave_(40, 60); } float readPressure() { return 101300; } };
 enum { SSD1306_WHITE = 1, SSD1306_SWITCHCAPVCC = 2 };
 struct Adafruit_SSD1306 : Printer {
   Adafruit_SSD1306(int, int, TwoWire *, int) : Printer{"oled"} {}

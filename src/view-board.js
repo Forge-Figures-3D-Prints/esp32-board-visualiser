@@ -2,7 +2,7 @@
 import { GROUPS, PIN_COLORS, role } from './boards.js';
 import { boardSvg, padAt, rows } from './draw.js';
 import { esc } from './page.js';
-import { blinking, connections, led, level, linkOf, react, reset, warnings, wires } from './sim.js';
+import { blinking, connections, led, level, driven, react, reset, warnings, wires } from './sim.js';
 import { tickKey } from './ticks.js';
 import { $, app, cfg, draw, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, isPhone, openTab, reveal } from './panel.js';
@@ -13,7 +13,7 @@ let group = null, joins = null, todo = new Set(), bad = new Set();
 const pinButton = (id, slot) => {
   const { pins, s, sel } = app, join = joins?.pins.find(j => j.slot === slot), next = todo.has(slot);
   const p = pins[id], l = level(s, id), dim = group && !GROUPS[group][1](p), shown = p.label ?? (p.power ? id : `IO${id}`);
-  const says = join ? `→ ${join.brief ?? join.to}${!p.power && linkOf(s, p.gpio) ? `: ${l.text.toLowerCase()}` : ''}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text;
+  const says = join ? `→ ${join.brief ?? join.to}${!p.power && driven(s, p.gpio) ? `: ${l.text.toLowerCase()}` : ''}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text;
   const about = [`${p.name}${p.label ? ` (${p.label})` : ''}`, l.text, join && `${next ? 'connect' : 'connected'} to ${join.to}${joins.list ? '' : ` on the ${joins.part}`}`, bad.has(id) && 'something to fix'].filter(Boolean).join(', ');
   return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${next ? ' join' : join ? ' joined' : ''}${bad.has(id) ? ' bad' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" aria-pressed="${sel === id}" aria-label="${esc(about)}"><b>${shown}</b><i>${role(p)}</i><span>${says}</span></button>`;
 };

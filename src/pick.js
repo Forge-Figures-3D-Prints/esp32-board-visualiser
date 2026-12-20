@@ -2,7 +2,7 @@
 // a setup goes on a different board.
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
-import { linkOf, modesFor, motorAt, partPins, tidy } from './sim.js';
+import { driven, modesFor, motorAt, partPins, tidy } from './sim.js';
 
 // Lower is better. Easy pins cost nothing; pins with another job cost more, and
 // the ones that can stop the board starting or uploading cost the most. The UART
@@ -72,8 +72,8 @@ export function moveSetup(s, to) {
     } else if (p.led && ['output', 'rgb'].includes(c.mode) && !c.part && !motorAt(s, g)) {
       // Prefer the same kind of LED, but never swap a small LED for the ESP32-CAM's bright flash.
       const l = b.leds.find(x => !!x.rgb === (c.mode === 'rgb') && !/flash/i.test(x.name ?? '')) ?? b.leds.find(x => !/flash/i.test(x.name ?? ''));
-      const linked = !!linkOf(s, g), { by, toggle, stay } = c;
-      const lit = !linked && (c.mode === 'rgb' ? c.color !== 'off' : c.blink || c.value === p.led.on), keep = { ...(c.blink ? { blink: c.blink } : {}), ...(linked ? { by, toggle, stay } : {}), ...(c.label ? { label: c.label } : {}) };
+      const linked = driven(s, g), { by, toggle, stay, rule } = c;
+      const lit = !linked && (c.mode === 'rgb' ? c.color !== 'off' : c.blink || c.value === p.led.on), keep = { ...(c.blink ? { blink: c.blink } : {}), ...(linked ? { by, toggle, stay, rule } : {}), ...(c.label ? { label: c.label } : {}) };
       if (!l || taken.has(String(l.gpio))) later.push([g, { mode: 'output', value: lit ? 1 : 0, ...keep }, `${l ? 'The onboard LED’s pin is already in use here' : 'This board has no LED you can control'}, so add one to this pin.`]);
       else if (l.rgb) put(g, l.gpio, { mode: 'rgb', color: c.color ?? (lit || linked ? 'blue' : 'off'), ...keep }, c.mode === 'rgb' ? '' : 'The onboard LED is an RGB one here.');
       else put(g, l.gpio, { mode: 'output', value: lit ? l.on : 1 - l.on, ...keep }, c.mode === 'rgb' ? 'The onboard LED here has one colour.' : '');

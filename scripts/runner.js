@@ -4,19 +4,24 @@
 // flash beside it: src/setup.js describes the layout.
 import { BOARDS } from '../src/boards.js';
 import { DEVICES, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
+import { READINGS, READS, readsOf } from '../src/readings.js';
 import { BOUNCE, blank, compose } from '../src/sim.js';
 
 // Every function a chip's firmware needs, with the globals they use.
 export function runner(chip, radio) {
   const b = Object.values(BOARDS).find(x => x.chip === chip && x.bus.I2C && x.demo[0] !== null), { SDA, SCL } = b.bus.I2C;
   const bus = part => ({ ...blank(b.id), cfg: { [SDA]: { mode: 'bus', ...(part ? { part } : {}) }, [SCL]: { mode: 'bus' } } });
-  const devices = DEVICES.map(k => ({ k, ...compose(bus(k === 'scan' ? null : k)) }));
-  const dht = compose({ ...blank(b.id), cfg: { [b.demo[1]]: { mode: 'input', pull: 'up', ext: 'open', part: 'dht22' } } });
+  const devices = DEVICES.map(k => ({ k, ...compose(bus(k === 'scan' ? null : k), true) }));
+  const dht = compose({ ...blank(b.id), cfg: { [b.demo[1]]: { mode: 'input', pull: 'up', ext: 'open', part: 'dht22' } } }, true);
   const air = ['wifi', 'ble'].filter(k => radio && (k === 'wifi' || b.c.ble)).map(k => ({ k, ...compose({ ...blank(b.id), [k]: true }) }));
   const all = [...devices, dht, ...air], uniq = a => [...new Set(a)];
   // The scan names its pins, which here are only known once the setup is read.
   const fns = uniq(all.flatMap(x => x.fns)).map(f => f.replace(`Serial.println("Scanning I2C (SDA GPIO${SDA}, SCL GPIO${SCL})...");`, 'Serial.printf("Scanning I2C (SDA GPIO%d, SCL GPIO%d)...\\n", busSDA, busSCL);'));
   const vars = uniq(all.flatMap(x => x.vars)).filter(v => fns.some(f => new RegExp(`\\b${v.match(/(\w+)(?=\(| =|;)/)[1]}\\b`).test(f)) && !v.startsWith('DHT '));
+  // After a part is read, anything that follows one of its readings is checked.
+  const check = (read, pin = 0) => `check(${pin}, ${READS.indexOf(read)}, ${READINGS[read].value});`;
+  const job = d => d.jobs[0][2][0].replace('();', ''), then = d => readsOf(d.k).length ? `${job(d)}Then` : job(d);
+  const analog = READS.indexOf('analog-volts');
   const oled = devices.find(d => d.k === 'oled').setup.filter(l => !l.startsWith('Wire.begin('));
   const body = (a, pad) => a.map(l => pad + l).join('\n');
   const setupOf = k => air.find(a => a.k === k)?.setup ?? [], loopOf = k => air.find(a => a.k === k)?.loop ?? [];
@@ -56,21 +61,49 @@ void turn(int i, bool on) {
   lit[i] = on;
   if (s.op == ${STEP.rgb}) {
     color(s, on);
-    if (link.a & 2) color(steps[link.pin + 1], on);
+    if ((link.op == ${STEP.rule} ? link.c : link.a) & 2) color(steps[link.pin + 1], on);
   } else digitalWrite(s.pin, (on ? !s.a : s.a) ? HIGH : LOW);
   Serial.printf("GPIO%d switched %s\\n", s.pin, on ? "on" : "off");
 }
+
+// The levels in a rule are whole numbers. These turn them back into what a sensor reads, with an analog pin in mV.
+const double scale[] = { ${READS.map(r => r === 'analog-volts' ? 1 : READINGS[r].scale).join(', ')} }, plus[] = { ${READS.map(r => READINGS[r].plus).join(', ')} };
+
+// Switches what follows a reading. With no answer three times in a row, it goes off.
+void check(int pin, int reading, float value) {
+  for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.sense} && steps[i].pin == pin && steps[i].a == reading) {
+    for (int j = i + 1; j < count && steps[j].op == ${STEP.rule}; j++) {
+      const Step &r = steps[j];
+      if (isnan(value)) {
+        if (since[j] < 3 && ++since[j] == 3) turn(j, false);
+        continue;
+      }
+      since[j] = 0;
+      float on = r.a / scale[reading] - plus[reading], off = r.b / scale[reading] - plus[reading];
+      if (r.c & 1 ? value >= on : value <= on) turn(j, true);
+      else if (r.c & 1 ? value <= off : value >= off) turn(j, false);
+    }
+  }
+}
+${devices.filter(d => readsOf(d.k).length).map(d => `void ${then(d)}() { ${job(d)}(); ${readsOf(d.k).map(r => check(r)).join(' ')} }`).join('\n')}
 
 void addJob(unsigned long every, void (*run)()) { jobs[jobCount++] = { every, 0, run }; }
 
 void readPins() {
   for (int i = 0; i < count; i++) {
     if (steps[i].op == ${STEP.input}) Serial.printf("GPIO%d: %d\\n", steps[i].pin, digitalRead(steps[i].pin));
-    if (steps[i].op == ${STEP.analog}) Serial.printf("GPIO%d: %d\\n", steps[i].pin, (int)analogReadMilliVolts(steps[i].pin));
+    if (steps[i].op == ${STEP.analog}) {
+      int volts = analogReadMilliVolts(steps[i].pin);
+      Serial.printf("GPIO%d: %d\\n", steps[i].pin, volts);
+      check(steps[i].pin, ${analog}, volts);
+    }
   }
 }
 void readDHTs() {
-  for (int i = 0; i < count; i++) if (dhts[i]) readDHT(*dhts[i], steps[i].pin);
+  for (int i = 0; i < count; i++) if (dhts[i]) {
+    readDHT(*dhts[i], steps[i].pin);
+    ${readsOf('dht22').map(r => check(r, 'steps[i].pin')).join(' ')}
+  }
 }
 void sayRunning() { Serial.printf("Running: %s\\n", running); }
 void sayEmpty() { Serial.println("There is no setup on this board. Put one on it at esp32visualiser.forgeandfigures.co.za"); }
@@ -151,7 +184,7 @@ ${body(oled, '          ')}
   if (reads) addJob(500, readPins);
   if (sensors) addJob(2500, readDHTs);
   for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.device}) switch (steps[i].pin) {
-${devices.map((d, i) => `    case ${i}: addJob(${d.jobs[0][0]}, ${d.jobs[0][2][0].replace('();', '')}); break;`).join('\n')}
+${devices.map((d, i) => `    case ${i}: addJob(${d.jobs[0][0]}, ${then(d)}); break;`).join('\n')}
   }
   if (running[0]) addJob(1000, sayRunning);
 }

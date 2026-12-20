@@ -1,6 +1,7 @@
 // The same setup as an ESPHome file, for people who use Home Assistant.
 import { BOARDS } from './boards.js';
-import { BOUNCE, COLORS, controls, linkOf, motorAt, motors } from './sim.js';
+import { BOUNCE, COLORS, controls, driven, followers, motorAt, motors } from './sim.js';
+import { partOf } from './readings.js';
 import { PARTS, partsOf } from './parts.js';
 
 const q = t => JSON.stringify(t); // a JSON string is also a quoted YAML one
@@ -14,20 +15,29 @@ export function esphome(s) {
   const counts = {}, used = new Set();
   // Home Assistant needs every name to be different.
   const naming = (c, g, kind) => { let n = c.label ?? kind; if (used.has(n)) n = `${n} (GPIO${g})`; used.add(n); return n; };
+  const call = (g, how) => `- ${s.cfg[g].mode === 'rgb' ? `light.${how}: pixel` : `switch.${how}: pin`}${g}`;
   // What an input switches. An output that stays on afterwards waits in a script of its own, which a new press stops.
   const automations = by => {
     const outs = controls(s).find(([x]) => x === +by)?.[1];
     if (!outs) return [];
-    const call = (g, how) => `  - ${s.cfg[g].mode === 'rgb' ? `light.${how}: pixel` : `switch.${how}: pin`}${g}`;
-    for (const [g, l] of outs) if (l.stay) add('script', `id: off${g}`, 'mode: restart', 'then:', `  - delay: ${l.stay}s`, call(g, 'turn_off'));
+    for (const [g, l] of outs) if (l.stay) add('script', `id: off${g}`, 'mode: restart', 'then:', `  - delay: ${l.stay}s`, `  ${call(g, 'turn_off')}`);
     const ends = outs.filter(([, l]) => !l.toggle);
     return ['filters:', `  - delayed_on_off: ${BOUNCE}ms  # ignores the flicker as it changes`,
       ...(ends.length === outs.length ? ['trigger_on_initial_state: true'] : []),
-      'on_press:', ...outs.flatMap(([g, l]) => l.toggle ? [call(g, 'toggle')] : [...(l.stay ? [`  - script.stop: off${g}`] : []), call(g, 'turn_on')]),
-      ...(ends.length ? ['on_release:', ...ends.map(([g, l]) => l.stay ? `  - script.execute: off${g}` : call(g, 'turn_off'))] : [])];
+      'on_press:', ...outs.flatMap(([g, l]) => l.toggle ? [`  ${call(g, 'toggle')}`] : [...(l.stay ? [`  - script.stop: off${g}`] : []), `  ${call(g, 'turn_on')}`]),
+      ...(ends.length ? ['on_release:', ...ends.map(([g, l]) => l.stay ? `  - script.execute: off${g}` : `  ${call(g, 'turn_off')}`)] : [])];
   };
+  // What a reading switches. With no answer for three readings it's unknown (NAN), which switches it off.
+  // secs is how often it's read, and ESPHome measures current in A.
+  const follows = (by, read, secs) => {
+    const outs = followers(s, by, partOf(read)).filter(([, r]) => r.read === read), num = v => read === 'ina219-amps' ? v / 1000 : v;
+    const when = (g, how, test) => ['  - if:', '      condition:', `        lambda: "return ${test};"`, '      then:', `        ${call(g, how)}`];
+    return !outs.length ? [] : ['filters:', '  - filter_out: nan', `  - timeout: ${secs * 3 + 5}s  # no answer`,
+      'on_value:', ...outs.flatMap(([g, r]) => [...when(g, 'turn_on', `x ${r.above ? '>=' : '<='} ${num(r.on)}`), ...when(g, 'turn_off', `std::isnan(x) || x ${r.above ? '<=' : '>='} ${num(r.off)}`)])];
+  };
+  const sub = (...a) => follows(...a).map(l => `  ${l}`);
   // A motor is one fan with a speed and a direction, unless a button switches its pins.
-  const fans = motors(s).filter(m => !linkOf(s, m.in1) && !linkOf(s, m.in2)), inFan = new Set(fans.flatMap(m => [m.g, m.in1, m.in2]));
+  const fans = motors(s).filter(m => !driven(s, m.in1) && !driven(s, m.in2)), inFan = new Set(fans.flatMap(m => [m.g, m.in1, m.in2]));
   for (const m of fans) {
     const c = s.cfg[m.g];
     for (const g of [m.g, m.in1, m.in2]) add('output', 'platform: ledc', `id: pwm${g}`, `pin: GPIO${g}`, `frequency: ${c.freq}Hz`);
@@ -35,14 +45,14 @@ export function esphome(s) {
   }
   for (const [g, c] of pins) {
     if (inFan.has(+g)) continue;
-    const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = linkOf(s, g) ? !!c.value : !!l && !l.rgb && !l.on;
+    const p = b.pins[g], l = p.led, part = PARTS[partsOf(c)[0]], low = driven(s, g) ? !!c.value : !!l && !l.rgb && !l.on;
     const name = naming(c, g, part && c.mode !== 'bus' ? c.part === 'tb6612' ? 'Motor speed' : part.name : motorAt(s, g) ? motorAt(s, g).in1 === +g ? 'Motor' : 'Motor reverse' : l ? l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED') : `GPIO${g}`);
     if (c.mode === 'output') {
-      const on = c.blink || linkOf(s, g) ? false : low ? !c.value : !!c.value;
+      const on = c.blink || driven(s, g) ? false : low ? !c.value : !!c.value;
       add('switch', 'platform: gpio', `name: ${q(name)}`, `id: pin${g}`, ...(low ? ['pin:', `  number: GPIO${g}`, '  inverted: true'] : [`pin: GPIO${g}`]), `restore_mode: ${on ? 'ALWAYS_ON' : 'ALWAYS_OFF'}`);
       if (c.blink && (!c.part || c.part === 'led')) add('interval', `interval: ${c.blink}ms`, 'then:', `  - switch.toggle: pin${g}`);
     }
-    if (c.mode === 'input' && c.part === 'dht22') add('sensor', 'platform: dht', 'model: DHT22', `pin: GPIO${g}`, 'update_interval: 30s', 'temperature:', `  name: ${q(`${name} temperature`)}`, 'humidity:', `  name: ${q(`${name} humidity`)}`);
+    if (c.mode === 'input' && c.part === 'dht22') add('sensor', 'platform: dht', 'model: DHT22', `pin: GPIO${g}`, 'update_interval: 30s', 'temperature:', `  name: ${q(`${name} temperature`)}`, ...sub(g, 'dht22-temp', 30), 'humidity:', `  name: ${q(`${name} humidity`)}`, ...sub(g, 'dht22-hum', 30));
     else if (c.mode === 'input') add('binary_sensor', 'platform: gpio', `name: ${q(name)}`, ...(c.part === 'pir' ? ['device_class: motion'] : []), 'pin:', `  number: GPIO${g}`, '  mode:', '    input: true',
       ...(c.pull === 'none' ? [] : [`    pull${c.pull}: true`]), ...(c.pull === 'up' ? ['  inverted: true  # on when the pin is connected to GND'] : []), ...automations(g));
     if (c.mode === 'pwm') {
@@ -52,10 +62,10 @@ export function esphome(s) {
         add('number', 'platform: template', `name: ${q(name)}`, 'min_value: -100', 'max_value: 100', 'step: 5', 'initial_value: 0', 'optimistic: true', 'set_action:', '  - servo.write:', `      id: servo${g}`, `      level: !lambda "return x / 100.0;"`);
       } else add('light', 'platform: monochromatic', `name: ${q(name)}`, `output: pwm${g}`, 'gamma_correct: 1.0', `restore_mode: ${c.duty ? 'RESTORE_DEFAULT_ON' : 'RESTORE_DEFAULT_OFF'}`, 'initial_state:', `  brightness: ${pct(low ? 100 - c.duty : c.duty)}`);
     }
-    if (c.mode === 'analog') add('sensor', 'platform: adc', `name: ${q(name)}`, `pin: GPIO${g}`, 'attenuation: 12db', 'update_interval: 5s');
+    if (c.mode === 'analog') add('sensor', 'platform: adc', `name: ${q(name)}`, `pin: GPIO${g}`, 'attenuation: 12db', 'update_interval: 5s', ...follows(g, 'analog-volts', 5));
     if (c.mode === 'rgb') {
       const [r, gr, bl] = COLORS[c.color].map(v => v ? '100%' : '0%');
-      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', `channel_colors: ${l.order ?? 'GRB'}`, `restore_mode: ${c.color === 'off' || c.blink || linkOf(s, g) ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
+      add('light', 'platform: esp32_rmt_led_strip', `name: ${q(name)}`, `id: pixel${g}`, `pin: GPIO${g}${l.also === undefined ? '' : `  # GPIO${l.also} on ${l.alsoOn}`}`, 'num_leds: 1', 'chipset: ws2812', `channel_colors: ${l.order ?? 'GRB'}`, `restore_mode: ${c.color === 'off' || c.blink || driven(s, g) ? 'ALWAYS_OFF' : 'ALWAYS_ON'}`,
         ...(c.color === 'off' ? [] : ['initial_state:', '  color_mode: rgb', `  red: ${r}`, `  green: ${gr}`, `  blue: ${bl}`]));
       if (c.blink) add('interval', `interval: ${c.blink}ms`, 'then:', `  - light.toggle: pixel${g}`);
     }
@@ -63,12 +73,12 @@ export function esphome(s) {
   if (i2c) {
     top.push(['i2c:', `  sda: GPIO${I2C.SDA}`, `  scl: GPIO${I2C.SCL}`, '  scan: true  # lists what it finds in the log']);
     const on = partsOf(s.cfg[I2C.SDA]);
-    if (on.includes('veml7700')) add('sensor', 'platform: veml7700', 'address: 0x10', 'update_interval: 10s', 'ambient_light:', `  name: "Light level"`);
-    if (on.includes('bme280')) add('sensor', 'platform: bme280_i2c', 'address: 0x76  # or 0x77', 'update_interval: 30s', 'temperature:', '  name: "BME280 temperature"', 'humidity:', '  name: "BME280 humidity"', 'pressure:', '  name: "BME280 pressure"');
-    if (on.includes('aht20')) add('sensor', 'platform: aht10', 'variant: AHT20', 'update_interval: 30s', 'temperature:', '  name: "AHT20 temperature"', 'humidity:', '  name: "AHT20 humidity"');
-    if (on.includes('bh1750')) add('sensor', 'platform: bh1750', 'address: 0x23', 'name: "BH1750 light level"', 'update_interval: 10s');
+    if (on.includes('veml7700')) add('sensor', 'platform: veml7700', 'address: 0x10', 'update_interval: 10s', 'ambient_light:', `  name: "Light level"`, ...sub(I2C.SDA, 'veml7700-light', 10));
+    if (on.includes('bme280')) add('sensor', 'platform: bme280_i2c', 'address: 0x76  # or 0x77', 'update_interval: 30s', 'temperature:', '  name: "BME280 temperature"', ...sub(I2C.SDA, 'bme280-temp', 30), 'humidity:', '  name: "BME280 humidity"', ...sub(I2C.SDA, 'bme280-hum', 30), 'pressure:', '  name: "BME280 pressure"');
+    if (on.includes('aht20')) add('sensor', 'platform: aht10', 'variant: AHT20', 'update_interval: 30s', 'temperature:', '  name: "AHT20 temperature"', ...sub(I2C.SDA, 'aht20-temp', 30), 'humidity:', '  name: "AHT20 humidity"', ...sub(I2C.SDA, 'aht20-hum', 30));
+    if (on.includes('bh1750')) add('sensor', 'platform: bh1750', 'address: 0x23', 'name: "BH1750 light level"', 'update_interval: 10s', ...follows(I2C.SDA, 'bh1750-light', 10));
     if (on.includes('mpu6050')) add('sensor', 'platform: mpu6050', 'address: 0x68', 'update_interval: 5s', ...['X', 'Y', 'Z'].flatMap(a => [`accel_${a.toLowerCase()}:`, `  name: "MPU6050 ${a}"`]));
-    if (on.includes('ina219')) add('sensor', 'platform: ina219', 'address: 0x40', 'shunt_resistance: 0.1 ohm', 'max_voltage: 26V', 'max_current: 3.2A', 'update_interval: 10s', 'bus_voltage:', '  name: "INA219 voltage"', 'current:', '  name: "INA219 current"');
+    if (on.includes('ina219')) add('sensor', 'platform: ina219', 'address: 0x40', 'shunt_resistance: 0.1 ohm', 'max_voltage: 26V', 'max_current: 3.2A', 'update_interval: 10s', 'bus_voltage:', '  name: "INA219 voltage"', ...sub(I2C.SDA, 'ina219-volts', 10), 'current:', '  name: "INA219 current"', ...sub(I2C.SDA, 'ina219-amps', 10));
     if (on.includes('oled')) {
       add('font', 'file: "gfonts://Roboto"', 'id: screen_font', 'size: 18');
       add('display', 'platform: ssd1306_i2c', 'model: "SSD1306 128x64"', 'address: 0x3C', 'lambda: |-', '  it.print(0, 0, id(screen_font), "It works!");', '  it.printf(0, 24, id(screen_font), "Up %u s", (unsigned) (millis() / 1000));');

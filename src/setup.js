@@ -6,9 +6,10 @@
 // A step is 8 bytes: what to do, which pin, then three numbers, a, b and c.
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
-import { COLORS, FREQS, blinks, boardOf, compose, controls, inBus, linkOf, list, motorAt, motors, onLow, switches, testing } from './sim.js';
+import { READS, toRaw } from './readings.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, sensors, switches, testing } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18 };
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
@@ -38,7 +39,7 @@ export function steps(s) {
     else if (c.mode === 'output') add('output', g, c.value, every);
     else if (c.mode === 'rgb') {
       const [r, gr, bl] = COLORS[c.color], order = b.leds.find(x => x.rgb && x.gpio === g)?.order;
-      for (const pin of [g, ...(l?.also !== undefined && (s.cfg[l.also]?.mode ?? 'off') === 'off' ? [l.also] : [])]) add('rgb', pin, r << 8 | gr, bl << 8 | ORDERS.indexOf(order), linkOf(s, g) ? LINKED : every);
+      for (const pin of [g, ...(l?.also !== undefined && (s.cfg[l.also]?.mode ?? 'off') === 'off' ? [l.also] : [])]) add('rgb', pin, r << 8 | gr, bl << 8 | ORDERS.indexOf(order), driven(s, g) ? LINKED : every);
       if (out.length - at.get(g) > 1) pairs.add(g);
     } else if (c.mode === 'input') add('input', g, ['none', 'up', 'down'].indexOf(c.pull));
     else if (c.mode === 'pwm') add('pwm', g, c.freq, FREQS[c.freq], Math.round(c.duty / 100 * (2 ** FREQS[c.freq] - 1)));
@@ -50,6 +51,16 @@ export function steps(s) {
     add('control', by, onLow(s.cfg[by]) ? 1 : 0);
     const i = out.length - 1;
     for (const [g, l] of outs) add('link', at.get(g), (l.toggle ? 1 : 0) | (pairs.has(g) ? 2 : 0), l.stay, i);
+  }
+  // Each reading that controls something: the sensor's pin (0 on the I2C bus) and the reading's number. Then what
+  // it controls: the step that sets that output up, the levels that switch it on and off, and 1 for above plus 2 if
+  // the next step is the same LED.
+  for (const { by, part } of sensors(s)) {
+    let last = null;
+    for (const [g, r] of followers(s, by, part)) {
+      if (r.read !== last) add('sense', PARTS[part]?.i2c ? 0 : by, READS.indexOf(last = r.read));
+      add('rule', at.get(g), toRaw(r.read, r.on), toRaw(r.read, r.off), (r.above ? 1 : 0) | (pairs.has(g) ? 2 : 0));
+    }
   }
   if (s.wifi) add('wifi');
   if (s.ble && b.c.ble) add('ble');

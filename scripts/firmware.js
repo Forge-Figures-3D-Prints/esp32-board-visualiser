@@ -1,6 +1,6 @@
 // Compiles every example into firmware/, and the firmware that runs any other
 // setup, so the page can flash them. Needs arduino-cli with the esp32:esp32 core
-// and the Arduino libraries the parts use (see the README).
+// and the Arduino libraries the parts use (see docs/guide.md).
 // Run it whenever the examples or the sketch generator change: the tests fail
 // until the images match the sketches the page shows. Images whose sketch
 // hasn't changed are kept rather than rebuilt.

@@ -1,8 +1,15 @@
-// The panel beside the board: its tabs, how tall it is on a phone, folding it
+// The panel beside the board: its tabs, or Guided's steps, how tall it is on a phone, folding it
 // away on a computer, the small menus, the message that pops up after a change, and keeping a pin in view.
-import { $ } from './state.js';
+import { $, guided } from './state.js';
 
+// The tabs of each view, and the part of the page each one shows. Step 1 is the Build tab with the projects on top.
 const TABS = { build: 'build', pin: 'pin', wiring: 'wiring', code: 'code-tab', monitor: 'monitor' };
+const STEPS = { choose: 'build', wire: 'wire', try: 'trying', put: 'putting' };
+// Where to go when the other view's tab is asked for, so callers needn't know which view is on.
+const TWIN = { build: 'choose', pin: 'choose', wiring: 'wire', code: 'put', monitor: 'put', choose: 'build', wire: 'wiring', try: 'build', put: 'code' };
+const tabs = () => guided() ? STEPS : TABS;
+export const steps = Object.keys(STEPS);
+export const currentTab = () => tab;
 const phone = matchMedia('(max-width:899.98px)'), still = matchMedia('(prefers-reduced-motion:reduce)');
 export const isPhone = () => phone.matches;
 export const glide = () => still.matches ? 'auto' : 'smooth';
@@ -17,7 +24,7 @@ export function setSize(z) {
 // On a computer the panel folds away to a rail of its tabs, so the board gets the room.
 // It stays that way on the next visit: src/theme.js folds it before the page draws.
 const root = document.documentElement, FOLD = 'panel';
-const folded = () => !isPhone() && root.dataset.panel === 'folded';
+const folded = () => !isPhone() && !guided() && root.dataset.panel === 'folded';
 function setFold(on) {
   root.dataset.panel = on ? 'folded' : 'open';
   try { localStorage.setItem(FOLD, root.dataset.panel); } catch { /* storage is optional */ }
@@ -34,17 +41,31 @@ phone.addEventListener('change', showFold);
 showFold();
 
 // Opening a tab unfolds the panel, unless stay is set.
-export function openTab(name, z = ['wiring', 'code', 'monitor'].includes(name) ? 'full' : 'half', stay = false) {
+export function openTab(name, z = ['wiring', 'code', 'monitor', 'wire'].includes(name) ? 'full' : 'half', stay = false) {
+  if (!tabs()[name]) name = TWIN[name];
   if (folded() && !stay) setFold(false);
   if (name !== tab) $('body').scrollTop = 0;
   tab = name;
-  for (const [k, id] of Object.entries(TABS)) {
+  for (const id of new Set([...Object.values(TABS), ...Object.values(STEPS)])) $(id).hidden = id !== tabs()[name];
+  $(tabs()[name]).setAttribute('aria-labelledby', `tab-${name}`);
+  for (const k of Object.keys(tabs())) {
     const on = k === name, t = $(`tab-${k}`);
-    $(id).hidden = !on;
     t.setAttribute('aria-selected', on);
     t.tabIndex = on ? 0 : -1;
   }
   setSize(z);
+  opened.forEach(f => f(name));
+}
+const opened = [];
+export const onTab = f => opened.push(f);
+// Guided or Full. The code and the serial monitor move to where the view shows them, so there's only ever one of each.
+export function setView(v) {
+  root.dataset.view = v;
+  const put = (from, to) => { if (from.childNodes.length) to.append(...from.childNodes); };
+  if (guided()) { put($('code-tab'), $('seen')); put($('monitor'), $('prints')); } else { put($('seen'), $('code-tab')); put($('prints'), $('monitor')); }
+  document.querySelectorAll('[data-show]').forEach(x => x.setAttribute('aria-pressed', x.dataset.show === v));
+  showFold();
+  openTab(tab, undefined, true);
 }
 $('handle').addEventListener('click', () => setSize(size === 'full' ? 'half' : size === 'half' ? 'full' : 'half'));
 $('tabs').addEventListener('click', e => {
@@ -54,7 +75,7 @@ $('tabs').addEventListener('click', e => {
   else openTab(name);
 });
 $('tabs').addEventListener('keydown', e => {
-  const names = Object.keys(TABS).filter(k => !$(`tab-${k}`).hidden), n = names.length, i = names.indexOf(tab);
+  const names = Object.keys(tabs()).filter(k => !$(`tab-${k}`).hidden), n = names.length, i = names.indexOf(tab);
   const to = { [folded() ? 'ArrowDown' : 'ArrowRight']: names[(i + 1) % n], [folded() ? 'ArrowUp' : 'ArrowLeft']: names[(i + n - 1) % n], Home: names[0], End: names[n - 1] }[e.key];
   if (!to) return;
   e.preventDefault();

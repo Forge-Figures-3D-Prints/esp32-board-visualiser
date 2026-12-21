@@ -29,7 +29,7 @@ button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.small{font-size:14px}
 
 /* The bar, and the board with its panel beside it. */
-#bar{display:flex;align-items:center;gap:8px;padding-block:12px}#bar button{background:var(--paper)}#undo{margin-left:auto}
+#bar{display:flex;align-items:center;gap:8px;padding-block:12px}#bar button:not([aria-pressed=true]){background:var(--paper)}#undo{margin-left:auto}
 #pick b{font:700 18px/1.2 Syne,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:lining-nums}
 .caret{display:inline-block;width:7px;height:7px;margin:0 2px 3px 10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #notices{display:grid;gap:8px}#notices>:not([hidden]){margin-bottom:12px}
@@ -116,7 +116,7 @@ dialog[open]{display:grid;gap:18px}#finding{display:grid;gap:12px}.found a{borde
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Before anything has been printed, the Monitor tab is just Connect. */
-#monitor:has(#monout:empty):has(#monstop[hidden]) :is(#monclear,#monscroll,#moncharts,#monout){display:none}
+#panel:has(#monout:empty):has(#monstop[hidden]) :is(#monclear,#monscroll,#moncharts,#monout){display:none}
 /* Shared setups, names for pins, charts and I2C matches in the serial monitor. */
 #shared{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--line);border-radius:4px;padding:10px 14px}#shared[hidden]{display:none}#shared button{flex:none}
 input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-serif;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:4px;min-height:44px;padding:8px 12px;width:100%}
@@ -158,11 +158,11 @@ input:not([type=range],[type=checkbox]){font:400 16px/1.2 Inter,system-ui,sans-s
 
 /* Folded away on a computer: a rail of the tabs at the right edge. The arrow keeps its place. */
 @media(min-width:900px){
-[data-panel=folded] #work{grid-template-columns:minmax(0,1fr) 50px;gap:24px}
-[data-panel=folded] #panel{height:auto;min-height:0;max-height:none;grid-template:auto auto/minmax(0,1fr)}[data-panel=folded] #body{display:none}
-[data-panel=folded] #fold{order:-1;min-height:52px}[data-panel=folded] #fold .caret{margin:0 0 0 4px;transform:rotate(135deg)}
-[data-panel=folded] #tabs{grid-auto-flow:row;border:0;padding:8px 0}[data-panel=folded] #tabs button{writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;gap:6px;min-height:0;padding:14px 0}
-[data-panel=folded] #tabs button[hidden]{display:none}[data-panel=folded] #tabs button:hover{background:var(--soft)}[data-panel=folded] #tabs button[aria-selected=true]::after{inset:8px auto 8px -1px;width:3px;height:auto}[data-panel=folded] .count{writing-mode:horizontal-tb}
+[data-view=full][data-panel=folded] #work{grid-template-columns:minmax(0,1fr) 50px;gap:24px}
+[data-view=full][data-panel=folded] #panel{height:auto;min-height:0;max-height:none;grid-template:auto auto/minmax(0,1fr)}[data-view=full][data-panel=folded] #body{display:none}
+[data-view=full][data-panel=folded] #fold{order:-1;min-height:52px}[data-view=full][data-panel=folded] #fold .caret{margin:0 0 0 4px;transform:rotate(135deg)}
+[data-view=full][data-panel=folded] #tabs{grid-auto-flow:row;border:0;padding:8px 0}[data-view=full][data-panel=folded] #tabs button{writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;gap:6px;min-height:0;padding:14px 0}
+[data-view=full][data-panel=folded] #tabs button[hidden]{display:none}[data-view=full][data-panel=folded] #tabs button:hover{background:var(--soft)}[data-view=full][data-panel=folded] #tabs button[aria-selected=true]::after{inset:8px auto 8px -1px;width:3px;height:auto}[data-view=full][data-panel=folded] .count{writing-mode:horizontal-tb}
 }
 
 /* On a phone the panel is a sheet at the bottom of the screen, with its tabs in reach of a thumb. */
@@ -181,3 +181,23 @@ footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-botto
 .oled{display:block;width:100%;max-width:280px;border-radius:6px}.oled rect{fill:#05070a}.oled text{fill:#dff3ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600}.field p:empty{display:none}
 .tries{display:grid;gap:10px}.tries[hidden]{display:none}.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.try button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.try p{flex:1 1 150px}.idea{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.unit{display:flex;align-items:center;gap:8px}.unit input{min-width:0}.unit span{flex:none}
+
+/* Guided and Full. .g is only in Guided, .f only in Full. */
+[data-view=full] .g,[data-view=guided] .f,[data-view=guided] :is(#fold,#put,#nomon,#try){display:none!important}
+#lights[hidden],#key[hidden],#peek[hidden],#onward[hidden],#wiresteps[hidden],#settings[hidden]{display:none}
+#views{flex:none;flex-wrap:nowrap}
+[data-view=guided] #panel{grid-template-rows:auto minmax(0,1fr) auto}[data-view=guided] #tabs{grid-column:1/-1;padding-inline:8px}#tabs .g b{font-weight:600}
+#onward{grid-column:1/-1;display:flex;gap:12px;border-top:1px solid var(--line);padding:12px 24px}#next{margin-left:auto}
+#projects,#cards,#wiresteps,#wirefirst,#settings,#putway,#seen,#prints,#tryhint{display:grid;gap:14px;justify-items:start;grid-template-columns:minmax(0,1fr)}#seen[hidden],#prints[hidden]{display:none}#seen>*,#prints>*,#cards,#cards article,#wireview{width:100%}
+#cards{gap:0}#cards article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}#cards article:last-child{border-bottom:1px solid var(--line)}#cards article>*{grid-column:1}#body #cards h3{margin:0}#cards button{grid-area:1/2/span 3;align-self:center}#cards .why{font-weight:600}#cards article:has(.why) :is(h3,p:not(.why)){opacity:.65}
+#build:has(#projects){gap:24px}#wiretext{font-size:18px}#wireview{overflow-x:auto}#wireview .full{min-width:560px}#wireview .diagram{margin-block:0;max-height:340px}#wirenotes{display:grid;gap:8px}
+#seecode,#own,#wiresteps>button{justify-self:start}#trybox h3{display:none}#settings p{line-height:2.9}#settings p>span{white-space:nowrap}#settings input{width:5.5em;display:inline-block}#settings select{width:auto;max-width:100%}#willdo ul{margin:0;padding-left:1.1em;display:grid;gap:6px}
+#peek{display:grid;gap:10px;margin-bottom:20px}#body #peek h2{font-size:20px}#peek small{font-size:15px;opacity:.75}
+/* Pins a Guided setup doesn't use: no label where the drawing has the number already, or else a faint number. */
+.pin.spare::before,.pin.spare :is(i,span),.numbered .pin.spare b{visibility:hidden}.pin.spare{background:transparent}.pin.spare b{font-weight:400;opacity:.6}.pin.spare:is(:hover,:focus-visible) b{visibility:visible;opacity:1}#wires path.spare{opacity:.15!important}.numbered #wires path.spare{opacity:0!important}
+@media(min-width:900px){[data-view=guided] #toast{left:max(30vw,220px)}}
+@media(max-width:899.98px){
+#bar{flex-wrap:wrap}#bar #pick{flex:1 1 0;text-align:start}#views{order:5;width:100%}#views button{flex:1;min-height:40px;padding-block:4px}#undo{margin-left:0}
+[data-view=guided] #panel{grid-template-rows:auto minmax(0,1fr) auto auto}#onward{order:2;padding:8px 16px}#panel[data-size=closed] #onward{display:none}
+[data-view=guided] #toast{bottom:136px}#tabs .g{font-size:15px}
+}

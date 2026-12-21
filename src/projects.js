@@ -1,0 +1,53 @@
+// The projects Guided starts from. Each is an ordinary setup made from parts, with
+// its pins picked for the board. None has been tried on a real board yet, so nothing
+// here may say so.
+import { BOARDS } from './boards.js';
+import { PARTS, partsOf } from './parts.js';
+import { addPart } from './pick.js';
+import { blank, blinks, called, inBus, link, list, motorAt, motorDoes, motors, stayText, switches, tidy } from './sim.js';
+
+export const PROJECTS = {
+  room: { name: 'Room monitor', does: 'Shows the temperature and humidity on a small display.', parts: ['bme280', 'oled'], needs: 'a BME280 sensor and a 0.96 inch OLED display' },
+  fan: { name: 'Automatic fan', does: 'Switches a fan on at 28 °C, and off again at 26 °C.', parts: ['dht22', 'd4184'], needs: 'a DHT22 sensor, a D4184 module, a small DC fan with its own supply, and a flyback diode',
+    note: 'Only for a small DC fan. Never connect it to mains.',
+    set: (s, at) => { const x = link(s, +at.d4184, +at.dht22, { rule: { read: 'dht22-temp', above: true, on: 28, off: 26 } }); return { ...x, cfg: { ...x.cfg, [at.d4184]: { ...x.cfg[at.d4184], label: 'Fan' } } }; } },
+  motion: { name: 'Motion light', does: 'Comes on when something moves, and stays on for another minute.', parts: ['pir', 'led'], needs: 'a motion sensor such as the HC-SR501, an LED and a 220 to 330 Ω resistor',
+    set: (s, at) => link(s, +at.led, +at.pir, { stay: 60 }) },
+  dial: { name: 'Desk dial', does: 'Shows the voltage from a dial on a small display as you turn it.', parts: ['pot', 'oled'], needs: 'a 10 kΩ potentiometer and a 0.96 inch OLED display' },
+};
+
+// The setup for a project on a board: { s }, or { why } if that board can't do it.
+export function project(board, k) {
+  const p = PROJECTS[k], at = {};
+  if (p.parts.some(x => PARTS[x].i2c) && !BOARDS[board].bus.I2C) return { why: 'This board can’t do this one. It has no I2C pins set aside, and the display needs them.' };
+  let s = blank(board);
+  for (const x of p.parts) {
+    const added = addPart(s, x);
+    if (!added.s) return { why: `This board can’t do this one. ${added.why}.` };
+    s = added.s;
+    at[x] = added.at;
+  }
+  return { s: tidy(p.set ? p.set(s, at) : s) };
+}
+
+// What a board does once it's running, for a setup with nothing to try. The names in it can come from a link, so escape them.
+export function willDo(s) {
+  const says = [];
+  for (const [g, c] of list(s)) {
+    const parts = partsOf(c), { led } = BOARDS[s.board].pins[g], name = called(s, g), every = blinks(c) && (c.blink >= 1000 ? `every ${c.blink / 1000} seconds` : c.blink === 500 ? 'every half second' : 'quickly');
+    if (motorAt(s, g)) continue;
+    if (c.part === 'tb6612') { const does = motorDoes(s, motors(s).find(m => m.g === g)); says.push(does === 'test' ? 'It runs the motor forward, stops it, runs it backward and stops it, over and over.' : does === 'stop' ? 'It keeps the motor stopped.' : `It runs the motor ${does ?? ''}`.trim() + '.'); }
+    else if (c.mode === 'bus') says.push(...parts.map(k => k === 'oled' ? 'It shows a message on the display.' : `It prints what the ${PARTS[k].name} reads.`));
+    else if (switches(c) || every) says.push(`It switches ${name} on and off ${every}.`);
+    // An onboard LED can light when its pin is low, and so can a relay switch on, so only an LED is said to be on or off.
+    else if (c.mode === 'output') says.push(led || c.part === 'led' ? `It keeps ${name} ${c.value === (led ? led.on : 1) ? 'on' : 'off'}.` : /^GPIO/.test(name) ? `It keeps ${name} ${c.value ? 'high' : 'low'}.` : `It keeps the signal to ${name} ${c.value ? 'high' : 'low'}, so it doesn’t switch. Add a button or a sensor to switch it.`);
+    else if (c.mode === 'rgb') says.push(c.color === 'off' ? `It keeps ${name} off.` : `It lights ${name} ${c.color}.`);
+    else if (c.mode === 'pwm') says.push(`It holds ${name} at ${c.duty}%.`);
+    else says.push(`It prints what ${name} reads.`);
+  }
+  const I2C = BOARDS[s.board].bus.I2C;
+  if (I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL) && !s.cfg[I2C.SDA].part) says.push('It lists what’s connected to the I2C pins every 3 seconds.');
+  if (s.wifi) says.push('It prints nearby Wi-Fi networks every 5 seconds.');
+  if (s.ble) says.push('It prints nearby Bluetooth devices every 10 seconds.');
+  return says;
+}

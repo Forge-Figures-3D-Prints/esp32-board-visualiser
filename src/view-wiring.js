@@ -24,16 +24,22 @@ const drawn = new Map();
 let whole = null;
 // The key of the wire on show alone in it, or null for all of them.
 let only = null;
-const wholeWires = () => wires(app.s).filter(p => whole === 'all' || place(p) === whole).flatMap(p => [...p.pins, ...p.also ?? []].map(w => ({ p, w, key: tickKey(p, w) })));
+// Every wire of some parts, in order: { p: its part, w: its ends, key: its tick }.
+export const wireList = parts => parts.flatMap(p => [...p.pins, ...p.also ?? []].map(w => ({ p, w, key: tickKey(p, w) })));
+export function wireText({ p, w }, i, n) {
+  const pin = app.b.pins[w.id];
+  return `Wire ${i + 1} of ${n}: <b>${pin ? `${pin.power ? w.id : pin.label ?? `IO${w.id}`} on the board` : w.id}</b> to <b>${w.to} on ${/ \d+$/.test(p.name) ? '' : 'the '}${p.name}</b>`;
+}
+export function tick(key, on) { on ? app.ticks.add(key) : app.ticks.delete(key); store(); draw(); }
+const wholeWires = () => wireList(wires(app.s).filter(p => whole === 'all' || place(p) === whole));
 function drawOnly() {
-  const all = wholeWires(), i = all.findIndex(x => x.key === only), pin = i < 0 ? null : app.b.pins[all[i].w.id];
+  const all = wholeWires(), i = all.findIndex(x => x.key === only);
   if (i < 0) only = null;
   for (const id of ['wireprev', 'wirenext', 'wiredone', 'wholewire']) $(id).hidden = !only;
   $('wholehint').hidden = !!only;
   $('onewire').textContent = only ? 'Show all wires' : 'One wire at a time';
   if (!only) return;
-  const { p, w } = all[i];
-  $('wholewire').innerHTML = `Wire ${i + 1} of ${all.length}: <b>${pin ? `${pin.power ? w.id : pin.label ?? `IO${w.id}`} on the board` : w.id}</b> to <b>${w.to} on ${/ \d+$/.test(p.name) ? '' : 'the '}${p.name}</b>`;
+  $('wholewire').innerHTML = wireText(all[i], i, all.length);
   $('wiredone').querySelector('input').checked = app.ticks.has(only);
 }
 // A wire on its own is never faded, even once it's ticked.
@@ -66,9 +72,9 @@ for (const [id, by] of [['wireprev', -1], ['wirenext', 1]]) $(id).addEventListen
   only = all[(all.findIndex(x => x.key === only) + by + all.length) % all.length].key;
   drawWhole();
 });
-$('wiredone').addEventListener('change', e => { e.target.checked ? app.ticks.add(only) : app.ticks.delete(only); store(); draw(); });
+$('wiredone').addEventListener('change', e => tick(only, e.target.checked));
 // The button is drawn again when anything changes, so the browser can't always give it the focus back.
-$('whole').addEventListener('close', () => $('wiring').querySelector(`[data-full="${whole}"]`)?.focus({ preventScroll: true }));
+$('whole').addEventListener('close', () => [...$('body').querySelectorAll('[data-full]')].find(x => x.offsetParent && [whole, 'all'].includes(x.dataset.full))?.focus({ preventScroll: true }));
 const place = p => `${p.k}@${p.g}`;
 
 onDraw('wiring', () => {
@@ -90,15 +96,14 @@ ${tips.length ? `<div><h3>Good to know</h3>${tips.map(([, t]) => `<p class="note
 });
 $('wiring').addEventListener('change', e => {
   const k = e.target.dataset.tick;
-  if (!k) return;
-  e.target.checked ? app.ticks.add(k) : app.ticks.delete(k);
-  store(); draw();
+  if (k) tick(k, e.target.checked);
 });
 // toggle doesn't bubble, so it's caught on the way down.
 $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) drawn.set(e.target.dataset.drawing, e.target.open); }, true);
-$('wiring').addEventListener('click', e => {
-  const full = e.target.closest('[data-full]');
-  if (full) { whole = full.dataset.full; only = null; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
+$('body').addEventListener('click', e => {
+  const full = e.target.closest('[data-full]'), parts = wires(app.s);
+  // One part has a drawing of its own, with more on it than the one for them all.
+  if (full) { whole = full.dataset.full === 'all' && parts.length === 1 ? place(parts[0]) : full.dataset.full; only = null; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
   if (e.target.id !== 'showpins') return;
   if (isPhone()) setSize('half');
   flashPins();

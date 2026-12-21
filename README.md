@@ -8,7 +8,18 @@
 
 **Try it: [esp32visualiser.forgeandfigures.co.za](https://esp32visualiser.forgeandfigures.co.za)**
 
-A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel with tabs (on a phone, a sheet at the bottom of the screen; on a computer, the arrow beside the tabs folds it away to the right edge, and it stays folded on the next visit until a tab or a pin opens it):
+A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel (on a phone, a sheet at the bottom of the screen). It has two views of the same setup, and the switch above the board moves between them at any time without changing anything:
+
+**Guided** takes a beginner through four steps:
+
+1. **Choose**: a room monitor, an automatic fan, a motion light or a desk dial, or “Something else” for the full list of parts.
+2. **Wire**: one wire at a time, each drawn, with a tick for connected.
+3. **Try**: work it in the simulation and change its main settings.
+4. **Put it on your board**: write it to a real one, with the code there for anyone who wants it.
+
+Only the pins in use stand out on the board. Tapping any pin says what it is, and “Set up this pin yourself” opens it in Full.
+
+**Full** has everything, in tabs (on a computer, the arrow beside the tabs folds the panel away to the right edge, and it stays folded on the next visit until a tab or a pin opens it):
 
 - **Build**: add parts one at a time, or start from an example. The page picks the pins.
 - **Pin**: what the pin you tapped can do, and how it's used: output (steady or blinking), input, PWM, analog or bus.
@@ -16,13 +27,15 @@ A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool:
 - **Code**: the matching Arduino sketch or ESPHome file.
 - **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
+A first visit opens in Guided. A link to a setup opens in Full, and so does the page for anyone who already had a setup saved before Guided existed. After that it remembers the last choice (`localStorage.view`, set before the page draws by `src/theme.js`); opening a link doesn't change it. The projects are in `src/projects.js`, and the tests set up, simulate and wire each one on every board. The ESP32-CAM can't do the two that need a display, since it has no I2C pins set aside, and says so. None of the four has been built with real parts yet. The design is in `docs/superpowers/specs/2026-12-21-guided-view-design.md`.
+
 It is a simulation: nothing you set changes a real board until you choose “Put this on my board”.
 
 These parts use real hardware, all in Chrome or Edge on a computer:
 
 - “Detect my board” reads the chip and flash size of a board plugged in by USB and opens the matching board, or lists the ones that fit. It restarts the board but never writes to its flash.
 - Once a board has been picked in any of the USB dialogs, Chrome lets the page see it again, so it's read automatically when plugged in (and on page load, if it's already plugged in). A bar at the top names the chip and links to the boards that fit; it doesn't switch boards by itself. It never reads a board that is being flashed or monitored, and ignores reconnects for 8 seconds after the page restarted or released a board, since a board with built-in USB reconnects after every restart. A checkbox in “Detect my board” turns it off (`localStorage.autodetect`).
-- “Put this on my board” on the Code tab writes the setup on show to a board plugged in by USB, and refuses a board whose chip doesn’t match. An example is written as its own sketch, from an image built ahead of time; a setup counts as an example while its sketch is the same as one. Any other setup is written as data beside ready-built firmware that runs it (see below), so nothing is compiled and nothing leaves the visitor’s computer. The window also leads to the steps for the Arduino IDE, which other browsers get straight away.
+- “Put this on my board”, on the Code tab or in step 4 of Guided, writes the setup on show to a board plugged in by USB, and refuses a board whose chip doesn’t match. An example is written as its own sketch, from an image built ahead of time; a setup counts as an example while its sketch is the same as one. Any other setup is written as data beside ready-built firmware that runs it (see below), so nothing is compiled and nothing leaves the visitor’s computer. The window also leads to the steps for the Arduino IDE, which other browsers get straight away.
 - A button, switch, touch button or motion sensor can control any output or onboard LED: each press switches it, or it’s on only while the input is, with an optional time to stay on afterwards. Link them from the suggestion on the Build tab, or under “Controlled by” on the output’s pin or “Controls” on the input’s. “Try it” presses the button in the simulation. The link is kept on the output’s pin (`by`, with `toggle` or `stay`), and its `value` is then the level that means off, for relays that switch on when their pin is low. On a board, an input counts once it has been steady for 30 ms.
 - A reading can control an output instead, such as a fan on above 28 °C: temperature and humidity (DHT22, BME280, AHT20), light (VEML7700, BH1750), voltage and current (INA219), or the voltage on any analog pin (a dial, a light sensor, soil moisture). It's under “Controlled by” too. A rule has a level that switches it on and another that switches it off, with a gap between them so a relay doesn't chatter. If a digital sensor gives no answer three times in a row, the output goes off; a loose wire on an analog pin can't be told from a reading. “Try it” has a slider for each reading. An output has one control, either an input or a reading. The readings are in `src/readings.js`, and the design is in `docs/superpowers/specs/2026-12-20-sensor-rules-design.md`.
 - An OLED display shows what the sensors in the setup read: temperature, humidity, light, voltage and current, up to four, in the order of their pins (`shown()` in `src/sim.js`). One or two are drawn large. A sensor that doesn’t answer shows dashes. “Try it” draws the display (`src/screen.js`), with a slider for each reading on it. With no such sensor, it says “It works!”. The sketch, the firmware and the ESPHome file all do the same. `npm run compare` checks the sketch against the firmware; neither has been tried on a real display yet, and the ESPHome file hasn’t been run through ESPHome.
@@ -128,6 +141,8 @@ Fixes, new parts and new boards are welcome. [Open an issue](https://github.com/
 - `src/state.js`: the open board, its setup, saving and undo
 - `src/panel.js`: the panel's tabs and sizes, the menus and the messages that pop up
 - `src/view-board.js`, `view-build.js`, `view-pin.js`, `view-wiring.js`, `view-code.js` and `view-battery.js`: the board and each tab
+- `src/view-guided.js`: the four steps of the Guided view
+- `src/projects.js`: the projects Guided offers, and what a setup does in plain words
 - `src/usb.js`: the USB windows and the serial monitor's screen
 - `src/ticks.js`: which wires have been ticked off
 - `src/page.js`: each board's address, title, description and social tags, shared by the page and the build

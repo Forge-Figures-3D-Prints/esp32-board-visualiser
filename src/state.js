@@ -9,6 +9,8 @@ export const $ = id => document.getElementById(id);
 // b: the board. s: its setup. sel: the pin on show. sent: whether the setup came
 // from a link. ticks: the wires ticked off.
 export const app = { b: null, pins: null, s: null, sel: null, sent: false, ticks: new Set(), past: [] };
+// Which view is on: Guided, or Full. src/theme.js picks it before the page draws, and setView() in src/panel.js changes it.
+export const guided = () => document.documentElement.dataset.view === 'guided';
 export const cfg = id => app.s.cfg[id] ?? { mode: 'off' };
 export const isEmpty = s => !s.wifi && !s.ble && !Object.values(s.cfg).some(c => c.mode !== 'off');
 

@@ -127,16 +127,18 @@ $('pin').addEventListener('click', e => {
   else set({ ...c, [d.set]: d.set === 'value' ? +d.v : d.v });
 });
 
-// Changes when a reading switches this pin.
-function rule(how) {
-  const c = cfg(app.sel), next = editRule(c.rule, app.s.cfg[c.by], how), { min, max } = READINGS[next.read], to = how.on ?? how.off;
+// Changes when a reading switches a pin.
+export function rule(how, g = app.sel) {
+  const c = cfg(g), next = editRule(c.rule, app.s.cfg[c.by], how), { min, max } = READINGS[next.read], to = how.on ?? how.off;
   if (to < min || to > max) toast(`This reading goes from ${amount(next.read, min)} to ${amount(next.read, max)}.`);
   else if (how.off !== undefined && (next.above ? to >= next.on : to <= next.on)) toast(`It has to switch off ${next.above ? 'below' : 'above'} ${amount(next.read, next.on)}, where it switches on.`);
-  if (to === undefined) return change(link(app.s, app.sel, c.by, { rule: next }));
+  if (to === undefined) return change(link(app.s, g, c.by, { rule: next }));
   // Typing a level leaves this tab as it is, so Tab and a click on the next thing still land.
   remember();
-  app.s = tidy(link(app.s, app.sel, c.by, { rule: next }));
-  save(); levels(); draw('pin');
+  app.s = tidy(link(app.s, g, c.by, { rule: next }));
+  save();
+  if ($('on') && g === app.sel) levels();
+  draw('pin');
 }
 const levels = () => { for (const k of ['on', 'off']) $(k).value = cfg(app.sel).rule[k]; };
 

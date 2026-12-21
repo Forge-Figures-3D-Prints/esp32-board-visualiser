@@ -3,7 +3,7 @@ import { PARTS } from './parts.js';
 import { addPart, removePart } from './pick.js';
 import { esc } from './page.js';
 import { EXAMPLES, blank, initial, level, linkText, partPins, presets, wires } from './sim.js';
-import { $, app, cfg, change, isEmpty, onDraw, onOpen } from './state.js';
+import { $, app, cfg, change, guided, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, openTab, toast } from './panel.js';
 import { flashPins } from './view-board.js';
 import { modeName } from './view-pin.js';
@@ -16,28 +16,33 @@ const SCANS = {
 };
 const onPins = (s, g) => partPins(s, g).map(x => `GPIO${x}`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
 let adding = true;  // whether the parts list is open, once there's a setup
+let own = false;  // the same in Guided, where it starts closed
 
-const row = (open, name, text, off) => `<li>${open ? `<button class="item" data-pin="${open}">` : '<div class="item">'}<b>${name}</b><span>${text}</span>${open ? '</button>' : '</div>'}<button ${off} aria-label="Remove ${name}">Remove</button></li>`;
+const row = (open, name, text, off) => `<li>${open ? `<button class="item" ${open}>` : '<div class="item">'}<b>${name}</b><span>${text}</span>${open ? '</button>' : '</div>'}<button ${off} aria-label="Remove ${name}">Remove</button></li>`;
 function drawHave() {
   const { b, pins, s } = app, parts = wires(s), empty = isEmpty(s), { SDA, SCL } = b.bus.I2C ?? {};
   const held = new Set(parts.flatMap(p => PARTS[p.k].i2c ? [String(SDA), String(SCL)] : partPins(s, p.g).map(String)));
-  const own = p => PARTS[p.k].i2c ? '' : esc(cfg(p.g).label ?? '');
+  const named = p => PARTS[p.k].i2c ? '' : esc(cfg(p.g).label ?? '');
   const linked = g => { const t = esc(linkText(s, g)); return t && `. ${t[0].toUpperCase()}${t.slice(1)}`; };
   $('used').innerHTML = [
-    ...parts.map(p => row(p.g, own(p) || p.name, `${own(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : `${onPins(s, p.g)}${partPins(s, p.g).map(linked).join('')}`}`, `data-drop="${p.k}" data-at="${p.g}"`)),
+    ...parts.map(p => row(`data-pin="${p.g}"`, named(p) || p.name, `${named(p) ? `${p.name} on ` : ''}${PARTS[p.k].i2c ? `GPIO${SDA} and GPIO${SCL}` : `${onPins(s, p.g)}${partPins(s, p.g).map(linked).join('')}`}`, `data-drop="${p.k}" data-at="${p.g}"`)),
     ...Object.keys(s.cfg).filter(id => cfg(id).mode !== 'off' && !held.has(id)).map(id => {
       const l = level(s, id).text;
-      return row(id, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}${linked(id)}`, `data-free="${id}"`);
+      // Guided has no settings for a pin that's set up without a part.
+      if (guided()) return row(`data-fullpin="${id}"`, esc(cfg(id).label ?? '') || pins[id].name, 'Set up in Full. Open it there', `data-free="${id}"`);
+      return row(`data-pin="${id}"`, esc(cfg(id).label ?? '') || pins[id].name, `${cfg(id).label ? `${pins[id].name}, ` : ''}${modeName(pins[id], cfg(id).mode)}${l && l !== 'In use' ? `, ${l.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}` : ''}${linked(id)}`, `data-free="${id}"`);
     }),
     ...Object.keys(SCANS).filter(k => s[k]).map(k => row(null, SCANS[k].name, SCANS[k].does, `data-scan="${k}"`)),
   ].join('');
   $('have').hidden = empty;
-  $('adding').hidden = !empty && !adding;
-  $('addpart').hidden = adding;
+  $('adding').hidden = guided() ? !own : !empty && !adding;
+  $('own').setAttribute('aria-expanded', own);
+  $('addpart').hidden = adding || guided();
   $('addpart').setAttribute('aria-expanded', adding);
-  $('asking').textContent = empty ? 'What are you connecting?' : 'Add a part';
+  $('asking').textContent = guided() ? 'Pick the parts' : empty ? 'What are you connecting?' : 'Add a part';
   $('extitle').textContent = empty ? 'Or start from an example' : 'Examples';
-  $('justpin').hidden = $('orexample').hidden = !empty;
+  $('justpin').hidden = !empty;
+  $('orexample').hidden = !empty || guided();
   $('clear').hidden = empty;
 }
 function drawParts() {
@@ -54,13 +59,14 @@ onDraw('build', () => { drawHave(); drawParts(); });
 onOpen(() => {
   const ready = presets(app.b.id);
   adding = isEmpty(app.s);
+  own = false;
   $('find').value = '';
   $('presets').innerHTML = EXAMPLES.filter(k => ready[k]).map(k => `<button data-preset="${k}">${ready[k][0]}</button>`).join('');
 });
 $('find').addEventListener('input', drawParts);
 
 // Shows what a change did: the list from the top, with the board in view on a phone.
-function shown() { openTab('build'); $('body').scrollTop = 0; }
+function shown() { openTab('build'); if (!guided()) $('body').scrollTop = 0; }
 function add(k) {
   $('find').value = '';
   adding = true;
@@ -89,6 +95,7 @@ document.addEventListener('click', e => {
   else if (d.free) { const { [d.free]: _, ...rest } = app.s.cfg; change({ ...app.s, cfg: rest }); toast(`${app.pins[d.free].name} is unused again.`, true); $('body').focus(); }
   else if (d.scan) { change({ ...app.s, [d.scan]: false }); toast(`${SCANS[d.scan].name} removed.`, true); $('body').focus(); }
   else if (btn.id === 'addpart') { adding = true; drawHave(); $('asking').scrollIntoView({ block: 'start' }); if (!matchMedia('(pointer:coarse)').matches) $('find').focus({ preventScroll: true }); else $('catalogue').querySelector('button:enabled')?.focus({ preventScroll: true }); }
+  else if (btn.id === 'own') { own = !own; drawHave(); if (own) $('asking').scrollIntoView({ block: 'start', behavior: glide() }); }
   else if (btn.id === 'toexamples') { $('extitle').scrollIntoView({ block: 'start', behavior: glide() }); $('presets').firstElementChild.focus({ preventScroll: true }); }
   else if (btn.id === 'clear') { adding = true; change(blank(app.b.id)); shown(); toast('Everything cleared.', true); }
 });

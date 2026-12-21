@@ -4,18 +4,20 @@ import { boardSvg, padAt, rows } from './draw.js';
 import { esc } from './page.js';
 import { blinking, connections, led, level, driven, react, reset, warnings, wires } from './sim.js';
 import { tickKey } from './ticks.js';
-import { $, app, cfg, draw, isEmpty, onDraw, onOpen } from './state.js';
-import { glide, isPhone, openTab, reveal } from './panel.js';
+import { $, app, cfg, draw, guided, isEmpty, onDraw, onOpen } from './state.js';
+import { glide, isPhone, openTab, reveal, setSize } from './panel.js';
 
 const KEY = { red: 'Power', black: 'Ground', green: 'Easiest to use', blue: 'I2C, SPI or UART', yellow: 'Take care', white: 'Everything else' };
 let group = null, joins = null, todo = new Set(), bad = new Set();
+// Once Guided has a setup, only the pins it uses are labelled.
+const quiet = () => guided() && !isEmpty(app.s);
 
 const pinButton = (id, slot) => {
   const { pins, s, sel } = app, join = joins?.pins.find(j => j.slot === slot), next = todo.has(slot);
   const p = pins[id], l = level(s, id), dim = group && !GROUPS[group][1](p), shown = p.label ?? (p.power ? id : `IO${id}`);
   const says = join ? `→ ${join.brief ?? join.to}${!p.power && driven(s, p.gpio) ? `: ${l.text.toLowerCase()}` : ''}` : p.power && l.text.startsWith(id.replace('V3', '.3')[0]) && id !== 'GND' ? '' : l.text;
   const about = [`${p.name}${p.label ? ` (${p.label})` : ''}`, l.text, join && `${next ? 'connect' : 'connected'} to ${join.to}${joins.list ? '' : ` on the ${joins.part}`}`, bad.has(id) && 'something to fix'].filter(Boolean).join(', ');
-  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${next ? ' join' : join ? ' joined' : ''}${bad.has(id) ? ' bad' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" aria-pressed="${sel === id}" aria-label="${esc(about)}"><b>${shown}</b><i>${role(p)}</i><span>${says}</span></button>`;
+  return `<button class="pin ${l.kind}${dim ? ' dim' : ''}${next ? ' join' : join ? ' joined' : ''}${bad.has(id) ? ' bad' : ''}${cfg(id).mode === 'off' ? ' idle' : ''}${quiet() && !join && cfg(id).mode === 'off' && sel !== id ? ' spare' : ''}" style="--pin:${PIN_COLORS[p.color][1]}" data-pin="${id}" data-slot="${slot}" aria-pressed="${sel === id}" aria-label="${esc(about)}"><b>${shown}</b><i>${role(p)}</i><span>${says}</span></button>`;
 };
 function drawPins() {
   const { b, s, ticks } = app;
@@ -69,6 +71,8 @@ const RUN = {
 const tapEl = n => $('board').querySelector(`[data-tap="${n}"]`);
 onDraw('board', () => {
   const { b, s } = app;
+  if (quiet() && group) showGroup(null);
+  $('lights').hidden = $('key').hidden = quiet();
   const lamps = b.leds.map((l, i) => {
     const on = led(s, i), el = tapEl(`led${i}`), name = l.name ?? (l.rgb ? 'RGB LED' : 'Onboard LED');
     const color = l.rgb && s.cfg[l.gpio]?.color;
@@ -103,12 +107,21 @@ onOpen(() => {
   $('groups').innerHTML = Object.entries(GROUPS).filter(([, g]) => all.some(g[1])).map(([k, [t, , , short]]) => `<button data-group="${k}" aria-pressed="false"><b>${t}</b><span>${short}</span></button>`).join('');
   $('key').innerHTML = Object.entries(PIN_COLORS).filter(([k]) => all.some(p => p.color === k)).map(([k, [, c]]) => `<li style="--pin:${c}">${KEY[k]}</li>`).join('');
   $('rig').className = rows(b) > 16 ? 'tall dense' : b.left.length > 8 ? 'dense' : b.labels ? 'labelled' : '';
+  // These drawings have their numbers on them already.
+  $('rig').classList.toggle('numbered', !b.double && !b.draw.plain);
   $('rig').style.setProperty('--max', `${b.draw.w > 200 ? 300 : 280}px`);
   $('board').innerHTML = boardSvg(b);
 });
 
-// Shows a pin in the panel. The keyboard's place stays on the board.
+// Shows a pin in the panel. The keyboard's place stays on the board. Guided says what it is, above the step that's open.
 export function showPin(id) {
+  if (guided()) {
+    app.sel = app.sel === String(id) ? null : String(id);
+    draw();
+    if (isPhone()) setSize('half');
+    $('body').scrollTop = 0;
+    return reveal($('bench').querySelector(`[data-pin="${id}"]`));
+  }
   app.sel = String(id);
   draw();
   openTab('pin');

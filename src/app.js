@@ -1,5 +1,6 @@
 // Joins the page up: opening boards, choosing and moving between them, sharing,
 // printing and the theme. Each view looks after its own part in src/view-*.js.
+/* global whichView -- from src/theme.js, which picks the view before the page draws */
 import { BOARDS } from './boards.js';
 import { ABOUT } from './about.js';
 import { boardList, docs, esc, idFromPath, items, meta, pathFor, specsHtml } from './page.js';
@@ -8,19 +9,28 @@ import { moveSetup } from './pick.js';
 import { connections, linkLines, wiring } from './sim.js';
 import { isShared, toHash } from './share.js';
 import { cardHtml } from './card.js';
-import { $, app, cfg, change, current, go, isEmpty, onDraw, onOpen, open, undo, unshare } from './state.js';
-import { glide, hideToast, isPhone, openTab, setSize, toast } from './panel.js';
+import { $, app, cfg, change, current, draw, go, isEmpty, onDraw, onOpen, onSave, open, undo, unshare } from './state.js';
+import { glide, hideToast, isPhone, openTab, setSize, setView, toast } from './panel.js';
 import { modeName } from './view-pin.js';
 import './view-board.js';
 import './view-build.js';
 import './view-wiring.js';
 import './view-code.js';
 import './view-battery.js';
+import './view-guided.js';
 
 // Boards used to live at #id. Old links still open the right board, at its new address.
 const legacy = location.hash.slice(1);
 if (Object.hasOwn(BOARDS, legacy)) history.replaceState(null, '', pathFor(legacy));
 
+// A link opens in Full without changing which view was last chosen, so that comes back after it,
+// unless the setup was changed and is now the visitor's own.
+let ask = true;
+onSave(() => { ask = false; });
+onOpen(() => {
+  if (ask || app.sent) setView(whichView());
+  ask = app.sent;
+});
 onOpen(() => {
   const { b } = app, { id } = b, m = meta(id), about = ABOUT[id];
   document.title = m.title;
@@ -108,10 +118,15 @@ document.addEventListener('click', e => {
   if (btn.id === 'pick') $('picker').showModal();
   else if (btn.id === 'move') { $('picker').close(); openMover(); }
   else if (btn.id === 'domove') doMove();
-  else if (btn.id === 'share') share();
+  else if (btn.id === 'share' || 'share' in btn.dataset) share();
   else if (btn.id === 'print' || btn.id === 'print2') printCard();
   else if (btn.id === 'unshare') unshare();
   else if (btn.id === 'undo' || 'undo' in btn.dataset) { hideToast(); undo(); }
+  else if (btn.dataset.show) {
+    try { localStorage.setItem('view', btn.dataset.show); } catch { /* storage is optional */ }
+    setView(btn.dataset.show);
+    draw();
+  }
   else if (btn.id === 'more') {
     if (isPhone()) setSize('closed');
     $('about').scrollIntoView({ behavior: glide() });

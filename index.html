@@ -19,6 +19,7 @@
 <div id="bar">
   <button id="pick" aria-haspopup="dialog"><span class="sr">Board: </span><b id="current"></b><span class="caret" aria-hidden="true"></span></button>
   <button id="detect" data-detect>Detect my board</button>
+  <div id="views" class="chips switch" role="group" aria-label="View"><button data-show="guided">Guided</button><button data-show="full">Full</button></div>
   <button id="undo">Undo</button>
   <div class="menu"><button id="sharing" data-menu="sharemenu" aria-expanded="false" aria-controls="sharemenu" aria-label="Share"><span class="long">Share<span class="caret"></span></span><span class="short" aria-hidden="true">•••</span></button>
     <div id="sharemenu" class="pop" hidden><button id="share"><b>Copy link to this setup</b><span>Anyone who opens it sees these pins</span></button><button id="print"><b>Print pinout card</b><span>One page, with your wiring on it</span></button></div></div>
@@ -46,27 +47,51 @@
     </div>
     <div id="extras" hidden><p>On the board, but not on the header</p><div id="extra"></div></div>
     <ul id="key" aria-label="What the pin colours mean on this page"></ul>
-    <div id="state"><p>This is a simulation. A real board only changes when you put something on it from the Code tab.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
+    <div id="state"><p>This is a simulation. A real board only changes when you choose “Put this on my board”.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
   </section>
   <section id="panel" aria-label="Your setup" data-size="half">
     <button id="handle"><span aria-hidden="true"></span></button>
     <div id="tabs" role="tablist" aria-label="Steps">
-      <button role="tab" id="tab-build" aria-controls="build">Build</button><button role="tab" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" id="tab-code" aria-controls="code-tab">Code</button><button role="tab" id="tab-monitor" aria-controls="monitor" hidden>Monitor</button>
+      <button role="tab" class="g" id="tab-choose" aria-controls="build"><b>1</b> Choose</button><button role="tab" class="g" id="tab-wire" aria-controls="wire"><b>2</b> Wire</button><button role="tab" class="g" id="tab-try" aria-controls="trying"><b>3</b> Try</button><button role="tab" class="g" id="tab-put" aria-controls="putting"><b>4</b> Put it on<span class="sr"> your board</span></button>
+      <button role="tab" class="f" id="tab-build" aria-controls="build">Build</button><button role="tab" class="f" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" class="f" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" class="f" id="tab-code" aria-controls="code-tab">Code</button><button role="tab" class="f" id="tab-monitor" aria-controls="monitor" hidden>Monitor</button>
     </div>
     <button id="fold" type="button"><span class="caret" aria-hidden="true"></span></button>
     <div id="body" tabindex="-1">
+      <div id="peek" class="note" hidden></div>
       <div role="tabpanel" id="build" aria-labelledby="tab-build">
+        <div id="projects" class="g"><h2>What do you want to make?</h2><div id="cards"></div>
+          <button id="own" aria-expanded="false" aria-controls="adding">Something else: pick the parts</button></div>
         <div id="have" hidden><h2>Your setup</h2><div id="try" class="tries" hidden></div><ul id="used"></ul><button id="addpart" aria-expanded="false" aria-controls="adding">Add a part</button></div>
         <div id="adding"><h2 id="asking">What are you connecting?</h2>
           <p id="orexample">Add your first part, or <button class="quiet" id="toexamples">start from an example</button>.</p>
           <input id="find" type="search" aria-label="Search parts" placeholder="Search parts, such as relay or screen" autocomplete="off">
           <ul id="catalogue"></ul><p id="nofind" role="status" hidden>No part called that yet. You can still set up any pin yourself: tap it on the board.</p></div>
-        <div><h3 id="extitle">Or start from an example</h3><div id="presets" class="chips" role="group" aria-labelledby="extitle"></div></div>
-        <p id="justpin">Just checking a pin? Tap it on the board.</p>
+        <div class="f"><h3 id="extitle">Or start from an example</h3><div id="presets" class="chips" role="group" aria-labelledby="extitle"></div></div>
+        <p id="justpin" class="f">Just checking a pin? Tap it on the board.</p>
         <p id="less"><button class="quiet" id="openbattery">Estimate battery life</button><button class="quiet" id="clear">Clear everything</button></p>
       </div>
       <div role="tabpanel" id="pin" aria-labelledby="tab-pin" hidden></div>
       <div role="tabpanel" id="wiring" aria-labelledby="tab-wiring" hidden></div>
+      <div role="tabpanel" id="wire" aria-labelledby="tab-wire" hidden>
+        <h2>Wire it up</h2>
+        <div id="wirefirst"></div>
+        <div id="wiresteps">
+          <p id="wiretext" role="status"></p>
+          <div id="wireview"></div>
+          <div class="chips"><button id="gprev">Previous wire</button><button id="gnext">Next wire</button><label class="check"><input type="checkbox" id="gdone"> Connected</label></div>
+          <p id="wirecount" role="status"></p>
+          <div id="wirenotes"></div>
+          <button data-full="all" aria-haspopup="dialog">Show all the wires</button>
+        </div>
+      </div>
+      <div role="tabpanel" id="trying" aria-labelledby="tab-try" hidden><h2>Try it here first</h2><p id="tryhint"></p><div id="trybox" class="tries" hidden></div><div id="settings"></div><div id="willdo"></div></div>
+      <div role="tabpanel" id="putting" aria-labelledby="tab-put" hidden>
+        <h2>Put it on your board</h2>
+        <div id="putway"></div>
+        <button id="seecode" aria-expanded="false" aria-controls="seen">See the code</button>
+        <div id="seen" hidden></div>
+        <div id="prints" hidden></div>
+      </div>
       <div role="tabpanel" id="code-tab" aria-labelledby="tab-code" hidden>
         <div class="chips switch" role="group" aria-label="Kind of code"><button data-code="arduino" aria-pressed="true">Arduino</button><button data-code="esphome" aria-pressed="false">ESPHome</button></div>
         <p class="note" id="libs" hidden></p>
@@ -83,6 +108,7 @@
         <pre id="monout" tabindex="0" aria-label="What the board prints"></pre>
       </div>
     </div>
+    <div id="onward" class="g"><button id="back">Back</button><button id="next" class="main"></button></div>
   </section>
 </main>
 <section id="about" aria-labelledby="abouttitle">

@@ -4,14 +4,18 @@
 // round the bottom of the board. Some lines have to cross: the order of the parts, of
 // their pins and of the upright lines is whichever is found to cross least.
 import { height, pad } from './draw.js';
-import { BOX, DOTTED, GAP, LANE, LOOK, line, miniBoard } from './diagram.js';
+import { BOX, DOTTED, GAP, LANE, LEFT, LOOK, RIGHT, line, miniBoard } from './diagram.js';
 import { PARTS } from './parts.js';
 import { esc } from './page.js';
 import { tickKey } from './ticks.js';
 
 const SIDES = ['left', 'right'], FIRST = 56, LABEL = 48;
 const sideOf = slot => slot.split('-')[0];
-const tall = p => Math.max(3, p.pins.length) + 2;  // in rows, with room for the name
+// The motor driver has all its pins in their real places, so they can be counted, and a row
+// above them for the wire to VCC, which is on its far edge.
+const rowsOf = p => p.also ? LEFT.length + 1 : Math.max(3, p.pins.length);
+const rowOf = (p, w, i) => p.also ? RIGHT.indexOf(w.to) + 1 : p.pins.length === 2 ? i * 2 : i;
+const tall = p => rowsOf(p) + 2;  // with room for the name
 const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
 
 // Which side each part goes on: where most of its pins are, unless that makes one column far longer.
@@ -53,7 +57,7 @@ export function layout(b, parts) {
   const signal = p => { const w = p.pins.find(w => w.id === p.g) ?? p.pins[0], n = nets.get(w.slot); return n.out; };
   for (const side of SIDES) { at[side].sort((x, y) => signal(x) - signal(y)); state.lanes[side].sort((x, y) => nets.get(y).out - nets.get(x).out); }
   // The rows each part's pins are on.
-  const place = side => { let row = start(side); return at[side].map(p => { const top = row + 1, pins = state.pins.get(p), y = i => base + (top + (pins.length === 2 ? i * 2 : i)) * GAP; row += tall(p); return { p, side, top: base + (top - .5) * GAP - 4, h: Math.max(3, pins.length) * GAP + 8, pins: pins.map((w, i) => ({ ...w, y: y(i) })) }; }); };
+  const place = side => { let row = start(side); return at[side].map(p => { const top = row + 1, pins = state.pins.get(p), y = i => base + (top + i) * GAP; row += tall(p); return { p, side, top: base + (top - .5) * GAP - 4, h: rowsOf(p) * GAP + 8, y, pins: pins.map((w, i) => ({ ...w, y: y(rowOf(p, w, i)), ...(w.to === 'VCC' && p.also ? { far: y(LEFT.indexOf('VCC') + 1) } : {}) })) }; }); };
   // Each upright line, with the rows that reach it from the board's side and from the parts.
   const trunks = (side, placed) => {
     const all = new Map(state.lanes[side].map(slot => { const n = nets.get(slot), u = state.round.indexOf(slot); return [slot, { slot, inn: [...(n.side === side ? [n.out] : []), ...(u < 0 ? [] : [under[u]])], outs: [] }]; }));
@@ -63,7 +67,7 @@ export function layout(b, parts) {
   const within = (ys, t) => { let n = 0; for (const y of ys) if (y > t.lo && y < t.hi) n++; return n; };
   const crossings = side => { const t = trunks(side, place(side)); let n = 0; for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) n += within(t[i].outs, t[j]) + within(t[j].inn, t[i]); return n; };
   // Swaps and moves things in each list for as long as that helps.
-  const lists = [...SIDES.flatMap(side => [[state.lanes, side, [side]], [at, side, [side]], ...at[side].map(p => [null, p, [side]])]), [state, 'round', SIDES]];
+  const lists = [...SIDES.flatMap(side => [[state.lanes, side, [side]], [at, side, [side]], ...at[side].filter(p => !p.also).map(p => [null, p, [side]])]), [state, 'round', SIDES]];
   const get = (o, k) => o ? o[k] : state.pins.get(k), set = (o, k, v) => { if (o) o[k] = v; else state.pins.set(k, v); };
   for (let better = true, go = 0; better && go < 12; go++) {
     better = false;
@@ -99,12 +103,12 @@ export function allSvg(b, parts, ticks = new Set()) {
     const own = at.find(([side]) => side === net.side)[1], out = net.side === 'right' ? 1 : -1, trunk = [`M${net.x} ${net.y}${net.out === net.y ? '' : `L${net.x + out * GAP / 2} ${net.out}`}H${X(net.side, own.u)}`];
     for (const [side, t] of at) trunk.push(`M${X(side, t.u)} ${t.lo}V${t.hi}`);
     if (at.length > 1) trunk.push(`M${X('left', at[0][1].u)} ${own.inn[1]}H${X('right', at[1][1].u)}`);
-    const branch = ends.map(e => `M${X(e.side, L[e.side].lanes.find(t => t.slot === net.slot).u)} ${e.y}H${X(e.side, L[e.side].box + 10)}`);
+    const branch = ends.map(e => `M${X(e.side, L[e.side].lanes.find(t => t.slot === net.slot).u)} ${e.y}H${e.far ? `${X(e.side, L[e.side].box + BOX + 14)}V${e.far}H${X(e.side, L[e.side].box + BOX - 10)}` : X(e.side, L[e.side].box + 10)}`);
     const joints = at.flatMap(([side, t]) => [...t.inn, ...t.outs].filter(y => y > t.lo && y < t.hi).map(y => `<circle class="joint" cx="${X(side, t.u)}" cy="${y}" r="5.5"/>`)).join('');
     const all = ends.every(e => done(e.p, e));
     return `<path class="edge" d="${[...trunk, ...branch].join('')}"/><g class="${c}${all ? ' done' : ''}" data-net="${net.slot}"><path d="${trunk.join('')}"/><circle cx="${net.x}" cy="${net.y}" r="8"/>${joints}${text(net.side, 5, net.out - 6, shown(net.id), 'pn', 'start')}</g>${ends.map((e, i) => `<g class="${c}${done(e.p, e) ? ' done' : ''}" data-to="${esc(tickKey(e.p, e))}"><path d="${branch[i]}"/>${text(e.side, L[e.side].label, e.y - 6, shown(e.id), 'net', 'start')}</g>`).join('')}`;
   }).join('');
-  const boxes = SIDES.flatMap(side => L[side].placed.map(({ p, top, h, pins }) => {
+  const boxes = SIDES.flatMap(side => L[side].placed.map(({ p, top, h, y: row, pins }) => {
     const u = L[side].box, [pcb, art] = LOOK[p.k], { inline, divider } = PARTS[p.k], mid = top + h / 2, name = pcb ? 'on' : 'off', hole = (c, v, y, t, anchor) => `<circle class="hole ${c}" cx="${X(side, v)}" cy="${y}" r="5"/>${text(side, v + (anchor === 'start' ? 9 : -9), y + 4.5, t, name, anchor)}`;
     const artU = u + BOX - (divider ? 66 : 72), artX = side === 'right' ? w + artU : -artU - 64;
     let more = '';
@@ -114,14 +118,17 @@ export function allSvg(b, parts, ticks = new Set()) {
       const a = pins.find(x => x.id === 'GND').y, z = pins.find(x => x.id === p.g).y, m = (a + z) / 2, jx = X(side, u + 74);
       more += `${line(`M${X(side, u + 66)} ${a}H${jx}V${z}H${X(side, u + 58)}`, '#8a8f94', 2)}<rect class="res" x="${jx - 5}" y="${m - 15}" width="10" height="30" rx="3"/>`;
     }
-    // A motor and its own supply, on the module's other edge.
+    // Every pin, used or not, then a motor and its own supply on the module's far edge.
     if (p.also) {
-      const ys = [0, 1, 3, 4].map(i => pins[i].y), far = u + BOX, kinds = ['vm', 'gnd', 'mot', 'mot'];
-      more += `${rect(side, u + 66, mid - 38, 28, 76, 'rx="2" fill="#17181a"')}<g class="lines">${p.also.map((x, i) => `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="M${X(side, far - 10)} ${ys[i]}H${X(side, far + 34)}"/></g>`).join('')}</g>${rect(side, far + 30, ys[0] - 14, 106, 54, 'class="thing" rx="5"')}${text(side, far + 83, ys[0] + 8, 'Motor supply', 'net', 'middle')}${text(side, far + 83, ys[0] + 25, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 24, ys[0] - 5, '+', 'net', 'end')}${text(side, far + 24, ys[1] - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 60)}" cy="${(ys[2] + ys[3]) / 2}" r="29"/>${text(side, far + 60, (ys[2] + ys[3]) / 2 + 5, 'Motor', 'net', 'middle')}${p.also.map((x, i) => hole(kinds[i], far - 10, ys[i], x.to, 'end')).join('')}`;
+      const far = u + BOX, y = i => row(i + 1), kinds = ['vm', 'gnd', 'mot', 'mot'], at = [0, 2, 3, 4], motor = (y(3) + y(4)) / 2;
+      const pin = (t, i, edge) => { const w = edge === 'far' ? p.also[at.indexOf(i)] ?? (t === 'VCC' && pins.find(x => x.to === t)) : pins.find(x => x.to === t); return hole(!w ? 'free' : w.slot ? kind.get(w.slot) : kinds[at.indexOf(i)], edge === 'far' ? far - 10 : u + 10, y(i), t, edge === 'far' ? 'end' : 'start'); };
+      const wire = i => `M${X(side, far - 10)} ${y(at[i])}H${X(side, far + 60)}`;
+      return `${rect(side, u, top + GAP, BOX, h - GAP, `rx="5" fill="${pcb}"`)}${rect(side, u + 64, y(2) - 6, 28, GAP * 3 + 12, 'rx="2" fill="#17181a"')}${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}
+<g class="lines"><path class="edge" d="${wire(0)}"/>${p.also.map((x, i) => `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="${wire(i)}"/></g>`).join('')}</g>${rect(side, far + 46, y(0) - 14, 106, GAP * 2 + 22, 'class="thing" rx="5"')}${text(side, far + 99, y(1) - 4, 'Motor supply', 'net', 'middle')}${text(side, far + 99, y(1) + 13, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 40, y(0) - 5, '+', 'net', 'end')}${text(side, far + 40, y(2) - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 76)}" cy="${motor}" r="24"/>${text(side, far + 76, motor + 5, 'Motor', 'net', 'middle')}${LEFT.map((t, i) => pin(t, i, 'far')).join('')}${RIGHT.map((t, i) => pin(t, i, 'near')).join('')}`;
     }
-    return `${rect(side, u, top, BOX, h, pcb ? `rx="5" fill="${pcb}"` : 'class="bare" rx="5"')}${p.also ? '' : `<g transform="translate(${artX} ${mid - 32})">${art}</g>`}${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}${more}${pins.map(x => hole(kind.get(x.slot), u + 10, x.y, x.to, 'start')).join('')}`;
+    return `${rect(side, u, top, BOX, h, pcb ? `rx="5" fill="${pcb}"` : 'class="bare" rx="5"')}<g transform="translate(${artX} ${mid - 32})">${art}</g>${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}${more}${pins.map(x => hole(kind.get(x.slot), u + 10, x.y, x.to, 'start')).join('')}`;
   })).join('');
-  const reach = side => L[side].placed.length ? L[side].box + BOX + 8 + (L[side].placed.some(x => x.p.also) ? 134 : 0) : L[side].lanes.length ? L[side].lanes.at(-1).u + 8 : 8;
+  const reach = side => L[side].placed.length ? L[side].box + BOX + 8 + (L[side].placed.some(x => x.p.also) ? 150 : 0) : L[side].lanes.length ? L[side].lanes.at(-1).u + 8 : 8;
   const flat = SIDES.flatMap(side => [...L[side].placed.flatMap(x => [x.top - 26, x.top + x.h + 6]), ...L[side].lanes.map(t => t.hi + 8)]);
   const mini = miniBoard(b), y0 = Math.min(-20, ...flat), y1 = Math.max(mini.bh - 18, ...flat), x0 = -reach('left'), wide = w + reach('right') - x0;
   const says = `${parts.length} parts wired to the ${b.name}. ${parts.map(p => `${p.name}: ${p.pins.map(x => `${shown(x.id)} to ${x.to}`).join(', ')}${p.also ? `, ${p.also.map(x => `${x.id} to ${x.to}`).join(', ')}` : ''}.`).join(' ')}`;

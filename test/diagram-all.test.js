@@ -21,6 +21,7 @@ const pieces = d => {
   }
   return out;
 };
+const close = (a, b) => Math.abs(a - b) < .01;
 const near = (a, b) => Math.abs(a - b) < .01;
 
 test('one diagram has every part, with each wire going from its own board pin to its own part pin', () => {
@@ -44,11 +45,28 @@ test('one diagram has every part, with each wire going from its own board pin to
         let there = false;
         while (todo.length) {
           const [x, y] = todo.pop();
-          if (near(x, end) && near(y, w.y)) there = true;
+          if (near(x, w.far ? end - 132 : end) && near(y, w.far ?? w.y)) there = true;
           lines.forEach((l, i) => { if (!seen.has(i) && on(x, y, l)) { seen.add(i); todo.push([l[0], l[1]], [l[2], l[3]], ...lines.flatMap(m => [[m[0], m[1]], [m[2], m[3]]]).filter(([u, v]) => on(u, v, l))); } });
         }
         assert.ok(there, `${say}: ${p.name} ${w.to}`);
       }
+    }
+  }
+});
+
+test('the motor driver has all 16 pins in their real places, chip side up, each wire on its own', () => {
+  for (const b of Object.values(BOARDS)) for (const list of setups.filter(l => l.includes('tb6612'))) {
+    const parts = wires(fill(b.id, list)), p = parts.find(x => x.also);
+    if (!p) continue;
+    const svg = allSvg(b, parts), at = layout(b, parts).left, far = -(at.box + 142), near = -(at.box + 10), top = at.placed.find(x => x.p === p).y(1);
+    const holes = [...svg.matchAll(/<circle class="hole (\S+)" cx="([-\d.]+)" cy="([-\d.]+)" r="5"\/><text[^>]*>([^<]+)</g)].map(m => ({ c: m[1], x: +m[2], y: +m[3], to: m[4] }));
+    const edge = x => holes.filter(h => h.x === x && h.y > top - 1 && h.y < top + 25.4 * 7 + 1).sort((a, c) => a.y - c.y);
+    assert.deepEqual(edge(far).map(h => h.to), ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], b.id);
+    assert.deepEqual(edge(near).map(h => h.to), ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'], b.id);
+    assert.equal([...edge(far), ...edge(near)].filter(h => h.c === 'free').length, 6, b.id);
+    for (const w of p.pins) {
+      const d = svg.split(`data-to="${tickKey(p, w).replace(/&/g, '&amp;').replace(/>/g, '&gt;')}"><path d="`)[1].split('"')[0], [, , x, y] = pieces(d).at(-1);
+      assert.equal(holes.find(h => close(h.x, x) && close(h.y, y))?.to, w.to, `${b.id} ${w.to}`);
     }
   }
 });

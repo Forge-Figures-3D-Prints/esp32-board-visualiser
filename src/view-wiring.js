@@ -25,8 +25,9 @@ let whole = null;
 function drawWhole() {
   if (whole === 'all') {
     $('wholetitle').textContent = `All parts wired to the ${app.b.name}`;
-    $('wholehint').innerHTML = 'Wires join where there’s a dot, so those parts share one pin on the board. A breadboard is an easy way to join them. Lines that cross without a dot don’t touch. Go by the names printed on your parts, since the order of their pins can differ.<span class="swipe"> Swipe to see it all.</span>';
-    $('wholeview').innerHTML = allSvg(app.b, wires(app.s), app.ticks);
+    const parts = wires(app.s), motor = parts.find(p => p.also);
+    $('wholehint').innerHTML = `Wires join where there’s a dot, so those parts share one pin on the board. A breadboard is an easy way to join them. Lines that cross without a dot don’t touch. Go by the names printed on your parts, since the order of their pins can differ.${motor ? ` The ${motor.name} is SparkFun’s module, chip side up, with every pin in its place. Its names are printed underneath, and other makers’ modules differ.` : ''}<span class="swipe"> Swipe to see it all.</span>`;
+    $('wholeview').innerHTML = allSvg(app.b, parts, app.ticks);
     return;
   }
   const p = wires(app.s).find(x => place(x) === whole);

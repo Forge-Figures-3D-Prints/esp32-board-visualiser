@@ -47,7 +47,7 @@ const kinds = pins => { let n = 0; return pins.map(w => DOTTED.has(w.id) ? 'pow'
 // The TB6612FNG module with every pin where it really is, and what goes on each. The
 // order is from SparkFun's board file. Pololu's has VM and GND elsewhere. Like every
 // other part, it's drawn chip side up.
-const LEFT = ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], RIGHT = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
+export const LEFT = ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], RIGHT = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
 // tags is false in the whole drawing, where real wires take their place.
 function modulePicture(b, part, ticks, tags) {
   const kind = kinds(part.pins), y = i => 30 + i * 30, L = 176, R = 326;

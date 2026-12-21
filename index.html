@@ -130,8 +130,9 @@
 <dialog id="whole" aria-labelledby="wholetitle">
   <h2 id="wholetitle"></h2>
   <p class="small" id="wholehint"></p>
+  <p id="wholewire" role="status" hidden></p>
   <div id="wholeview" tabindex="0" role="group" aria-labelledby="wholetitle"></div>
-  <div class="chips"><button data-close>Close</button></div>
+  <div class="chips"><button id="wireprev" hidden>Previous</button><button id="wirenext" hidden>Next</button><label id="wiredone" hidden><input type="checkbox"> Connected</label><button id="onewire">One wire at a time</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="mover" aria-labelledby="movertitle">
   <h2 id="movertitle">Move to another board</h2>

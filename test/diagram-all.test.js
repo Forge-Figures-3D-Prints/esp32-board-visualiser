@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS } from '../src/boards.js';
 import { allSvg, layout } from '../src/diagram-all.js';
+import { fullSvg } from '../src/diagram.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { blank, wires } from '../src/sim.js';
@@ -67,6 +68,27 @@ test('the motor driver has all 16 pins in their real places, chip side up, each 
     for (const w of p.pins) {
       const d = svg.split(`data-to="${tickKey(p, w).replace(/&/g, '&amp;').replace(/>/g, '&gt;')}"><path d="`)[1].split('"')[0], [, , x, y] = pieces(d).at(-1);
       assert.equal(holes.find(h => close(h.x, x) && close(h.y, y))?.to, w.to, `${b.id} ${w.to}`);
+    }
+  }
+});
+
+test('one wire at a time: just that wire, from its board pin to its part pin, in every drawing', () => {
+  for (const b of Object.values(BOARDS)) for (const list of setups.slice(0, 5)) {
+    const parts = wires(fill(b.id, list));
+    if (!parts.length) continue;
+    const L = layout(b, parts), all = [...L.left.placed, ...L.right.placed];
+    for (const p of parts) for (const w of [...p.pins, ...p.also ?? []]) {
+      const key = tickKey(p, w), say = `${b.id} ${key}`, svg = allSvg(b, parts, new Set(), key), tight = allSvg(b, parts, new Set(), key, true), alone = fullSvg(b, p, new Set(), key);
+      for (const s of [svg, tight, alone]) assert.doesNotMatch(s, /undefined|NaN/, say);
+      assert.equal((svg.match(/class="aside"/g) ?? []).length, parts.length - 1, say);
+      assert.equal(svg.match(/data-only="|<g class="(vm|gnd|mot)"><path/g)?.length, 1, say);
+      assert.doesNotMatch(svg, /data-net|data-to|class="edge"/, say);
+      const at = all.find(x => x.p === p).pins.find(x => tickKey(p, x) === key), d = svg.match(/data-only="[^"]+" data-side="\w+"><path d="([^"]+)"/)?.[1];
+      assert.equal(!!d, !!at, say);
+      if (!at) continue;
+      const steps = pieces(d), net = L.nets.get(w.slot), side = all.find(x => x.p === p).side, out = L[side].box + (at.far ? 142 : 10);
+      assert.ok(close(steps[0][0], net.x) && close(steps[0][1], net.y), say);
+      assert.ok(close(steps.at(-1)[2], side === 'right' ? b.draw.w + out : -out) && close(steps.at(-1)[3], at.far ?? at.y), say);
     }
   }
 });

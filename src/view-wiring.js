@@ -22,20 +22,51 @@ onSave(() => { app.ticks = prune(app.ticks, wires(app.s)); store(); });
 const drawn = new Map();
 // The part whose whole drawing is on show, large, in a dialog. Or 'all', for every part in one.
 let whole = null;
+// The key of the wire on show alone in it, or null for all of them.
+let only = null;
+const wholeWires = () => wires(app.s).filter(p => whole === 'all' || place(p) === whole).flatMap(p => [...p.pins, ...p.also ?? []].map(w => ({ p, w, key: tickKey(p, w) })));
+function drawOnly() {
+  const all = wholeWires(), i = all.findIndex(x => x.key === only), pin = i < 0 ? null : app.b.pins[all[i].w.id];
+  if (i < 0) only = null;
+  for (const id of ['wireprev', 'wirenext', 'wiredone', 'wholewire']) $(id).hidden = !only;
+  $('wholehint').hidden = !!only;
+  $('onewire').textContent = only ? 'Show all wires' : 'One wire at a time';
+  if (!only) return;
+  const { p, w } = all[i];
+  $('wholewire').innerHTML = `Wire ${i + 1} of ${all.length}: <b>${pin ? `${pin.power ? w.id : pin.label ?? `IO${w.id}`} on the board` : w.id}</b> to <b>${w.to} on ${/ \d+$/.test(p.name) ? '' : 'the '}${p.name}</b>`;
+  $('wiredone').querySelector('input').checked = app.ticks.has(only);
+}
+// A wire on its own is never faded, even once it's ticked.
+const shownTicks = () => only ? new Set() : app.ticks;
 function drawWhole() {
+  drawOnly();
   if (whole === 'all') {
     $('wholetitle').textContent = `All parts wired to the ${app.b.name}`;
     const parts = wires(app.s), motor = parts.find(p => p.also);
     $('wholehint').innerHTML = `Wires join where there’s a dot, so those parts share one pin on the board. A breadboard is an easy way to join them. Lines that cross without a dot don’t touch. Go by the names printed on your parts, since the order of their pins can differ.${motor ? ` The ${motor.name} is SparkFun’s module, chip side up, with every pin in its place. Its names are printed underneath, and other makers’ modules differ.` : ''}<span class="swipe"> Swipe to see it all.</span>`;
-    $('wholeview').innerHTML = allSvg(app.b, parts, app.ticks);
+    $('wholeview').innerHTML = allSvg(app.b, parts, shownTicks(), only, isPhone());
+    // On a small screen, start at the part's end of the wire.
+    if (only) $('wholeview').scrollLeft = $('wholeview').querySelector('[data-side=right]') ? 1e4 : 0;
     return;
   }
   const p = wires(app.s).find(x => place(x) === whole);
   if (!p) return $('whole').close();
   $('wholetitle').textContent = `${p.name} and ${app.b.name}`;
   $('wholehint').innerHTML = p.also ? `SparkFun’s module, chip side up. Its names are printed underneath. <b>Match the names on yours, not the position.</b><span class="swipe"> Swipe sideways to see it all.</span>` : 'Go by the names printed on your part, since the order of its pins can differ from the drawing.';
-  $('wholeview').innerHTML = fullSvg(app.b, p, app.ticks);
+  $('wholeview').innerHTML = fullSvg(app.b, p, shownTicks(), only);
 }
+$('onewire').addEventListener('click', () => {
+  const all = wholeWires();
+  // Starts at the first wire that isn't connected yet.
+  only = only ? null : (all.find(x => !app.ticks.has(x.key)) ?? all[0]).key;
+  drawWhole();
+});
+for (const [id, by] of [['wireprev', -1], ['wirenext', 1]]) $(id).addEventListener('click', () => {
+  const all = wholeWires();
+  only = all[(all.findIndex(x => x.key === only) + by + all.length) % all.length].key;
+  drawWhole();
+});
+$('wiredone').addEventListener('change', e => { e.target.checked ? app.ticks.add(only) : app.ticks.delete(only); store(); draw(); });
 // The button is drawn again when anything changes, so the browser can't always give it the focus back.
 $('whole').addEventListener('close', () => $('wiring').querySelector(`[data-full="${whole}"]`)?.focus({ preventScroll: true }));
 const place = p => `${p.k}@${p.g}`;
@@ -67,7 +98,7 @@ $('wiring').addEventListener('change', e => {
 $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) drawn.set(e.target.dataset.drawing, e.target.open); }, true);
 $('wiring').addEventListener('click', e => {
   const full = e.target.closest('[data-full]');
-  if (full) { whole = full.dataset.full; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
+  if (full) { whole = full.dataset.full; only = null; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
   if (e.target.id !== 'showpins') return;
   if (isPhone()) setSize('half');
   flashPins();

@@ -90,25 +90,40 @@ export function layout(b, parts) {
   return { nets, h, ...out };
 }
 
-export function allSvg(b, parts, ticks = new Set()) {
+// With only, the key of one wire, that wire is drawn alone and the other parts
+// fade back. tight then leaves out the side of the board it doesn't use, for small screens.
+export function allSvg(b, parts, ticks = new Set(), only = null, tight = false) {
   const L = layout(b, parts), { nets } = L, w = b.draw.w, shown = id => b.pins[id].power ? id : b.pins[id].label ?? `IO${id}`;
   const X = (side, u) => side === 'right' ? w + u : -u, flip = { start: 'end', end: 'start', middle: 'middle' };
   const text = (side, u, y, t, c, anchor) => `<text class="${c}" x="${X(side, u)}" y="${y}" style="text-anchor:${side === 'right' ? anchor : flip[anchor]}">${esc(t)}</text>`;
   const rect = (side, u, y, wide, h, more) => `<rect x="${side === 'right' ? w + u : -u - wide}" y="${y}" width="${wide}" height="${h}" ${more}/>`;
   let n = 0;
   const kind = new Map([...nets.values()].map(({ slot, id }) => [slot, id === 'GND' ? 'gnd' : id === '3V3' ? 'pow' : DOTTED.has(id) ? 'five' : `sig${n++ % 6 + 1}`]));
+  // From its upright line to the part's pin, over the top to one on the far edge.
+  const reach = e => `H${e.far ? `${X(e.side, L[e.side].box + BOX + 14)}V${e.far}H${X(e.side, L[e.side].box + BOX - 10)}` : X(e.side, L[e.side].box + 10)}`;
   const done = (p, wire) => ticks.has(tickKey(p, wire));
   const lines = [...nets.values()].map(net => {
     const c = kind.get(net.slot), at = SIDES.map(side => [side, L[side].lanes.find(t => t.slot === net.slot)]).filter(([, t]) => t), ends = at.flatMap(([side]) => L[side].placed.flatMap(({ p, pins }) => pins.filter(x => x.slot === net.slot).map(x => ({ side, p, ...x }))));
     const own = at.find(([side]) => side === net.side)[1], out = net.side === 'right' ? 1 : -1, trunk = [`M${net.x} ${net.y}${net.out === net.y ? '' : `L${net.x + out * GAP / 2} ${net.out}`}H${X(net.side, own.u)}`];
     for (const [side, t] of at) trunk.push(`M${X(side, t.u)} ${t.lo}V${t.hi}`);
     if (at.length > 1) trunk.push(`M${X('left', at[0][1].u)} ${own.inn[1]}H${X('right', at[1][1].u)}`);
-    const branch = ends.map(e => `M${X(e.side, L[e.side].lanes.find(t => t.slot === net.slot).u)} ${e.y}H${e.far ? `${X(e.side, L[e.side].box + BOX + 14)}V${e.far}H${X(e.side, L[e.side].box + BOX - 10)}` : X(e.side, L[e.side].box + 10)}`);
+    if (only) {
+      const e = ends.find(e => tickKey(e.p, e) === only);
+      if (!e) return '';
+      // Just this wire's own way there, without the lines to other parts on the same pin.
+      const lane = L[e.side].lanes.find(t => t.slot === net.slot), way = `${trunk[0]}${e.side === net.side ? '' : `V${own.inn[1]}H${X(e.side, lane.u)}`}V${e.y}${reach(e)}`;
+      return `<g class="${c}" data-only="${esc(only)}" data-side="${e.side}"><path d="${way}"/><circle cx="${net.x}" cy="${net.y}" r="8"/>${text(net.side, 5, net.out - 6, shown(net.id), 'pn', 'start')}${text(e.side, L[e.side].label, e.y - 6, shown(e.id), 'net', 'start')}</g>`;
+    }
+    const branch = ends.map(e => `M${X(e.side, L[e.side].lanes.find(t => t.slot === net.slot).u)} ${e.y}${reach(e)}`);
     const joints = at.flatMap(([side, t]) => [...t.inn, ...t.outs].filter(y => y > t.lo && y < t.hi).map(y => `<circle class="joint" cx="${X(side, t.u)}" cy="${y}" r="5.5"/>`)).join('');
     const all = ends.every(e => done(e.p, e));
     return `<path class="edge" d="${[...trunk, ...branch].join('')}"/><g class="${c}${all ? ' done' : ''}" data-net="${net.slot}"><path d="${trunk.join('')}"/><circle cx="${net.x}" cy="${net.y}" r="8"/>${joints}${text(net.side, 5, net.out - 6, shown(net.id), 'pn', 'start')}</g>${ends.map((e, i) => `<g class="${c}${done(e.p, e) ? ' done' : ''}" data-to="${esc(tickKey(e.p, e))}"><path d="${branch[i]}"/>${text(e.side, L[e.side].label, e.y - 6, shown(e.id), 'net', 'start')}</g>`).join('')}`;
   }).join('');
-  const boxes = SIDES.flatMap(side => L[side].placed.map(({ p, top, h, y: row, pins }) => {
+  const boxes = SIDES.flatMap(side => L[side].placed.map(at => {
+    const svg = box(side, at);
+    return only && ![...at.p.pins, ...at.p.also ?? []].some(x => tickKey(at.p, x) === only) ? `<g class="aside">${svg}</g>` : svg;
+  })).join('');
+  function box(side, { p, top, h, y: row, pins }) {
     const u = L[side].box, [pcb, art] = LOOK[p.k], { inline, divider } = PARTS[p.k], mid = top + h / 2, name = pcb ? 'on' : 'off', hole = (c, v, y, t, anchor) => `<circle class="hole ${c}" cx="${X(side, v)}" cy="${y}" r="5"/>${text(side, v + (anchor === 'start' ? 9 : -9), y + 4.5, t, name, anchor)}`;
     const artU = u + BOX - (divider ? 66 : 72), artX = side === 'right' ? w + artU : -artU - 64;
     let more = '';
@@ -124,13 +139,16 @@ export function allSvg(b, parts, ticks = new Set()) {
       const pin = (t, i, edge) => { const w = edge === 'far' ? p.also[at.indexOf(i)] ?? (t === 'VCC' && pins.find(x => x.to === t)) : pins.find(x => x.to === t); return hole(!w ? 'free' : w.slot ? kind.get(w.slot) : kinds[at.indexOf(i)], edge === 'far' ? far - 10 : u + 10, y(i), t, edge === 'far' ? 'end' : 'start'); };
       const wire = i => `M${X(side, far - 10)} ${y(at[i])}H${X(side, far + 60)}`;
       return `${rect(side, u, top + GAP, BOX, h - GAP, `rx="5" fill="${pcb}"`)}${rect(side, u + 64, y(2) - 6, 28, GAP * 3 + 12, 'rx="2" fill="#17181a"')}${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}
-<g class="lines"><path class="edge" d="${wire(0)}"/>${p.also.map((x, i) => `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="${wire(i)}"/></g>`).join('')}</g>${rect(side, far + 46, y(0) - 14, 106, GAP * 2 + 22, 'class="thing" rx="5"')}${text(side, far + 99, y(1) - 4, 'Motor supply', 'net', 'middle')}${text(side, far + 99, y(1) + 13, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 40, y(0) - 5, '+', 'net', 'end')}${text(side, far + 40, y(2) - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 76)}" cy="${motor}" r="24"/>${text(side, far + 76, motor + 5, 'Motor', 'net', 'middle')}${LEFT.map((t, i) => pin(t, i, 'far')).join('')}${RIGHT.map((t, i) => pin(t, i, 'near')).join('')}`;
+<g class="lines">${only ? '' : `<path class="edge" d="${wire(0)}"/>`}${p.also.map((x, i) => only && tickKey(p, x) !== only ? '' : `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="${wire(i)}"/></g>`).join('')}</g>${rect(side, far + 46, y(0) - 14, 106, GAP * 2 + 22, 'class="thing" rx="5"')}${text(side, far + 99, y(1) - 4, 'Motor supply', 'net', 'middle')}${text(side, far + 99, y(1) + 13, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 40, y(0) - 5, '+', 'net', 'end')}${text(side, far + 40, y(2) - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 76)}" cy="${motor}" r="24"/>${text(side, far + 76, motor + 5, 'Motor', 'net', 'middle')}${LEFT.map((t, i) => pin(t, i, 'far')).join('')}${RIGHT.map((t, i) => pin(t, i, 'near')).join('')}`;
     }
     return `${rect(side, u, top, BOX, h, pcb ? `rx="5" fill="${pcb}"` : 'class="bare" rx="5"')}<g transform="translate(${artX} ${mid - 32})">${art}</g>${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}${more}${pins.map(x => hole(kind.get(x.slot), u + 10, x.y, x.to, 'start')).join('')}`;
-  })).join('');
-  const reach = side => L[side].placed.length ? L[side].box + BOX + 8 + (L[side].placed.some(x => x.p.also) ? 150 : 0) : L[side].lanes.length ? L[side].lanes.at(-1).u + 8 : 8;
+  }
+  const extent = side => L[side].placed.length ? L[side].box + BOX + 8 + (L[side].placed.some(x => x.p.also) ? 150 : 0) : L[side].lanes.length ? L[side].lanes.at(-1).u + 8 : 8;
   const flat = SIDES.flatMap(side => [...L[side].placed.flatMap(x => [x.top - 26, x.top + x.h + 6]), ...L[side].lanes.map(t => t.hi + 8)]);
-  const mini = miniBoard(b), y0 = Math.min(-20, ...flat), y1 = Math.max(mini.bh - 18, ...flat), x0 = -reach('left'), wide = w + reach('right') - x0;
+  const mini = miniBoard(b), y0 = Math.min(-20, ...flat), y1 = Math.max(mini.bh - 18, ...flat), end = tight && only && SIDES.find(side => L[side].placed.some(({ p }) => [...p.pins, ...p.also ?? []].some(x => tickKey(p, x) === only)));
+  // Room on the unused side for a wire that starts there.
+  const room = side => !end || side === end ? extent(side) : (L[side].lanes.at(-1)?.u ?? 0) + 8;
+  const x0 = -room('left'), wide = w + room('right') - x0;
   const says = `${parts.length} parts wired to the ${b.name}. ${parts.map(p => `${p.name}: ${p.pins.map(x => `${shown(x.id)} to ${x.to}`).join(', ')}${p.also ? `, ${p.also.map(x => `${x.id} to ${x.to}`).join(', ')}` : ''}.`).join(' ')}`;
   return `<svg class="diagram all" viewBox="${x0} ${y0} ${wide} ${y1 - y0}" style="--wide:${Math.round(wide * 1.25)}px;--least:${Math.round(wide * .8)}px;--ratio:${(wide / (y1 - y0)).toFixed(3)}" role="img" aria-label="${esc(says)}">${mini.svg}<g class="lines">${lines}</g>${boxes}</svg>`;
 }

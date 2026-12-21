@@ -68,7 +68,7 @@ function openMover() {
 }
 function drawMove() {
   const { b, pins, s } = app;
-  const to = BOARDS[$('moveto').value], m = moveSetup(s, to.id), ok = m.changes.some(x => x.to) || m.s.wifi || m.s.ble;
+  const to = BOARDS[$('moveto').value], m = moveSetup(s, to.id), ok = m.changes.some(x => x.to) || m.s.wifi || m.s.ble || m.s.espnow;
   const named = (x, at) => Object.hasOwn(at.pins, x) ? at.pins[x].name + (at.pins[x].label ? ` (${at.pins[x].label})` : '') : x;
   $('domove').disabled = !ok;
   $('moved').innerHTML = m.changes.length ? `<ul>${m.changes.map(x => `<li><b>${esc(s.cfg[x.from]?.label ?? (partsOf(s.cfg[x.from]).map(k => PARTS[k].name).join(', ') || null) ?? (s.cfg[x.from] ? modeName(pins[x.from], cfg(x.from).mode) : x.from))}:</b> ${x.to ? x.from === x.to ? `stays on ${named(x.to, to)}` : `${named(x.from, b)} → ${named(x.to, to)}` : `${s.cfg[x.from] ? `${named(x.from, b)} can’t move` : 'left out'}`}${x.note ? `<span class="small">${x.note}</span>` : ''}</li>`).join('')}</ul>${m.lost.length ? `<p class="note">Left out: ${m.lost.join(', ')}.</p>` : ''}`

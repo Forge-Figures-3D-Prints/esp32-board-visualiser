@@ -7,9 +7,9 @@
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
 import { READS, partOf, toRaw } from './readings.js';
-import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, otherWay, sensors, shown, switches, testing } from './sim.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, otherWay, sensors, shared, shown, switches, testing } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18, lock: 19, show: 20 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18, lock: 19, show: 20, share: 21 };
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
@@ -22,7 +22,7 @@ export const LINKED = 0xffff; // in place of how often an RGB LED blinks: someth
 
 // The steps in a setup, in the order its sketch does them.
 export function steps(s) {
-  const b = boardOf(s), { I2C, SPI, UART } = b.bus, out = [], at = new Map(), pairs = new Set(), use = g => g !== undefined && inBus(s, g) ? g : NONE;
+  const b = boardOf(s), { I2C, SPI, UART } = b.bus, out = [], at = new Map(), pairs = new Set(), links = new Map(), use = g => g !== undefined && inBus(s, g) ? g : NONE;
   const add = (op, pin = 0, a = 0, bb = 0, c = 0) => out.push([STEP[op], pin, a, bb, c]);
   const i2c = I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL);
   if (i2c) add('i2c', I2C.SDA, I2C.SCL);
@@ -50,7 +50,7 @@ export function steps(s) {
   for (const [by, outs] of controls(s)) {
     add('control', by, onLow(s.cfg[by]) ? 1 : 0);
     const i = out.length - 1;
-    for (const [g, l] of outs) add('link', at.get(g), (l.toggle ? 1 : 0) | (pairs.has(g) ? 2 : 0), l.stay, i);
+    for (const [g, l] of outs) links.set(g, out.length), add('link', at.get(g), (l.toggle ? 1 : 0) | (pairs.has(g) ? 2 : 0), l.stay, i);
   }
   // Each reading that controls something: the sensor's pin (0 on the I2C bus) and the reading's number. Then what
   // it controls: the step that sets that output up, the levels that switch it on and off, and 1 for above plus 2 if
@@ -66,6 +66,8 @@ export function steps(s) {
   for (const m of motors(s)) if (otherWay(s, m.in1) !== null) add('lock', 0, at.get(m.in1), at.get(m.in2));
   // What the display shows, a row each: the sensor's pin (0 on the I2C bus), the reading's number, and whether to say which sensor it is.
   for (const x of shown(s)) add('show', PARTS[partOf(x.read)]?.i2c ? 0 : x.by, READS.indexOf(x.read), x.from ? 1 : 0);
+  // What's shared over ESP-NOW: its number, then the step that switches it.
+  shared(s).forEach((g, i) => add('share', i, links.get(g)));
   if (s.wifi) add('wifi');
   if (s.ble && b.c.ble) add('ble');
   if (i2c) {
@@ -94,5 +96,5 @@ export function encode(s) {
   return out;
 }
 
-// Wi-Fi and Bluetooth make the firmware four times the size, so they're in one of their own.
-export const radio = s => !!(s.wifi || (s.ble && boardOf(s).c.ble));
+// Wi-Fi, ESP-NOW and Bluetooth make the firmware four times the size, so they're in one of their own.
+export const radio = s => !!(s.wifi || shared(s).length || (s.ble && boardOf(s).c.ble));

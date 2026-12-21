@@ -9,10 +9,11 @@ import { flashPins } from './view-board.js';
 import { modeName } from './view-pin.js';
 import './view-try.js';
 
-// The scans need no wiring, but people look for them in the same place.
+// These need no wiring, but people look for them in the same place.
 const SCANS = {
   wifi: { name: 'Wi-Fi scan', about: 'Lists nearby networks and their signal strength', find: 'wireless signal strength rssi network', does: 'Prints nearby networks every 5 seconds' },
   ble: { name: 'Bluetooth scan', about: 'Lists nearby Bluetooth Low Energy devices', find: 'wireless ble devices beacon', does: 'Prints nearby devices every 10 seconds. It never connects or pairs' },
+  espnow: { name: 'ESP-NOW', about: 'Each press switches things on your other boards too, with no router', find: 'wireless remote radio two boards peer esp now espnow', does: 'Each press also switches the same thing on your other boards' },
 };
 const onPins = (s, g) => partPins(s, g).map(x => `GPIO${x}`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
 let adding = true;  // whether the parts list is open, once there's a setup

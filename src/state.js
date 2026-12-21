@@ -12,7 +12,7 @@ export const app = { b: null, pins: null, s: null, sel: null, sent: false, ticks
 // Which view is on: Guided, or Full. src/theme.js picks it before the page draws, and setView() in src/panel.js changes it.
 export const guided = () => document.documentElement.dataset.view === 'guided';
 export const cfg = id => app.s.cfg[id] ?? { mode: 'off' };
-export const isEmpty = s => !s.wifi && !s.ble && !Object.values(s.cfg).some(c => c.mode !== 'off');
+export const isEmpty = s => !s.wifi && !s.ble && !s.espnow && !Object.values(s.cfg).some(c => c.mode !== 'off');
 
 const opens = [], draws = [], saves = [];
 export const onOpen = f => opens.push(f);
@@ -26,8 +26,8 @@ const key = id => id === DEFAULT ? 'c3-supermini-v1' : `ff-visualiser-${id}`;
 export function save() {
   if (isShared(location.hash)) history.replaceState(null, '', location.pathname);
   app.sent = false;
-  const { cfg, wifi, ble } = app.s;
-  try { localStorage.setItem(key(app.b.id), JSON.stringify({ cfg, wifi: !!wifi, ble: !!ble })); } catch { /* storage is optional */ }
+  const { cfg, wifi, ble, espnow } = app.s;
+  try { localStorage.setItem(key(app.b.id), JSON.stringify({ cfg, wifi: !!wifi, ble: !!ble, espnow: !!espnow })); } catch { /* storage is optional */ }
   saves.forEach(f => f());
 }
 export function remember() { app.past.push(structuredClone(app.s)); if (app.past.length > 50) app.past.shift(); }

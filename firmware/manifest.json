@@ -834,9 +834,9 @@
    "size": 439184
   },
   "ESP32/uart/radio": {
-   "file": "dcda9eccf8702d04.bin",
+   "file": "87c40af73c6faf3e.bin",
    "chip": "ESP32",
-   "size": 1825152
+   "size": 1833536
   },
   "ESP32-S2/usb/basic": {
    "file": "8c6b708d4d179009.bin",
@@ -844,9 +844,9 @@
    "size": 470304
   },
   "ESP32-S2/usb/radio": {
-   "file": "6562017f799a9fa2.bin",
+   "file": "965058b7d74d0f25.bin",
    "chip": "ESP32-S2",
-   "size": 1097760
+   "size": 1105552
   },
   "ESP32-S3/uart/basic": {
    "file": "69e6d2f8b99d4a90.bin",
@@ -854,9 +854,9 @@
    "size": 446736
   },
   "ESP32-S3/uart/radio": {
-   "file": "a50a88b288caf600.bin",
+   "file": "5620de22730d6c6d.bin",
    "chip": "ESP32-S3",
-   "size": 1320080
+   "size": 1327888
   },
   "ESP32-S3/usb/basic": {
    "file": "1e5f301315feb4ac.bin",
@@ -864,9 +864,9 @@
    "size": 452656
   },
   "ESP32-S3/usb/radio": {
-   "file": "850c9489c6f0b7e2.bin",
+   "file": "b406fbb1aac4c097.bin",
    "chip": "ESP32-S3",
-   "size": 1325296
+   "size": 1333040
   },
   "ESP32-C3/usb/basic": {
    "file": "ee473d094e7e58a5.bin",
@@ -874,9 +874,9 @@
    "size": 460912
   },
   "ESP32-C3/usb/radio": {
-   "file": "6140a132537d911a.bin",
+   "file": "82d66f31066ac792.bin",
    "chip": "ESP32-C3",
-   "size": 1438816
+   "size": 1447760
   },
   "ESP32-C3/uart/basic": {
    "file": "3289145e0c2fb2f3.bin",
@@ -884,9 +884,9 @@
    "size": 454000
   },
   "ESP32-C3/uart/radio": {
-   "file": "5879aa7082e85dc0.bin",
+   "file": "558c09a661d0dbce.bin",
    "chip": "ESP32-C3",
-   "size": 1432896
+   "size": 1441792
   },
   "ESP32-C6/uart/basic": {
    "file": "8a8705eb63a8db8d.bin",
@@ -894,9 +894,9 @@
    "size": 436672
   },
   "ESP32-C6/uart/radio": {
-   "file": "54a93df5904f635b.bin",
+   "file": "764ad975748b55b8.bin",
    "chip": "ESP32-C6",
-   "size": 1608928
+   "size": 1618768
   },
   "ESP32-C6/usb/basic": {
    "file": "8c81a463ef79a5c5.bin",
@@ -904,9 +904,9 @@
    "size": 443536
   },
   "ESP32-C6/usb/radio": {
-   "file": "aa711483ab3bfb06.bin",
+   "file": "3d8415d05e5c8e87.bin",
    "chip": "ESP32-C6",
-   "size": 1614960
+   "size": 1624784
   }
  }
 }

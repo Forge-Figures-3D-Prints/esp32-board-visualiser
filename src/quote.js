@@ -18,7 +18,7 @@ export function quoteText(s) {
     ...parts.map(p => PARTS[p.k].i2c ? `${p.name} (I2C)` : `${p.name} (${partPins(s, p.g).map(g => `GPIO${g}`).join(', ')}${called(s.cfg[p.g])})`),
     ...Object.entries(s.cfg).filter(([g, c]) => c.mode !== 'off' && !held.has(g)).map(([g, c]) => `GPIO${g}: ${MODES[c.mode]}${called(c)}`),
     ...linkLines(s),
-    ...(s.wifi ? ['Wi-Fi scan'] : []), ...(s.ble ? ['Bluetooth scan'] : []),
+    ...(s.wifi ? ['Wi-Fi scan'] : []), ...(s.ble ? ['Bluetooth scan'] : []), ...(s.espnow ? ['ESP-NOW'] : []),
   ];
   return `Hi Forge & Firmware, I’d like a quote to get this built.
 

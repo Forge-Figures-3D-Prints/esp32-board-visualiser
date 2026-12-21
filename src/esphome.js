@@ -97,6 +97,7 @@ export function esphome(s) {
   if (UART && (inBus(UART.RX) || inBus(UART.TX))) top.push(['uart:', ...(inBus(UART.TX) ? [`  tx_pin: GPIO${UART.TX}`] : []), ...(inBus(UART.RX) ? [`  rx_pin: GPIO${UART.RX}`] : []), '  baud_rate: 115200']);
   if (s.wifi) add('sensor', 'platform: wifi_signal  # its own connection: ESPHome doesn’t list other networks', 'name: "Wi-Fi signal"', 'update_interval: 30s');
   if (s.ble && b.c.ble) top.push(['esp32_ble_tracker:  # listens for Bluetooth devices. Add a sensor for each one you want to follow']);
+  if (s.espnow) notes.push('ESP-NOW isn’t in this file. Boards running ESPHome can switch each other through Home Assistant instead.');
   const blocks = [
     ['esphome:', `  name: ${s.board}`, `  friendly_name: ${q(b.name)}`],
     ['esp32:', `  variant: ${b.chip.toLowerCase().replace('-', '')}`],

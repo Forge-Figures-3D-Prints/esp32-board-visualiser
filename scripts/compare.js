@@ -20,7 +20,7 @@ import { runner } from './runner.js';
 const run = promisify(execFile), work = mkdtempSync(join(tmpdir(), 'ff-compare-')), mock = fileURLToPath(new URL('pretend', import.meta.url));
 // The libraries a sketch includes are all in the one pretend header.
 mkdirSync(join(work, 'inc'));
-for (const h of ['Wire', 'SPI', 'DHT', 'Adafruit_BME280', 'Adafruit_SSD1306', 'WiFi', 'BLE', 'esp_partition']) writeFileSync(join(work, 'inc', `${h}.h`), '#include <Arduino.h>\n');
+for (const h of ['Wire', 'SPI', 'DHT', 'Adafruit_BME280', 'Adafruit_SSD1306', 'WiFi', 'BLE', 'esp_now', 'esp_partition']) writeFileSync(join(work, 'inc', `${h}.h`), '#include <Arduino.h>\n');
 const build = async (name, code) => {
   writeFileSync(join(work, `${name}.cpp`), `#include <Arduino.h>\n${code}`);
   await run('clang++', ['-std=c++17', '-w', '-fsanitize=address,undefined', '-I', mock, '-I', join(work, 'inc'), '-o', join(work, name), join(work, `${name}.cpp`)]);
@@ -42,6 +42,14 @@ for (const id of Object.keys(BOARDS)) {
     const a = addPart(blank(id), from), z = addPart(a.s, to);
     setups.push(link(z.s, z.at, a.at, how));
   }
+  // ESP-NOW with one output, with two, with a motor's two directions, and with something it doesn't share.
+  const add2 = (s, ...ks) => ks.reduce((s, k) => s && addPart(s, k).s, s), find = (s, k) => Object.keys(s.cfg).filter(g => s.cfg[g].part === k);
+  for (const ks of [['button', 'led'], ['button', 'relay'], ['button', 'led', 'relay'], ['touch', 'buzzer', 'dht22']]) for (const ble of [false, !!BOARDS[id].c.ble]) {
+    const x = add2(blank(id), ...ks);
+    if (x) setups.push({ ...ks.filter(k => ['led', 'relay', 'buzzer'].includes(k)).reduce((s, k) => link(s, find(s, k)[0], find(s, ks[0])[0], { toggle: true }), x), espnow: true, ble });
+  }
+  const turns = add2(blank(id), 'tb6612', 'button', 'button');
+  if (turns) { const [m] = motors(turns), [p, q] = find(turns, 'button'); setups.push({ ...link(link(turns, m.in1, p, { toggle: true }), m.in2, q, { toggle: true }), espnow: true }, { ...link(link(turns, m.in1, p, { toggle: true }), m.in2, q, {}), espnow: true }); }
   // Each reading controlling each kind of output, both ways, with levels the pretend sensors pass.
   for (const read of READS) for (const to of ['relay', 'led', 'light']) for (const above of [true, false]) {
     const part = partOf(read), a = addPart(blank(id), part === 'analog' ? 'pot' : part), light = BOARDS[id].leds[0];
@@ -80,7 +88,7 @@ for (const id of Object.keys(BOARDS)) {
     for (const c of Object.values(cfg)) if (inputs.length && canBeControlled(c)) Object.assign(c, { by: any([undefined, +any(inputs)]), ...any([{ toggle: true }, {}, { stay: any(STAYS.slice(0, 1)) }]) });
     const readers = Object.keys(cfg).filter(g => sensorsOn(cfg[g]).length);
     for (const c of Object.values(cfg)) if (readers.length && canBeControlled(c) && any([0, 1])) { const g = any(readers); Object.assign(c, { by: +g, rule: ruleFor(any(readsOf(any(sensorsOn(cfg[g])))), any([true, false])) }); }
-    setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]) }, id));
+    setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]), espnow: any([true, false]) }, id));
   }
 }
 

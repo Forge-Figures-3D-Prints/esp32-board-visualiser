@@ -6,7 +6,7 @@ import { fullSvg } from './diagram.js';
 import { esc } from './page.js';
 import { PROJECTS, card, project, willDo } from './projects.js';
 import { READINGS } from './readings.js';
-import { STAYS, called, link, linkOf, list, ruleOf, stayText, upper, warnings, wires } from './sim.js';
+import { STAYS, called, link, linkOf, list, ruleOf, shared, stayText, upper, warnings, wires } from './sim.js';
 import { $, app, change, draw, guided, isEmpty, onDraw, onOpen, onSave } from './state.js';
 import { currentTab, hideToast, isPhone, onTab, openTab, setSize, setView, steps, toast } from './panel.js';
 import { flashPins, showPin } from './view-board.js';
@@ -60,7 +60,7 @@ onDraw('wire', () => {
   const load = done === all.length ? wires(app.s).filter(x => ['d4184', 'relay'].includes(x.k)) : [];
   const count = done < all.length ? `${done} of ${all.length} connected.` : load.length ? `All ${done} wires to the board are connected. What the ${load[0].name} switches still has to be wired to it, as its note says.` : `All ${done} wires are connected. Go on to the next step.`;
   if ($('wirecount').textContent !== count) $('wirecount').textContent = count;
-  $('wirenotes').innerHTML = `<p class="small">Go by the names printed on your part, since the order of its pins can differ from the drawing.</p>${[...new Set([...p.notes, ...load.flatMap(x => x.notes)])].map(t => `<p class="small">${t.replace('on its Pin tab', 'on its Pin tab in Full')}</p>`).join('')}`;
+  $('wirenotes').innerHTML = `${shared(app.s).length ? '<p class="small"><b>Wire both boards like this.</b> One with only the button still works as a switch, and one with only the light still gets switched.</p>' : ''}<p class="small">Go by the names printed on your part, since the order of its pins can differ from the drawing.</p>${[...new Set([...p.notes, ...load.flatMap(x => x.notes)])].map(t => `<p class="small">${t.replace('on its Pin tab', 'on its Pin tab in Full')}</p>`).join('')}`;
 });
 function move(by) {
   const all = wireList(wires(app.s)), at = all[all.findIndex(x => x.key === wire) + by];
@@ -107,9 +107,10 @@ $('settings').addEventListener('change', e => {
 const scans = s => s.wifi || s.ble;
 onDraw('putway', () => {
   const empty = isEmpty(app.s);
-  const html = empty ? FIRST : navigator.serial
+  const twice = shared(app.s).length ? '<p><b>Do this for each board.</b> If the other one is a different kind, choose “Move this setup to another board” under the board’s name first, and wire it as this shows for that board.</p>' : '';
+  const html = empty ? FIRST : twice + (navigator.serial
     ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Put this on my board</button>' + (scans(app.s) ? '<p>When it’s done, choose “Open serial monitor” to see what it finds.</p>' : '')
-    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Put this on my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>';
+    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Put this on my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>');
   if ($('putway').dataset.html !== html) $('putway').innerHTML = $('putway').dataset.html = html;
   $('seecode').hidden = empty;
   if (empty) see(false);

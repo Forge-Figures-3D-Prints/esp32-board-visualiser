@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
-import { addPart } from '../src/pick.js';
+import { addPart, moveSetup } from '../src/pick.js';
 import { PROJECTS, card, project, willDo } from '../src/projects.js';
-import { encode } from '../src/setup.js';
+import { encode, radio } from '../src/setup.js';
 import { fromHash, toHash } from '../src/share.js';
-import { EXAMPLES, blank, initial, level, linkOf, list, presets, press, ruleOf, sense, shown, warnings, wires } from '../src/sim.js';
+import { EXAMPLES, blank, hear, initial, level, link, linkOf, list, presets, press, ruleOf, sense, shared, shown, sketch, warnings, wires } from '../src/sim.js';
 
 const ids = Object.keys(BOARDS), keys = Object.keys(PROJECTS);
 const each = f => { for (const id of ids) for (const k of keys) { const { s, why } = project(id, k); f(s, `${k} on ${id}`, why, id, k); } };
@@ -86,3 +86,24 @@ test('what it will do names an onboard LED’s real state, on boards where low l
   for (const id of ids) if (BOARDS[id].leds.length && !BOARDS[id].leds[0].rgb) assert.match(willDo(initial(id, 'led')).join(' '), / on\.$/, id);
   for (const id of ids) for (const k of EXAMPLES.filter(x => presets(id)[x])) assert.doesNotMatch(willDo(initial(id, k)).join(' '), /undefined|NaN|null/, `${k} on ${id}`);
 });
+
+test('ESP-NOW: a press on either board switches both, and only what a press toggles is shared', () => each((s, at, why, id, k) => {
+  if (k !== 'espnow') return;
+  const led = pin(s, 'led'), button = pin(s, 'button'), lit = x => level(x, String(led)).text;
+  assert.deepEqual(shared(s), [led], at);
+  assert.ok(radio(s), at);
+  assert.match(sketch(s), /esp_now_init/, at);
+  assert.equal(fromHash(toHash(s), id).espnow, true, at);
+  let x = press(press(s, button, true), button, false);
+  assert.equal(lit(x), 'On', at);
+  x = hear(x, led);
+  assert.equal(lit(x), 'Off', at);
+  assert.equal(lit(press(x, button, true)), 'On', at);
+  const free = link(s, led, button, { stay: 5 });
+  assert.deepEqual(shared(free), [], at);
+  assert.doesNotMatch(sketch(free), /esp_now/, at);
+  assert.ok(warnings(free).some(([, t, kind]) => kind === 'problem' && /nothing to share/.test(t)), at);
+  assert.ok(warnings({ ...s, wifi: true }).some(([, t, kind]) => kind === 'problem' && /channel/.test(t)), at);
+  // On a different board, it still shares one light.
+  for (const to of ids) { const m = moveSetup(s, to).s; assert.equal(shared(m).length, 1, `${at} to ${to}`); }
+}));

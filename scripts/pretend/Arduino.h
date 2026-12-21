@@ -69,9 +69,10 @@ struct Adafruit_SSD1306 : Printer {
   bool begin(int, int) { note("oled.begin"); return true; }
   void clearDisplay() {} void setTextColor(int) {} void setTextSize(int n) { note("size %d", n); } void setCursor(int x, int y) { note("at %d %d", x, y); } void display() { note("show"); }
 };
-enum { WIFI_STA = 1, WIFI_SCAN_RUNNING = -1 };
+enum { WIFI_IF_STA = 0, WIFI_STA = 1, WIFI_SCAN_RUNNING = -1 };
 struct WiFiClass {
   unsigned long at = 0; bool going = false;
+  struct { bool started() { return true; } } STA; void setChannel(int c) { note("wifi channel %d", c); }
   void mode(int m) { note("wifi %d", m); } int scanComplete() { return !going ? -2 : now_ - at < 2000 ? -1 : answers_ ? 2 : 0; } void scanDelete() { going = false; note("wifi done"); }
   void scanNetworks(bool b) { at = now_; going = true; note("wifi scan %d", b); } int RSSI(int i) { return -40 - i * 25; } Text SSID(int i) { return i ? Text("two") : Text("one"); } int channel(int i) { return i + 1; }
 };
@@ -89,6 +90,21 @@ inline BLEClass BLE;
 // The data partition is the file named in SETUP.
 struct esp_partition_t { int x; };
 enum { ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, ESP_OK = 0 };
+// Another board says something every 1.7 seconds. Some of it isn't for this sketch.
+struct esp_now_recv_info_t { int x; };
+struct esp_now_peer_info_t { uint8_t peer_addr[6]; int channel, ifidx; };
+using esp_now_recv_cb_t = void (*)(const esp_now_recv_info_t *, const uint8_t *, int);
+inline esp_now_recv_cb_t hears_ = nullptr;
+inline int esp_now_init() { note("now start"); return ESP_OK; }
+inline int esp_now_register_recv_cb(esp_now_recv_cb_t f) { hears_ = f; return ESP_OK; }
+inline int esp_now_add_peer(const esp_now_peer_info_t *p) { note("now peer %d channel %d", p->peer_addr[5], p->channel); return ESP_OK; }
+inline int esp_now_send(const uint8_t *, const uint8_t *m, size_t n) { note("now send %d: %d %d", (int)n, m[4], m[5]); return ESP_OK; }
+inline void hear_() {
+  if (!hears_ || !answers_ || now_ % 1700 != 1699) return;
+  int n = now_ / 1700;
+  uint8_t m[6] = { 'F', 'F', 'N', (uint8_t)(n % 5 == 4 ? '2' : '1'), (uint8_t)(n % 3), (uint8_t)(n / 3 % 2) };
+  hears_(nullptr, m, n % 7 == 6 ? 5 : 6);
+}
 inline const esp_partition_t *esp_partition_find_first(int, int, const char *) { static esp_partition_t p; return &p; }
 inline int esp_partition_read(const esp_partition_t *, size_t at, void *to, size_t n) {
   memset(to, 0xff, n);
@@ -97,4 +113,4 @@ inline int esp_partition_read(const esp_partition_t *, size_t at, void *to, size
 }
 void setup();
 void loop();
-int main() { setup(); while (now_ < 26000) { loop(); now_++; } }
+int main() { setup(); while (now_ < 26000) { hear_(); loop(); now_++; } }

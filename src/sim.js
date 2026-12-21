@@ -127,6 +127,18 @@ export function link(s, g, by, how = {}) {
   if (m && s.cfg[g].by === undefined && !driven(s, other)) { const { blink: _, ...o } = s.cfg[other]; out.cfg[other] = { ...o, value: 0 }; }
   return out;
 }
+// With ESP-NOW on, whatever a press switches is switched on the visitor's other boards too, and
+// the other way round. Every board runs the same kind of setup, and they're matched by the order
+// of their GPIO numbers. A message says on or off rather than “switch”, so hearing it twice does
+// no harm. Something that's on only while an input is, or for a time, isn't shared: two boards
+// would each have their own idea of when it ends.
+export const shared = s => s.espnow ? list(s).filter(([g]) => linkOf(s, g)?.toggle).map(([g]) => g) : [];
+// A press on the other board.
+export function hear(s, g) {
+  const on = !isOn(s, g), x = otherWay(s, g);
+  s = { ...s, on: { ...s.on, [g]: on } };
+  return on && x !== null && isOn(s, x) ? setOff(s, x) : s;
+}
 // What people expect: a button switches something with each press, and a sensor or switch is followed.
 export const usual = c => ['button', 'touch'].includes(c.part) ? { toggle: true } : {};
 // Drops links to inputs that aren't there any more, and anything a link rules out.
@@ -203,11 +215,11 @@ export const EXAMPLES = ['led', 'blink', 'i2c', 'spi', 'tb6612', 'mixed'];
 // An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
-  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble };
+  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble, espnow: false };
 }
 
 // A board with nothing set up.
-export const blank = board => ({ board, cfg: {}, boot: false, run: 'normal', wifi: false, ble: false });
+export const blank = board => ({ board, cfg: {}, boot: false, run: 'normal', wifi: false, ble: false, espnow: false });
 
 // The name someone gave a pin, such as “Door sensor”, or undefined. It can come from a link.
 export const LABEL = 24;
@@ -324,7 +336,11 @@ export const libraries = s => [...new Set(list(s).flatMap(([, c]) => partsOf(c))
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
   const w = [], pins = list(s), pwm = pins.filter(([, x]) => x.mode === 'pwm');
-  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Put this on my board” sees to that itself.`, 'advice']);
+  const shares = shared(s).length > 0;
+  if (s.espnow && s.wifi) w.push([null, 'The Wi-Fi scan keeps changing channel, so ESP-NOW misses messages while it’s on. Remove one of them.', 'problem']);
+  if (s.espnow && !shares) w.push([null, 'ESP-NOW has nothing to share yet. Add a button and something for each press to switch, then link them.', 'problem']);
+  if (shares) w.push([null, `Put the same setup on each board. ${shared(s).length > 1 ? 'What they switch is matched by the order of the GPIO numbers. ' : ''}Any board in range that runs an ESP-NOW setup from this page joins in, and nothing checks who sent a message, so don’t use it for a lock, a heater or anything else that matters.`, 'advice']);
+  if (s.ble && (s.wifi || shares) && c.crowded) w.push([null, `${s.wifi ? 'The Bluetooth and Wi-Fi scans' : 'The Bluetooth scan and ESP-NOW'} together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Put this on my board” sees to that itself.`, 'advice']);
   if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`, 'problem']);
   if (I2C) {
     const { SDA, SCL } = I2C, a = inBus(s, SDA), d = inBus(s, SCL);
@@ -343,7 +359,7 @@ export function warnings(s) {
     if (p.led?.rgb && ['output', 'pwm'].includes(x.mode)) w.push([g, `The RGB LED on GPIO${g} needs a data signal. Choose RGB LED to light it.`, 'problem']);
     if (x.mode === 'input' && x.ext === 'open' && x.pull === 'none') w.push([g, `GPIO${g} is floating, so its readings will be random. Add a pull-up or pull-down${p.inputOnly ? ' resistor, because this pin has none inside' : ''}.`, 'problem']);
     if (x.mode === 'analog' && x.mv > c.adcMax) w.push([g, `GPIO${g} is above about ${+(c.adcMax / 1000).toFixed(1)} V, where the ADC stops being accurate. Use a voltage divider.`, 'problem']);
-    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`, s.wifi ? 'problem' : 'advice']);
+    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`, s.wifi || shares ? 'problem' : 'advice']);
   }
   return w;
 }
@@ -353,6 +369,52 @@ export function warnings(s) {
 const rgbCall = (b, pin) => {
   const { order } = b.leds.find(l => l.rgb && String(l.gpio) === String(pin)) ?? {};
   return order ? `rgbLedWriteOrdered(${pin}, LED_COLOR_ORDER_${order}, ` : `rgbLedWrite(${pin}, `;
+};
+
+// ESP-NOW, with room for n outputs. The firmware that runs any setup uses the same functions.
+export const SHARE = {
+  top: ['#include <WiFi.h>', '#include <esp_now.h>'],
+  vars: n => ['uint8_t everyone[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };  // sends to every board in range', `volatile int8_t heard[${n}];  // what another board last said: 1 on, 0 off, -1 nothing new`, `bool told[${n}];`, `uint8_t repeats[${n}];`, `unsigned long toldAt[${n}];`],
+  setup: 'startSharing();',
+  fns: [`// Runs when a message arrives, at any moment, so it only notes what it says.
+// Messages are "FFN1", which output it is, then 1 for on or 0 for off.
+void onMessage(const esp_now_recv_info_t *from, const uint8_t *data, int length) {
+  if (length == 6 && memcmp(data, "FFN1", 4) == 0 && data[4] < sizeof(heard)) heard[data[4]] = data[5] ? 1 : 0;
+}`, `// Starts ESP-NOW on Wi-Fi channel 1. It needs no router and joins no network.
+void startSharing() {
+  for (volatile int8_t &said : heard) said = -1;
+  WiFi.mode(WIFI_STA);
+  while (!WiFi.STA.started()) delay(10);
+  WiFi.setChannel(1);
+  esp_now_peer_info_t peer = {};
+  memcpy(peer.peer_addr, everyone, 6);
+  peer.channel = 1;
+  peer.ifidx = WIFI_IF_STA;
+  bool ready = esp_now_init() == ESP_OK && esp_now_register_recv_cb(onMessage) == ESP_OK && esp_now_add_peer(&peer) == ESP_OK;
+  Serial.println(ready ? "ESP-NOW is ready" : "ESP-NOW didn't start");
+}`, `// Tells the other boards when output i changes here, three times in case one is
+// missed. Returns whether it should be on, which is what another board last said.
+bool share(uint8_t i, bool on) {
+  int8_t said = heard[i];
+  if (said >= 0) {
+    heard[i] = -1;
+    told[i] = said;
+    repeats[i] = 0;
+    if (said != on) Serial.println("Another board says:");
+    return said;
+  }
+  if (on != told[i]) {
+    told[i] = on;
+    repeats[i] = 3;
+  }
+  if (repeats[i] && millis() - toldAt[i] >= 20) {
+    repeats[i]--;
+    toldAt[i] = millis();
+    uint8_t message[6] = { 'F', 'F', 'N', '1', i, on };
+    esp_now_send(everyone, message, sizeof(message));
+  }
+  return on;
+}`],
 };
 
 // How long an input has to stay the same before it counts, in ms.
@@ -480,8 +542,16 @@ ${analog ? '' : `  if (isnan(value)) {  // the sensor didn't answer
       ...outs.flatMap(([g, l]) => l.toggle ? [`  if (active${by}) turn${g}(!on${g});  // each press switches it`] : l.stay ? [`  if (active${by}) turn${g}(true);`, `  else left${g} = millis();`] : [`  turn${g}(active${by});`]), '}',
       ...outs.filter(([, l]) => l.stay).map(([g, l]) => `if (on${g} && !active${by} && millis() - left${g} >= ${l.stay * 1000}UL) turn${g}(false);  // stays on for ${stayText(l.stay)}`));
   });
+  const shares = shared(s);
+  if (shares.length) {
+    top.push(...SHARE.top);
+    vars.push(...SHARE.vars(shares.length));
+    fns.push(...SHARE.fns);
+    setup.push(SHARE.setup);
+    loop.push(...shares.map((g, i) => `if (share(${i}, on${g}) != on${g}) turn${g}(!on${g});  // the same on every board`));
+  }
   if (s.wifi) {
-    top.push('#include <WiFi.h>');
+    if (!shares.length) top.push('#include <WiFi.h>');
     vars.push('unsigned long scanStarted = 0;');
     setup.push('WiFi.mode(WIFI_STA);  // only scans, never joins a network');
     fns.push(`// Scans for nearby Wi-Fi networks in the background and prints each one's
@@ -790,7 +860,7 @@ export function sketch(s) {
 
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
-  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true, ble: raw?.ble === true && !!BOARDS[board].c.ble };
+  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true, ble: raw?.ble === true && !!BOARDS[board].c.ble, espnow: raw?.espnow === true };
   if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return blank(board);
   const ok = {
     value: v => v === 0 || v === 1, duty: v => Number.isInteger(v) && v >= 0 && v <= 100, freq: v => Object.hasOwn(FREQS, v),

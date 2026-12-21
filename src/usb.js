@@ -10,7 +10,7 @@ import { plot } from './plot.js';
 import { charts } from './charts.js';
 import { hex, likely, scanReader } from './i2c.js';
 import { SETUP_AT, encode, radio } from './setup.js';
-import { warnings } from './sim.js';
+import { shared, warnings } from './sim.js';
 import { $, app, cfg, go, guided } from './state.js';
 import { openTab } from './panel.js';
 
@@ -141,7 +141,7 @@ async function flash() {
     });
     flashed = port;
     $('flashmon').hidden = false;
-    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, put it on the board again.'] : []), 'Open the serial monitor to see what it prints.');
+    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, put it on the board again.'] : []), ...(ex.setup && shared(ex.setup).length ? ['Now do the same with your other board.'] : []), 'Open the serial monitor to see what it prints.');
   } catch (e) {
     $('flashbar').hidden = true;
     if (e.name === 'WrongChip') {

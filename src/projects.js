@@ -4,7 +4,7 @@
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
 import { addPart } from './pick.js';
-import { blank, blinks, called, inBus, link, list, motorAt, motorDoes, motors, stayText, switches, tidy } from './sim.js';
+import { blank, blinks, called, inBus, link, list, motorAt, motorDoes, motors, shared, stayText, switches, tidy } from './sim.js';
 
 export const PROJECTS = {
   scan: { name: 'Wi-Fi and Bluetooth scanner', does: 'Lists the Wi-Fi networks and Bluetooth devices around you, with how strong each signal is.', parts: [], needs: 'only the board', note: 'There’s nothing to wire. It just listens, and never joins or connects to anything.',
@@ -18,6 +18,9 @@ export const PROJECTS = {
   motion: { name: 'Motion light', does: 'Comes on when something moves, and stays on for another minute.', parts: ['pir', 'led'], needs: 'a motion sensor such as the HC-SR501, an LED and a 220 to 330 Ω resistor',
     set: (s, at) => link(s, +at.led, +at.pir, { stay: 60 }) },
   dial: { name: 'Desk dial', does: 'Shows the voltage from a dial on a small display as you turn it.', parts: ['pot', 'oled'], needs: 'a 10 kΩ potentiometer and a 0.96 inch OLED display' },
+  espnow: { name: 'ESP-NOW light switch', does: 'A press on either of two boards switches the light on both. They talk straight to each other, with no router.', parts: ['button', 'led'], needs: 'two ESP32 boards, and for each a push button, an LED and a 220 to 330 Ω resistor',
+    note: 'Any other board nearby running this switches too, so don’t use it for anything that matters.',
+    set: (s, at) => ({ ...link(s, +at.led, +at.button, { toggle: true }), espnow: true }) },
 };
 
 // What a project's card says on a board.
@@ -56,5 +59,6 @@ export function willDo(s) {
   if (I2C && inBus(s, I2C.SDA) && inBus(s, I2C.SCL) && !s.cfg[I2C.SDA].part) says.push('It lists what’s connected to the I2C pins every 3 seconds.');
   if (s.wifi) says.push('It prints nearby Wi-Fi networks every 5 seconds.');
   if (s.ble) says.push('It prints nearby Bluetooth devices every 10 seconds.');
+  if (s.espnow && !shared(s).length) says.push('ESP-NOW has nothing to share yet, so it does nothing.');
   return says;
 }

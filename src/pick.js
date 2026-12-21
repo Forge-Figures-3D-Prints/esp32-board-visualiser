@@ -31,7 +31,7 @@ export function addPart(s, k) {
     return { s: { ...s, cfg }, at: String(SDA) };
   }
   // On an empty board a D4184 goes where its example has it, so it can be flashed from the page.
-  const empty = !s.wifi && !s.ble && !Object.keys(cfg).some(used);
+  const empty = !s.wifi && !s.ble && !s.espnow && !Object.keys(cfg).some(used);
   const at = k === 'd4184' && empty ? String(b.demo[1]) : pickPin(b, p.cfg, new Set(Object.keys(cfg).filter(used)));
   if (at === null) return { why: 'There’s no suitable pin left' };
   cfg[at] = { ...p.cfg, part: k };
@@ -100,5 +100,5 @@ export function moveSetup(s, to) {
   if (s.ble && !ble) changes.push({ from: 'Bluetooth', to: null, note: `The ${b.chip} has no Bluetooth.` });
   // Parts on a bus that isn't there have nowhere to go; partsOf names them.
   const lost = changes.filter(x => !x.to && s.cfg[x.from]).flatMap(x => motorAt(s, x.from) ? ['tb6612'] : partsOf(s.cfg[x.from])).map(k => PARTS[k].name);
-  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble }), changes, lost: [...new Set(lost)] };
+  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble, espnow: !!s.espnow }), changes, lost: [...new Set(lost)] };
 }

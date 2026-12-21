@@ -6,7 +6,7 @@ import { BOARDS } from '../src/boards.js';
 import { DEVICES, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
 import { PARTS } from '../src/parts.js';
 import { READINGS, READS, partOf, readsOf } from '../src/readings.js';
-import { BOUNCE, SHOWS, blank, compose } from '../src/sim.js';
+import { BOUNCE, SHARE, SHOWS, blank, compose } from '../src/sim.js';
 
 // Every function a chip's firmware needs, with the globals they use.
 export function runner(chip, radio) {
@@ -27,7 +27,7 @@ export function runner(chip, radio) {
   const body = (a, pad) => a.map(l => pad + l).join('\n');
   const setupOf = k => air.find(a => a.k === k)?.setup ?? [], loopOf = k => air.find(a => a.k === k)?.loop ?? [];
   return `// Made by scripts/runner.js: change that, not this.
-${uniq([...all.flatMap(x => x.top), '#include <SPI.h>', '#include <esp_partition.h>']).join('\n')}
+${uniq([...all.flatMap(x => x.top), ...(radio ? SHARE.top : []), '#include <SPI.h>', '#include <esp_partition.h>']).join('\n')}
 
 struct __attribute__((packed)) Step { uint8_t op, pin; uint16_t a, b, c; };
 struct Job { unsigned long every, last; void (*run)(); };
@@ -44,7 +44,7 @@ Job jobs[${DEVICES.length + 4}];
 ${vars.join('\n')}
 
 ${fns.join('\n\n')}
-
+${radio ? `\n${[...SHARE.vars(MAX_STEPS), '', SHARE.fns.join('\n\n')].join('\n')}\n` : ''}
 int pinOr(uint16_t v) { return v == 0xFFFF ? -1 : v; }
 
 void color(const Step &s, bool on) {
@@ -216,7 +216,7 @@ void setup() {
         break;
       case ${STEP.link}: if (!(s.a & 1) && lit[s.c]) turn(i, true); break;
 ${air.map(a => `      case ${STEP[a.k]}:\n${body(setupOf(a.k), '        ')}\n        busy = true;\n        break;`).join('\n')}
-      case ${STEP.device}:
+${radio ? `      case ${STEP.share}: if (!s.pin) ${SHARE.setup} break;\n` : ''}      case ${STEP.device}:
         if (s.pin == ${DEVICES.indexOf('oled')}) {
 ${body(oled, '          ')}
         }
@@ -264,7 +264,7 @@ void loop() {
       }
     }
     if (s.op == ${STEP.link} && s.b && lit[i] && !lit[s.c] && millis() - since[i] >= s.b * 1000UL) turn(i, false);
-${air.map(a => `    if (s.op == ${STEP[a.k]}) ${loopOf(a.k)[0]}`).join('\n')}
+${radio ? `    if (s.op == ${STEP.share} && share(s.pin, lit[s.a]) != lit[s.a]) turn(s.a, !lit[s.a]);\n` : ''}${air.map(a => `    if (s.op == ${STEP[a.k]}) ${loopOf(a.k)[0]}`).join('\n')}
   }
   if (jobCount == 1 && !busy) {
     jobs[0].run();

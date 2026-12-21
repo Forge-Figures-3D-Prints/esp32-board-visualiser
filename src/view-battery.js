@@ -6,7 +6,7 @@ import { $, app, onDraw } from './state.js';
 let batteryFor = '';
 function drawBattery() {
   const { b, s } = app;
-  const z = asleep(b), w = !!(s.wifi || s.ble), now = `${b.id} ${w}`;
+  const z = asleep(b), w = !!(s.wifi || s.ble || s.espnow), now = `${b.id} ${w}`;
   if (batteryFor !== now) {
     if (!batteryFor.startsWith(`${b.id} `)) $('ua').value = z.ua;
     $('ma').value = awake(w);

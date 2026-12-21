@@ -12,7 +12,7 @@ A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool:
 
 **Guided** takes a beginner through four steps:
 
-1. **Choose**: a room monitor, an automatic fan, a motion light or a desk dial, or “Something else” for the full list of parts.
+1. **Choose**: a Wi-Fi and Bluetooth scanner, a room monitor, an automatic fan, a motion light or a desk dial, or “Something else” for the full list of parts.
 2. **Wire**: one wire at a time, each drawn, with a tick for connected.
 3. **Try**: work it in the simulation and change its main settings.
 4. **Put it on your board**: write it to a real one, with the code there for anyone who wants it.
@@ -27,7 +27,7 @@ Only the pins in use stand out on the board. Tapping any pin says what it is, an
 - **Code**: the matching Arduino sketch or ESPHome file.
 - **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
-A first visit opens in Guided. A link to a setup opens in Full, and so does the page for anyone who already had a setup saved before Guided existed. After that it remembers the last choice (`localStorage.view`, set before the page draws by `src/theme.js`); opening a link doesn't change it. The projects are in `src/projects.js`, and the tests set up, simulate and wire each one on every board. The ESP32-CAM can't do the two that need a display, since it has no I2C pins set aside, and says so. None of the four has been built with real parts yet. The design is in `docs/superpowers/specs/2026-12-21-guided-view-design.md`.
+A first visit opens in Guided. A link to a setup opens in Full, and so does the page for anyone who already had a setup saved before Guided existed. After that it remembers the last choice (`localStorage.view`, set before the page draws by `src/theme.js`); opening a link doesn't change it. The projects are in `src/projects.js`, and the tests set up, simulate and wire each one on every board. The ESP32-CAM can't do the two that need a display, since it has no I2C pins set aside, and says so. None of the four that need parts has been built for real yet. The scanner needs only a board, so it skips step 2, and on the ESP32-S2, which has no Bluetooth, it scans for Wi-Fi alone. The design is in `docs/superpowers/specs/2026-12-21-guided-view-design.md`.
 
 It is a simulation: nothing you set changes a real board until you choose “Put this on my board”.
 

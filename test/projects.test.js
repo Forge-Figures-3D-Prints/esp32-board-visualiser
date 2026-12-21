@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
-import { PROJECTS, project, willDo } from '../src/projects.js';
+import { PROJECTS, card, project, willDo } from '../src/projects.js';
 import { encode } from '../src/setup.js';
 import { fromHash, toHash } from '../src/share.js';
 import { EXAMPLES, blank, initial, level, linkOf, list, presets, press, ruleOf, sense, shown, warnings, wires } from '../src/sim.js';
@@ -58,6 +58,17 @@ test('the displays show what the cards say', () => each((s, at, why, id, k) => {
   if (why) return;
   if (k === 'room') assert.deepEqual(shown(s).map(x => x.read), ['bme280-temp', 'bme280-hum'], at);
   if (k === 'dial') assert.deepEqual(shown(s).map(x => x.read), ['analog-volts'], at);
+}));
+
+test('the scanner looks for both, or for Wi-Fi alone where the chip has no Bluetooth, and its card says which', () => each((s, at, why, id, k) => {
+  if (k !== 'scan') return;
+  const { ble } = BOARDS[id].c, { name, does } = card(id, k);
+  assert.deepEqual([s.wifi, s.ble], [true, !!ble], at);
+  assert.equal(name, ble ? 'Wi-Fi and Bluetooth scanner' : 'Wi-Fi scanner', at);
+  assert.equal(/no Bluetooth/.test(does), !ble, at);
+  assert.equal(willDo(s).length, ble ? 2 : 1, at);
+  const back = fromHash(toHash(s), id);
+  assert.deepEqual([back.wifi, back.ble], [s.wifi, s.ble], at);
 }));
 
 test('the fan card warns about mains', () => assert.match(PROJECTS.fan.note, /mains/));

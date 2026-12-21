@@ -324,7 +324,7 @@ export const libraries = s => [...new Set(list(s).flatMap(([, c]) => partsOf(c))
 export function warnings(s) {
   const b = boardOf(s), { c } = b, { I2C, SPI } = b.bus, boot = c.boot.pin;
   const w = [], pins = list(s), pwm = pins.filter(([, x]) => x.mode === 'pwm');
-  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP.`, 'problem']);
+  if (s.ble && s.wifi && c.crowded) w.push([null, `The Bluetooth and Wi-Fi scans together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Put this on my board” sees to that itself.`, 'advice']);
   if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`, 'problem']);
   if (I2C) {
     const { SDA, SCL } = I2C, a = inBus(s, SDA), d = inBus(s, SCL);

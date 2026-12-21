@@ -4,7 +4,7 @@
 // moved in from Full by setView() in src/panel.js.
 import { fullSvg } from './diagram.js';
 import { esc } from './page.js';
-import { PROJECTS, project, willDo } from './projects.js';
+import { PROJECTS, card, project, willDo } from './projects.js';
 import { READINGS } from './readings.js';
 import { STAYS, called, link, linkOf, list, ruleOf, stayText, upper, warnings, wires } from './sim.js';
 import { $, app, change, draw, guided, isEmpty, onDraw, onOpen, onSave } from './state.js';
@@ -24,8 +24,8 @@ onSave(() => { if (guided()) try { if (!localStorage.getItem('view')) localStora
 let wire = null;  // the wire on show in step 2
 onOpen(() => {
   wire = null;
-  $('cards').innerHTML = Object.entries(PROJECTS).map(([k, p]) => {
-    const { why } = project(app.b.id, k);
+  $('cards').innerHTML = Object.keys(PROJECTS).map(k => {
+    const p = card(app.b.id, k), { why } = project(app.b.id, k);
     return `<article><h3>${p.name}</h3><p>${p.does}</p><p class="small"><b>You need</b> ${p.needs}.${p.note ? ` ${p.note}` : ''}</p>${why ? `<p class="small why">${why}</p>` : `<button data-make="${k}">Make this<span class="sr">: ${p.name}</span></button>`}</article>`;
   }).join('');
 });
@@ -35,15 +35,16 @@ function make(k) {
   app.sel = null;
   change(s);
   if (isPhone()) setSize('half');
-  flashPins(wires(s)[0].g);
-  toast(`${PROJECTS[k].name} is set up${had ? ' and replaced your setup' : ''}. Next, wire it.`, true);
+  const [first] = wires(s);
+  if (first) flashPins(first.g);
+  toast(`${card(app.b.id, k).name} is set up${had ? ' and replaced your setup' : ''}. ${first ? 'Next, wire it.' : 'There’s nothing to wire.'}`, true);
 }
 
 // 2. Wire
 onDraw('wire', () => {
   const empty = isEmpty(app.s), all = wireList(wires(app.s)), wrong = warnings(app.s).filter(w => w[2] === 'problem');
   $('wiresteps').hidden = !all.length;
-  $('wirefirst').innerHTML = empty ? FIRST : `${all.length ? '<p class="note problem"><b>Unplug the board before you connect anything.</b></p>' : '<p>There’s nothing to wire in this setup.</p>'}${wrong.map(([g, t]) => `<p class="note problem"><b>To fix:</b> ${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}`;
+  $('wirefirst').innerHTML = empty ? FIRST : `${all.length ? '<p class="note problem"><b>Unplug the board before you connect anything.</b></p>' : '<p>There’s nothing to wire in this setup. Go on to the next step.</p>'}${wrong.map(([g, t]) => `<p class="note problem"><b>To fix:</b> ${t}${g === null ? '' : ` <button class="quiet" data-pin="${g}">Show the pin</button>`}</p>`).join('')}`;
   if (!all.length) return;
   let i = all.findIndex(x => x.key === wire);
   if (i < 0) i = Math.max(0, all.findIndex(x => !app.ticks.has(x.key)));
@@ -103,10 +104,11 @@ $('settings').addEventListener('change', e => {
 });
 
 // 4. Put it on your board
+const scans = s => s.wifi || s.ble;
 onDraw('putway', () => {
   const empty = isEmpty(app.s);
   const html = empty ? FIRST : navigator.serial
-    ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Put this on my board</button>'
+    ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Put this on my board</button>' + (scans(app.s) ? '<p>When it’s done, choose “Open serial monitor” to see what it finds.</p>' : '')
     : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Put this on my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>';
   if ($('putway').dataset.html !== html) $('putway').innerHTML = $('putway').dataset.html = html;
   $('seecode').hidden = empty;
@@ -125,11 +127,13 @@ onDraw('peek', () => {
 
 // Back and Next, and where they lead.
 const NEXT = { choose: 'Next: wire it', wire: 'Next: try it', try: 'Next: put it on your board' };
+// Step 2 is passed over when there's nothing to wire.
+const beside = by => { const to = steps[steps.indexOf(currentTab()) + by]; return to === 'wire' && !wires(app.s).length && !isEmpty(app.s) ? steps[steps.indexOf(to) + by] : to; };
 function drawOnward() {
   const at = currentTab(), i = steps.indexOf(at), last = i === steps.length - 1;
   $('back').hidden = i < 1;
   $('next').hidden = last || isEmpty(app.s);
-  $('next').textContent = NEXT[at] ?? '';
+  $('next').textContent = at === 'choose' && beside(1) === 'try' ? 'Next: see what it does' : NEXT[at] ?? '';
   $('onward').hidden = $('back').hidden && $('next').hidden;
 }
 onDraw('onward', drawOnward);
@@ -145,8 +149,8 @@ document.addEventListener('click', e => {
   if (!btn) return;
   if (d.make) make(d.make);
   else if (d.step) go(d.step);
-  else if (btn.id === 'back') go(steps[steps.indexOf(currentTab()) - 1]);
-  else if (btn.id === 'next') go(steps[steps.indexOf(currentTab()) + 1]);
+  else if (btn.id === 'back') go(beside(-1));
+  else if (btn.id === 'next') go(beside(1));
   else if (btn.id === 'gprev') move(-1);
   else if (btn.id === 'gnext') move(1);
   else if ('putit' in d) put(d.putit === 'byhand');

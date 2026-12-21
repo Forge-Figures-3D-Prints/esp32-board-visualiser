@@ -2,15 +2,15 @@
 import { GROUPS, PIN_COLORS, role } from './boards.js';
 import { boardSvg, padAt, rows } from './draw.js';
 import { esc } from './page.js';
-import { blinking, connections, led, level, driven, react, reset, warnings, wires } from './sim.js';
+import { blinking, connections, led, level, driven, list, react, reset, warnings, wires } from './sim.js';
 import { tickKey } from './ticks.js';
 import { $, app, cfg, draw, guided, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, isPhone, openTab, reveal, setSize } from './panel.js';
 
 const KEY = { red: 'Power', black: 'Ground', green: 'Easiest to use', blue: 'I2C, SPI or UART', yellow: 'Take care', white: 'Everything else' };
 let group = null, joins = null, todo = new Set(), bad = new Set();
-// Once Guided has a setup, only the pins it uses are labelled.
-const quiet = () => guided() && !isEmpty(app.s);
+// Once a setup in Guided uses pins, only those are labelled.
+const quiet = () => guided() && list(app.s).length > 0;
 
 const pinButton = (id, slot) => {
   const { pins, s, sel } = app, join = joins?.pins.find(j => j.slot === slot), next = todo.has(slot);

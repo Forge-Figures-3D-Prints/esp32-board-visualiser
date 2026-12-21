@@ -1,7 +1,7 @@
 // The Code tab: the sketch or ESPHome file, and getting it onto a board.
 import { esphome, esphomeHowto } from './esphome.js';
 import { howto } from './page.js';
-import { libraries, sketch } from './sim.js';
+import { libraries, sketch, warnings } from './sim.js';
 import { $, app, guided, isEmpty, onDraw } from './state.js';
 import { openFlasher } from './usb.js';
 
@@ -9,7 +9,9 @@ const KIND = 'codekind';
 let yaml = false;
 try { yaml = localStorage.getItem(KIND) === 'esphome'; } catch { /* storage is optional */ }
 const code = (y = yaml) => y ? esphome(app.s) : sketch(app.s);
-const needs = (y = yaml) => { const l = y ? [] : libraries(app.s); return l.length ? `The Arduino IDE needs ${l.length === 1 ? 'this library' : 'these libraries'}, from its Library Manager: ${l.join('; ')}. Say yes if it offers to install others too.` : ''; };
+// Two scans at once don't fit the Arduino IDE's usual settings on some chips.
+const room = () => warnings(app.s).some(([, t]) => t.includes('Partition Scheme')) ? 'In the Arduino IDE, choose Tools → Partition Scheme → Huge APP, or the sketch won’t fit.' : '';
+const needs = (y = yaml) => { const l = y ? [] : libraries(app.s); return [l.length ? `The Arduino IDE needs ${l.length === 1 ? 'this library' : 'these libraries'}, from its Library Manager: ${l.join('; ')}. Say yes if it offers to install others too.` : '', y ? '' : room()].filter(Boolean).join(' '); };
 
 onDraw('code', () => {
   document.querySelectorAll('[data-code]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.code === 'esphome') === yaml));

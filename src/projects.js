@@ -7,6 +7,10 @@ import { addPart } from './pick.js';
 import { blank, blinks, called, inBus, link, list, motorAt, motorDoes, motors, stayText, switches, tidy } from './sim.js';
 
 export const PROJECTS = {
+  scan: { name: 'Wi-Fi and Bluetooth scanner', does: 'Lists the Wi-Fi networks and Bluetooth devices around you, with how strong each signal is.', parts: [], needs: 'only the board', note: 'There’s nothing to wire. It just listens, and never joins or connects to anything.',
+    // The S2 has no Bluetooth, so there it scans for Wi-Fi only.
+    on: b => b.c.ble ? {} : { name: 'Wi-Fi scanner', does: `Lists the Wi-Fi networks around you, with how strong each signal is. The ${b.chip} on this board has no Bluetooth.` },
+    set: s => ({ ...s, wifi: true, ble: !!BOARDS[s.board].c.ble }) },
   room: { name: 'Room monitor', does: 'Shows the temperature and humidity on a small display.', parts: ['bme280', 'oled'], needs: 'a BME280 sensor and a 0.96 inch OLED display' },
   fan: { name: 'Automatic fan', does: 'Switches a fan on at 28 °C, and off again at 26 °C.', parts: ['dht22', 'd4184'], needs: 'a DHT22 sensor, a D4184 module, a small DC fan with its own supply, and a flyback diode',
     note: 'Only for a small DC fan. Never connect it to mains.',
@@ -15,6 +19,9 @@ export const PROJECTS = {
     set: (s, at) => link(s, +at.led, +at.pir, { stay: 60 }) },
   dial: { name: 'Desk dial', does: 'Shows the voltage from a dial on a small display as you turn it.', parts: ['pot', 'oled'], needs: 'a 10 kΩ potentiometer and a 0.96 inch OLED display' },
 };
+
+// What a project's card says on a board.
+export const card = (board, k) => ({ ...PROJECTS[k], ...PROJECTS[k].on?.(BOARDS[board]) });
 
 // The setup for a project on a board: { s }, or { why } if that board can't do it.
 export function project(board, k) {

@@ -105,7 +105,7 @@ export function openFlasher() {
   $('flasher').showModal();
   if (flashing) return;
   const { b } = app;
-  const ex = exampleFor(app.s), fix = warnings(app.s).filter(([, t, kind]) => kind === 'problem' && !t.includes('Partition Scheme'));
+  const ex = exampleFor(app.s), fix = warnings(app.s).filter(([, , kind]) => kind === 'problem');
   chosen = { ...ex, setup: ex ? null : structuredClone(app.s), what: ex ? `the ${ex.name} example` : 'your setup', board: b.id };
   $('flashport').textContent = 'Choose port';
   $('flashbar').hidden = true;

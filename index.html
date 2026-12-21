@@ -120,15 +120,19 @@
     <div><h3>Pros</h3><ul id="pros"></ul></div>
     <div><h3>Cons</h3><ul id="cons"></ul></div>
   </div>
+  <div id="know">
+    <h3>Good to know</h3>
+    <p><b>All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</b> <span id="facts"></span></p>
+    <p class="small">Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
+  </div>
 </section>
 <footer>
   <div id="sign">
-    <img src="/assets/logo.webp" alt="" width="64" height="64">
-    <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town. <a href="https://forgeandfigures.co.za/smart-home-electronics">See what we do</a></p></div>
+    <img src="/assets/logo.webp" alt="" width="56" height="56">
+    <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town.</p></div>
   </div>
-  <p><span id="facts"></span> All GPIO are 3.3 V only, so 5 V on a pin can damage the chip.</p>
-  <p>Board drawings are simplified and not to exact scale. Sources: <a id="source">board pinout</a>, <a id="guide">Espressif GPIO guide</a>, <a id="bootdoc">boot modes</a>.</p>
-  <p>This tool is open to contributions. <a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser">See the code on GitHub</a>, or <a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser/issues">report a problem or suggest something</a>.</p>
+  <nav aria-labelledby="foottool"><h2 id="foottool">This tool</h2><ul><li><a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser">Code on GitHub</a></li><li><a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser/issues">Report a problem or suggest something</a></li></ul></nav>
+  <nav aria-labelledby="footstudio"><h2 id="footstudio">The studio</h2><ul><li><a href="https://forgeandfigures.co.za/smart-home-electronics">What we do</a></li><li><a href="https://forgeandfigures.co.za">Forge &amp; Figures</a></li><li><a href="https://forgeandfigures.co.za/blog">Blog</a></li></ul></nav>
 </footer>
 <div id="toast" role="status" hidden><p></p><button data-undo hidden>Undo</button></div>
 <dialog id="picker" aria-labelledby="pickertitle">

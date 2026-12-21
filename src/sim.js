@@ -75,6 +75,15 @@ export const driven = (s, g) => !!(linkOf(s, g) || ruleOf(s, g));
 export const sensors = s => list(s).flatMap(([by, c]) => sensorsOn(c).map(part => ({ by, part })));
 export const followers = (s, by, part) => readsOf(part).flatMap(read => list(s).map(([g]) => [g, ruleOf(s, g)]).filter(([, r]) => r && r.by === +by && r.read === read));
 export const reading = (s, by, read) => read === 'analog-volts' ? s.cfg[by].mv / 1000 : s.now?.[`${by}:${read}`] ?? READINGS[read].now;
+// What an OLED display shows: the first few readings, in the order of their pins. from says which
+// sensor it is when two measure the same thing. unshown() is what there's no room for.
+export const SHOWS = 4;
+const onDisplay = s => list(s).some(([, c]) => c.mode === 'bus' && partsOf(c).includes('oled')) ? sensors(s).flatMap(({ by, part }) => readsOf(part).map(read => ({ by, read }))) : [];
+export function shown(s) {
+  const rows = onDisplay(s).slice(0, SHOWS), short = x => READINGS[x.read].short;
+  return rows.map(x => ({ ...x, name: short(x), from: rows.filter(y => short(y) === short(x)).length < 2 ? '' : PARTS[partOf(x.read)]?.i2c ? PARTS[partOf(x.read)].name : `GPIO${x.by}`, unit: READINGS[x.read].u, dp: READINGS[x.read].dp }));
+}
+export const unshown = s => onDisplay(s).slice(SHOWS);
 // Switches what follows a reading, and leaves anything between its two levels as it is.
 export function settle(s) {
   // With both of a motor's inputs on from the start, the last one wins, as on a board.
@@ -365,11 +374,13 @@ export function compose(s, all = false) {
   if (UART && (inBus(s, UART.RX) || inBus(s, UART.TX))) setup.push(`Serial1.begin(115200, SERIAL_8N1, ${use(UART.RX)}, ${use(UART.TX)});  // RX, TX`);
   const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
   const dht = [], turns = [];
-  // The readings a rule uses are kept as they're read. Each is NAN until there's an answer.
-  const kept = part => readsOf(part).filter(r => all || list(s).some(([g]) => ruleOf(s, g)?.read === r));
+  // The readings a rule or the display uses are kept as they're read. Each is NAN until there's an answer.
+  const screen = shown(s), kept = part => readsOf(part).filter(r => all || screen.some(x => x.read === r) || list(s).some(([g]) => ruleOf(s, g)?.read === r));
   const clear = part => kept(part).map(r => `  ${READINGS[r].value} = NAN;\n`).join('');
   const keep = (read, value, pad = '  ') => kept(partOf(read)).includes(read) ? `${pad}${READINGS[read].value} = ${value};\n` : '';
-  const checks = (by, part) => followers(s, by, part).map(([g, r]) => `check${g}(${READINGS[r.read].value ?? `volts${by}`});`);
+  // What happens straight after a sensor is read: rules are checked, and the display's copy is kept.
+  const checks = (by, part) => [...followers(s, by, part).map(([g, r]) => `check${g}(${READINGS[r.read].value ?? `volts${by}`});`),
+    ...screen.flatMap((x, i) => +x.by === +by && partOf(x.read) === part ? [`shown[${i}] = ${READINGS[x.read].value ?? `volts${by} / 1000.0`};`] : [])];
   for (const part of new Set(READS.map(partOf))) if (part !== 'analog') vars.push(...kept(part).map(r => `float ${READINGS[r].value} = NAN;`));
   for (const [g, c] of pins) {
     const l = b.pins[g].led;
@@ -452,7 +463,7 @@ ${analog ? '' : `  if (isnan(value)) {  // the sensor didn't answer
       const bits = FREQS[c.freq];
       setup.push(`ledcAttach(${g}, ${c.freq}, ${bits});`, `ledcWrite(${g}, ${Math.round(c.duty / 100 * (2 ** bits - 1))});  // ${c.duty}% duty${motor ? ', the motor speed' : ''}`);
     }
-    if (c.mode === 'analog' && followers(s, g, 'analog').length) { reads.push(`int volts${g} = analogReadMilliVolts(${g});`); read(g, `volts${g}`); reads.push(...checks(g, 'analog')); }
+    if (c.mode === 'analog' && checks(g, 'analog').length) { reads.push(`int volts${g} = analogReadMilliVolts(${g});`); read(g, `volts${g}`); reads.push(...checks(g, 'analog')); }
     else if (c.mode === 'analog') read(g, `(int)analogReadMilliVolts(${g})`);
   }
   // Something prints regularly, so a serial monitor shows the sketch is alive:
@@ -557,7 +568,32 @@ ${keep('bme280-temp', 'temperature')}${keep('bme280-hum', 'climate.readHumidity(
     top.push('#include <Adafruit_SSD1306.h>');
     vars.push('Adafruit_SSD1306 display(128, 64, &Wire, -1);', 'bool displayReady = false;');
     setup.push('Wire.beginTransmission(0x3C);  // is there a display?', 'displayReady = Wire.endTransmission() == 0 && display.begin(SSD1306_SWITCHCAPVCC, 0x3C);', 'Serial.println(displayReady ? "OLED display ready." : "No OLED display found at 0x3C. Check the wiring.");');
-    fns.push(`// Shows a message and how long the board has been running.
+    if (screen.length) vars.push(`float shown[${screen.length}] = { ${screen.map(() => 'NAN').join(', ')} };  // what the display shows. NAN is no answer yet`);
+    if (screen.length || all) fns.push(`// Shows one reading, or dashes if its sensor isn't answering. A big one takes half the display.
+void showReading(int y, bool big, const char *name, const char *from, float value, int places, const char *unit) {
+  char text[16] = "--";
+  if (!isnan(value)) snprintf(text, sizeof(text), "%.*f", places, value);
+  int size = big ? 3 : 2, wide = strlen(unit) * 6;  // a letter is 6 dots wide at size 1
+  display.setTextSize(1);
+  display.setCursor(0, big || from[0] ? y : y + 4);
+  display.print(name);
+  if (from[0]) display.setCursor(big ? 128 - (int)strlen(from) * 6 : 0, big ? y : y + 8);
+  display.print(from);
+  display.setCursor(128 - wide, big ? y + 23 : y + 7);
+  display.print(unit);
+  display.setTextSize(size);
+  display.setCursor(125 - wide - (int)strlen(text) * 6 * size, big ? y + 9 : y);
+  display.print(text);
+}`);
+    if (screen.length) fns.push(`// Shows what the sensors read.
+void drawDisplay() {
+  if (!displayReady) return;
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+${screen.map((x, i) => `  showReading(${i * (screen.length > 2 ? 16 : 32)}, ${screen.length < 3}, "${x.name}", "${x.from}", shown[${i}], ${x.dp}, "${x.unit}");`).join('\n')}
+  display.display();
+}`);
+    else fns.push(`// Shows a message and how long the board has been running.
 void drawDisplay() {
   if (!displayReady) return;
   display.clearDisplay();

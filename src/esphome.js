@@ -1,6 +1,6 @@
 // The same setup as an ESPHome file, for people who use Home Assistant.
 import { BOARDS } from './boards.js';
-import { BOUNCE, COLORS, controls, driven, followers, motorAt, motors, otherWay } from './sim.js';
+import { BOUNCE, COLORS, controls, driven, followers, motorAt, motors, otherWay, shown } from './sim.js';
 import { partOf } from './readings.js';
 import { PARTS, partsOf } from './parts.js';
 
@@ -27,12 +27,14 @@ export function esphome(s) {
       'on_press:', ...outs.flatMap(([g, l]) => l.toggle ? [`  ${call(g, 'toggle')}`] : [...(l.stay ? [`  - script.stop: off${g}`] : []), `  ${call(g, 'turn_on')}`]),
       ...(ends.length ? ['on_release:', ...ends.map(([g, l]) => l.stay ? `  - script.execute: off${g}` : `  ${call(g, 'turn_off')}`)] : [])];
   };
-  // What a reading switches. With no answer for three readings it's unknown (NAN), which switches it off.
+  // What a reading switches, and its name for the display, which shows dashes for NAN. With no answer for three readings it's unknown (NAN), which switches it off.
   // secs is how often it's read, and ESPHome measures current in A.
+  const screen = shown(s);
   const follows = (by, read, secs) => {
+    const i = screen.findIndex(x => x.by === +by && x.read === read), id = i < 0 ? [] : [`id: shown${i}`], wait = `  - timeout: ${secs * 3 + 5}s  # no answer`;
     const outs = followers(s, by, partOf(read)).filter(([, r]) => r.read === read), num = v => read === 'ina219-amps' ? v / 1000 : v;
     const when = (g, how, test) => ['  - if:', '      condition:', `        lambda: "return ${test};"`, '      then:', `        ${call(g, how)}`];
-    return !outs.length ? [] : ['filters:', '  - filter_out: nan', `  - timeout: ${secs * 3 + 5}s  # no answer`,
+    return !outs.length ? id.length ? [...id, 'filters:', wait] : [] : [...id, 'filters:', '  - filter_out: nan', wait,
       'on_value:', ...outs.flatMap(([g, r]) => [...when(g, 'turn_on', `x ${r.above ? '>=' : '<='} ${num(r.on)}${otherWay(s, g) === null ? '' : ` && !id(pin${otherWay(s, g)}).state`}`), ...when(g, 'turn_off', `std::isnan(x) || x ${r.above ? '<=' : '>='} ${num(r.off)}`)])];
   };
   const sub = (...a) => follows(...a).map(l => `  ${l}`);
@@ -80,8 +82,12 @@ export function esphome(s) {
     if (on.includes('mpu6050')) add('sensor', 'platform: mpu6050', 'address: 0x68', 'update_interval: 5s', ...['X', 'Y', 'Z'].flatMap(a => [`accel_${a.toLowerCase()}:`, `  name: "MPU6050 ${a}"`]));
     if (on.includes('ina219')) add('sensor', 'platform: ina219', 'address: 0x40', 'shunt_resistance: 0.1 ohm', 'max_voltage: 26V', 'max_current: 3.2A', 'update_interval: 10s', 'bus_voltage:', '  name: "INA219 voltage"', ...sub(I2C.SDA, 'ina219-volts', 10), 'current:', '  name: "INA219 current"', ...sub(I2C.SDA, 'ina219-amps', 10));
     if (on.includes('oled')) {
-      add('font', 'file: "gfonts://Roboto"', 'id: screen_font', 'size: 18');
-      add('display', 'platform: ssd1306_i2c', 'model: "SSD1306 128x64"', 'address: 0x3C', 'lambda: |-', '  it.print(0, 0, id(screen_font), "It works!");', '  it.printf(0, 24, id(screen_font), "Up %u s", (unsigned) (millis() / 1000));');
+      const big = screen.length < 3;
+      add('font', 'file: "gfonts://Roboto"', 'id: screen_font', `size: ${big ? 18 : 13}`);
+      add('display', 'platform: ssd1306_i2c', 'model: "SSD1306 128x64"', 'address: 0x3C', 'lambda: |-', ...(screen.length ? screen.flatMap((x, i) => {
+        const y = i * (big ? 32 : 16), at = `it.printf(128, ${y}, id(screen_font), TextAlign::TOP_RIGHT, `, unit = x.unit === '%' ? '%%' : x.unit;
+        return [`  it.print(0, ${y}, id(screen_font), "${x.from || x.name}");`, `  if (std::isnan(id(shown${i}).state)) ${at}"-- ${unit}");  // no answer`, `  else ${at}"%.${x.dp}f ${unit}", id(shown${i}).state${x.read === 'ina219-amps' ? ' * 1000' : ''});`];
+      }) : ['  it.print(0, 0, id(screen_font), "It works!");', '  it.printf(0, 24, id(screen_font), "Up %u s", (unsigned) (millis() / 1000));']));
     }
   }
   if (SPI && inBus(SPI.SCK) && (inBus(SPI.MOSI) || inBus(SPI.MISO))) {

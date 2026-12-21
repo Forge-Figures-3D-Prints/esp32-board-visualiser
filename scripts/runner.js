@@ -4,8 +4,9 @@
 // flash beside it: src/setup.js describes the layout.
 import { BOARDS } from '../src/boards.js';
 import { DEVICES, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
-import { READINGS, READS, readsOf } from '../src/readings.js';
-import { BOUNCE, blank, compose } from '../src/sim.js';
+import { PARTS } from '../src/parts.js';
+import { READINGS, READS, partOf, readsOf } from '../src/readings.js';
+import { BOUNCE, SHOWS, blank, compose } from '../src/sim.js';
 
 // Every function a chip's firmware needs, with the globals they use.
 export function runner(chip, radio) {
@@ -20,7 +21,7 @@ export function runner(chip, radio) {
   const vars = uniq(all.flatMap(x => x.vars)).filter(v => fns.some(f => new RegExp(`\\b${v.match(/(\w+)(?=\(| =|;)/)[1]}\\b`).test(f)) && !v.startsWith('DHT '));
   // After a part is read, anything that follows one of its readings is checked.
   const check = (read, pin = 0) => `check(${pin}, ${READS.indexOf(read)}, ${READINGS[read].value});`;
-  const job = d => d.jobs[0][2][0].replace('();', ''), then = d => readsOf(d.k).length ? `${job(d)}Then` : job(d);
+  const job = d => d.jobs[0][2][0].replace('();', ''), then = d => d.k === 'oled' ? 'drawScreen' : readsOf(d.k).length ? `${job(d)}Then` : job(d);
   const analog = READS.indexOf('analog-volts');
   const oled = devices.find(d => d.k === 'oled').setup.filter(l => !l.startsWith('Wire.begin('));
   const body = (a, pad) => a.map(l => pad + l).join('\n');
@@ -80,8 +81,35 @@ void turn(int i, bool on) {
 // The levels in a rule are whole numbers. These turn them back into what a sensor reads, with an analog pin in mV.
 const double scale[] = { ${READS.map(r => r === 'analog-volts' ? 1 : READINGS[r].scale).join(', ')} }, plus[] = { ${READS.map(r => READINGS[r].plus).join(', ')} };
 
-// Switches what follows a reading. With no answer three times in a row, it goes off.
+// What the display shows, a row for each 'show' step, as the sketch keeps it.
+float shown[${SHOWS}];
+const char *const names[] = { ${READS.map(r => `"${READINGS[r].short}"`).join(', ')} }, *const units[] = { ${READS.map(r => `"${READINGS[r].u}"`).join(', ')} };
+const char *const parts[] = { ${READS.map(r => `"${PARTS[partOf(r)]?.i2c ? PARTS[partOf(r)].name : ''}"`).join(', ')} };
+const int places[] = { ${READS.map(r => READINGS[r].dp).join(', ')} };
+void drawScreen() {
+  int rows = 0, row = 0;
+  for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.show}) rows++;
+  if (!rows) return drawDisplay();
+  if (!displayReady) return;
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.show}) {
+    const Step &s = steps[i];
+    char from[12] = "";
+    if (s.b && parts[s.a][0]) snprintf(from, sizeof(from), "%s", parts[s.a]);
+    else if (s.b) snprintf(from, sizeof(from), "GPIO%d", s.pin);
+    showReading(row * (rows > 2 ? 16 : 32), rows < 3, names[s.a], from, shown[row], places[s.a], units[s.a]);
+    row++;
+  }
+  display.display();
+}
+
+// Keeps a reading for the display, and switches what follows it. With no answer three times in a row, it goes off.
 void check(int pin, int reading, float value) {
+  for (int i = 0, row = 0; i < count; i++) if (steps[i].op == ${STEP.show}) {
+    if (steps[i].pin == pin && steps[i].a == reading) shown[row] = reading == ${READS.indexOf('analog-volts')} ? value / 1000.0 : value;
+    row++;
+  }
   for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.sense} && steps[i].pin == pin && steps[i].a == reading) {
     for (int j = i + 1; j < count && steps[j].op == ${STEP.rule}; j++) {
       const Step &r = steps[j];
@@ -155,6 +183,7 @@ void setup() {
     return;
   }
   bool reads = false, sensors = false, settled = false;
+  for (float &value : shown) value = NAN;
   for (int i = 0; i < count; i++) {
     const Step &s = steps[i];
     switch (s.op) {

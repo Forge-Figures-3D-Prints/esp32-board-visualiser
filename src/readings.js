@@ -7,13 +7,14 @@
 //   on, gap, above: where a new rule starts
 //   now, slide: the reading to try first, and how far its slider goes
 //   value: the variable the sketch keeps it in
+//   short, u: its name and unit on a display, which has only plain letters
 //   scale, plus: how it's stored as a whole number in a link and on a board
 // Its place in this list is its number there. Only ever add to the end.
 import { partsOf } from './parts.js';
 
-const T = { name: 'Temperature', unit: '°C', min: -40, max: 80, dp: 1, on: 28, gap: 1, above: true, now: 21, slide: [-10, 50], step: .5, scale: 10, plus: 100 };
-const H = { name: 'Humidity', unit: '%', min: 0, max: 100, dp: 0, on: 60, gap: 5, above: true, now: 45, slide: [0, 100], step: 1, scale: 1, plus: 0 };
-const L = { name: 'Light level', unit: 'lux', min: 0, max: 65000, dp: 0, on: 50, gap: 20, above: false, now: 300, slide: [0, 1000], step: 5, scale: 1, plus: 0 };
+const T = { name: 'Temperature', short: 'Temp', unit: '°C', u: 'C', min: -40, max: 80, dp: 1, on: 28, gap: 1, above: true, now: 21, slide: [-10, 50], step: .5, scale: 10, plus: 100 };
+const H = { name: 'Humidity', short: 'Humidity', unit: '%', u: '%', min: 0, max: 100, dp: 0, on: 60, gap: 5, above: true, now: 45, slide: [0, 100], step: 1, scale: 1, plus: 0 };
+const L = { name: 'Light level', short: 'Light', unit: 'lux', u: 'lux', min: 0, max: 65000, dp: 0, on: 50, gap: 20, above: false, now: 300, slide: [0, 1000], step: 5, scale: 1, plus: 0 };
 export const READINGS = {
   'dht22-temp': { ...T, value: 'dhtTemperature' },
   'dht22-hum': { ...H, value: 'dhtHumidity' },
@@ -23,10 +24,10 @@ export const READINGS = {
   'aht20-hum': { ...H, value: 'ahtHumidity' },
   'veml7700-light': { ...L, value: 'lightLevel' },
   'bh1750-light': { ...L, value: 'luxLevel' },
-  'ina219-volts': { name: 'Voltage', unit: 'V', min: 0, max: 26, dp: 2, on: 11.5, gap: .5, above: false, now: 12.6, slide: [0, 26], step: .1, scale: 100, plus: 0, value: 'powerVoltage' },
-  'ina219-amps': { name: 'Current', unit: 'mA', min: -3200, max: 3200, dp: 0, on: 500, gap: 50, above: true, now: 100, slide: [0, 3200], step: 10, scale: 1, plus: 3200, value: 'powerCurrent' },
+  'ina219-volts': { name: 'Voltage', short: 'Voltage', unit: 'V', u: 'V', min: 0, max: 26, dp: 2, on: 11.5, gap: .5, above: false, now: 12.6, slide: [0, 26], step: .1, scale: 100, plus: 0, value: 'powerVoltage' },
+  'ina219-amps': { name: 'Current', short: 'Current', unit: 'mA', u: 'mA', min: -3200, max: 3200, dp: 0, on: 500, gap: 50, above: true, now: 100, slide: [0, 3200], step: 10, scale: 1, plus: 3200, value: 'powerCurrent' },
   // The sketch reads an analog pin in mV, so that's how it compares them.
-  'analog-volts': { name: 'Voltage', unit: 'V', min: 0, max: 3.3, dp: 2, on: 1.65, gap: .1, above: true, slide: [0, 3.3], step: .01, scale: 1000, plus: 0 },
+  'analog-volts': { name: 'Voltage', short: 'Voltage', unit: 'V', u: 'V', min: 0, max: 3.3, dp: 2, on: 1.65, gap: .1, above: true, slide: [0, 3.3], step: .01, scale: 1000, plus: 0 },
 };
 export const READS = Object.keys(READINGS);
 const START = { soil: { on: 2.2, gap: .2 }, ldr: { on: 1, above: false } };

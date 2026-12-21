@@ -178,5 +178,6 @@ header{padding-top:8px}#brand{padding-bottom:8px}#brand a{font-size:18px;gap:8px
 footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-bottom:88px}
 #toast{bottom:72px;width:calc(100vw - 32px);justify-content:space-between}
 }
+.oled{display:block;width:100%;max-width:280px;border-radius:6px}.oled rect{fill:#05070a}.oled text{fill:#dff3ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600}.field p:empty{display:none}
 .tries{display:grid;gap:10px}.tries[hidden]{display:none}.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.try button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.try p{flex:1 1 150px}.idea{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.unit{display:flex;align-items:center;gap:8px}.unit input{min-width:0}.unit span{flex:none}

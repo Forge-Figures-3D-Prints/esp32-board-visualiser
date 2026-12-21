@@ -829,84 +829,84 @@
  },
  "runners": {
   "ESP32/uart/basic": {
-   "file": "4c3f71a8f6ba9880.bin",
+   "file": "f72cc73901792f35.bin",
    "chip": "ESP32",
-   "size": 437904
+   "size": 439184
   },
   "ESP32/uart/radio": {
-   "file": "a319f282ed69a53b.bin",
+   "file": "dcda9eccf8702d04.bin",
    "chip": "ESP32",
-   "size": 1824048
+   "size": 1825152
   },
   "ESP32-S2/usb/basic": {
-   "file": "d99804324168d874.bin",
+   "file": "8c6b708d4d179009.bin",
    "chip": "ESP32-S2",
-   "size": 469104
+   "size": 470304
   },
   "ESP32-S2/usb/radio": {
-   "file": "21438a7b2ab74e60.bin",
+   "file": "6562017f799a9fa2.bin",
    "chip": "ESP32-S2",
-   "size": 1096624
+   "size": 1097760
   },
   "ESP32-S3/uart/basic": {
-   "file": "9da81d84d7624179.bin",
+   "file": "69e6d2f8b99d4a90.bin",
    "chip": "ESP32-S3",
-   "size": 445472
+   "size": 446736
   },
   "ESP32-S3/uart/radio": {
-   "file": "81760d1c20186b80.bin",
+   "file": "a50a88b288caf600.bin",
    "chip": "ESP32-S3",
-   "size": 1318976
+   "size": 1320080
   },
   "ESP32-S3/usb/basic": {
-   "file": "3798e60eada7d0d9.bin",
+   "file": "1e5f301315feb4ac.bin",
    "chip": "ESP32-S3",
-   "size": 451376
+   "size": 452656
   },
   "ESP32-S3/usb/radio": {
-   "file": "9527a1ca9f99ba36.bin",
+   "file": "850c9489c6f0b7e2.bin",
    "chip": "ESP32-S3",
-   "size": 1324224
+   "size": 1325296
   },
   "ESP32-C3/usb/basic": {
-   "file": "8ab40f16411cc345.bin",
+   "file": "ee473d094e7e58a5.bin",
    "chip": "ESP32-C3",
-   "size": 459296
+   "size": 460912
   },
   "ESP32-C3/usb/radio": {
-   "file": "c2915ebfb50db8a2.bin",
+   "file": "6140a132537d911a.bin",
    "chip": "ESP32-C3",
-   "size": 1437328
+   "size": 1438816
   },
   "ESP32-C3/uart/basic": {
-   "file": "c7854520ac3b79bf.bin",
+   "file": "3289145e0c2fb2f3.bin",
    "chip": "ESP32-C3",
-   "size": 452384
+   "size": 454000
   },
   "ESP32-C3/uart/radio": {
-   "file": "4b40435fb1d63a5d.bin",
+   "file": "5879aa7082e85dc0.bin",
    "chip": "ESP32-C3",
-   "size": 1431424
+   "size": 1432896
   },
   "ESP32-C6/uart/basic": {
-   "file": "88a7baf108eeffed.bin",
+   "file": "8a8705eb63a8db8d.bin",
    "chip": "ESP32-C6",
-   "size": 435152
+   "size": 436672
   },
   "ESP32-C6/uart/radio": {
-   "file": "3d20ae94146a7ced.bin",
+   "file": "54a93df5904f635b.bin",
    "chip": "ESP32-C6",
-   "size": 1607440
+   "size": 1608928
   },
   "ESP32-C6/usb/basic": {
-   "file": "9b9eda04944f5ee1.bin",
+   "file": "8c81a463ef79a5c5.bin",
    "chip": "ESP32-C6",
-   "size": 442032
+   "size": 443536
   },
   "ESP32-C6/usb/radio": {
-   "file": "232f07034b80a32b.bin",
+   "file": "aa711483ab3bfb06.bin",
    "chip": "ESP32-C6",
-   "size": 1613472
+   "size": 1614960
   }
  }
 }

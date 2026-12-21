@@ -33,28 +33,28 @@
 
 **Produces:** `SHOWS = 4`; `shown(s) → [{ by, read, name, from, unit, dp }]`; `unshown(s) → [{ by, read }]`; `short` and ASCII unit `u` on each reading.
 
-- [ ] Tests: BME280 with the display gives Temp and Humidity; two DHT22s have `from` set to their GPIOs; five readings give four and one left over; no display gives none; the sketch has `shown[0] = …` after each read; a display alone, or a sensor alone, gives the same sketch as before.
-- [ ] Implement, with `showReading(int y, bool big, const char *name, const char *from, float value, int places, const char *unit)`: two rows of 32 px in size 3 for one or two readings, otherwise rows of 16 px in size 2.
-- [ ] `npm test` passes, apart from the runner images, which are rebuilt in task 3.
+- [x] Tests: BME280 with the display gives Temp and Humidity; two DHT22s have `from` set to their GPIOs; five readings give four and one left over; no display gives none; the sketch has `shown[0] = …` after each read; a display alone, or a sensor alone, gives the same sketch as before.
+- [x] Implement, with `showReading(int y, bool big, const char *name, const char *from, float value, int places, const char *unit)`: two rows of 32 px in size 3 for one or two readings, otherwise rows of 16 px in size 2.
+- [x] `npm test` passes, apart from the runner images, which are rebuilt in task 3.
 
 ### Task 2: ESPHome
 
 **Files:** `src/esphome.js`, `test/display.test.js`
 
-- [ ] Tests: each shown sensor has an `id`, the display prints it, current is turned back into mA, and dashes stand in for no answer.
-- [ ] Implement in `follows()` and the display block.
+- [x] Tests: each shown sensor has an `id`, the display prints it, current is turned back into mA, and dashes stand in for no answer.
+- [x] Implement in `follows()` and the display block.
 
 ### Task 3: the firmware
 
 **Files:** `src/setup.js` (`STEP.show = 20`: pin or 0 on I2C, the reading's number, 1 if it says where it's from), `scripts/runner.js`, `scripts/pretend/Arduino.h` (`print`, `setTextWrap`), `scripts/compare.js`, `firmware/`
 
-- [ ] Compare setups: the display with each sensor, with two DHT22s, with five or more readings, and with a rule on a shown reading, on every board.
-- [ ] `npm run compare`: 0 different. Break it on purpose once to prove it notices the display.
-- [ ] `npm run firmware`, then `npm test` passes in full.
+- [x] Compare setups: the display with each sensor, with two DHT22s, with five or more readings, and with a rule on a shown reading, on every board.
+- [x] `npm run compare`: 0 different. Break it on purpose once to prove it notices the display.
+- [x] `npm run firmware`, then `npm test` passes in full.
 
 ### Task 4: on the page
 
 **Files:** `src/screen.js` (new, `screenSvg(s)` and `screenText(s)`), `src/view-try.js`, `style.css`, `README.md`
 
-- [ ] “Try it” draws the display and has a slider for every reading on it. Moving a slider changes the drawing without replacing the slider.
-- [ ] Check in a browser at computer and phone widths, light and dark, then push and check the live site.
+- [x] “Try it” draws the display and has a slider for every reading on it. Moving a slider changes the drawing without replacing the slider.
+- [x] Check in a browser at computer and phone widths, light and dark, then push and check the live site.

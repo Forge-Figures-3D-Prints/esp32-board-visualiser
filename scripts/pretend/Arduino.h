@@ -39,6 +39,7 @@ inline void rgbLedWrite(int p, int r, int g, int b) { rgbLedWriteOrdered(p, LED_
 struct Printer {
   const char *name;
   void begin(unsigned long baud, int mode = 0, int rx = -2, int tx = -2) { note("%s.begin %lu %d %d %d", name, baud, mode, rx, tx); }
+  void print(const char *t) { note("%s: %s", name, t); }
   void println(const char *t) { note("%s: %s", name, t); }
   void printf(const char *f, ...) { char t[2000]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); if (*t && t[strlen(t) - 1] == '\n') t[strlen(t) - 1] = 0; note("%s: %s", name, t); }
 };

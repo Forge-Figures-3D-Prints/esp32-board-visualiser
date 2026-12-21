@@ -1,9 +1,10 @@
 // Linking a button, switch or sensor to what it controls, and trying it out: the
 // “Try it” box on the Build and Pin tabs. Trying things isn't saved and can't be undone.
 import { esc } from './page.js';
-import { PARTS } from './parts.js';
+import { PARTS, partsOf } from './parts.js';
 import { READINGS, amount, partOf } from './readings.js';
-import { active, called, canBeControlled, canControl, controls, driven, level, link, list, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, settle, stayText, upper, usual, usualRule } from './sim.js';
+import { SHOWS, active, called, canBeControlled, canControl, controls, driven, level, link, list, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, settle, shown, stayText, unshown, upper, usual, usualRule } from './sim.js';
+import { screenSvg, screenText } from './screen.js';
 import { $, app, change, draw, onDraw, onOpen } from './state.js';
 import { toast } from './panel.js';
 
@@ -38,10 +39,13 @@ function idea() {
 // replaced when there are different ones, so one being held down stays put.
 export function drawTry(box, only = null) {
   const rows = controls(app.s).filter(([by, outs]) => only === null || by === only || outs.some(([g]) => g === only)), hint = only === null && idea(), reads = readings(only);
-  const html = `${rows.length + reads.length ? `<h3>Try it</h3>${rows.map(([by]) => `<div class="try"><button id="${box.id}-go${by}" data-try="${by}" aria-describedby="${box.id}-${by}">${verb(by)} ${esc(say(by))}</button><p id="${box.id}-${by}" role="status"></p></div>`).join('')}${reads.map(({ by, read, outs }) => slide(box.id, by, read, outs, by === only && read === 'analog-volts')).join('')}` : ''}
+  const lit = screenText(app.s) !== null && (only === null || partsOf(app.s.cfg[only]).includes('oled') || shown(app.s).some(x => x.by === only)), left = lit ? unshown(app.s) : [];
+  const html = `${rows.length + reads.length || lit ? `<h3>${rows.length + reads.length ? 'Try it' : 'On the display'}</h3>${lit ? `<div class="screen"></div>${left.length ? `<p class="small">The display has room for ${SHOWS} readings, so it leaves out ${left.map(x => `${READINGS[x.read].name.toLowerCase()} from ${esc(sensorName(app.s, x.by, partOf(x.read)))}`).join(' and ')}.</p>` : shown(app.s).length ? '' : '<p class="small">Add a sensor, such as a BME280, to show its readings here.</p>'}` : ''}${rows.map(([by]) => `<div class="try"><button id="${box.id}-go${by}" data-try="${by}" aria-describedby="${box.id}-${by}">${verb(by)} ${esc(say(by))}</button><p id="${box.id}-${by}" role="status"></p></div>`).join('')}${reads.map(({ by, read, outs }) => slide(box.id, by, read, outs, by === only && read === 'analog-volts')).join('')}` : ''}
 ${hint ? `<div class="note idea"><p>Should ${esc(hint[2] ? sensorName(app.s, hint[0], hint[2]) : say(hint[0]))} switch ${esc(say(hint[1]))}?</p><button data-join="${hint}">Link them</button></div>` : ''}`;
   if (box.dataset.html !== html) box.innerHTML = box.dataset.html = html;
-  box.hidden = !rows.length && !reads.length && !hint;
+  box.hidden = !rows.length && !reads.length && !hint && !lit;
+  const screen = box.querySelector('.screen'), drawing = lit && screenSvg(app.s);
+  if (screen && screen.dataset.svg !== drawing) screen.innerHTML = screen.dataset.svg = drawing;
   for (const [by, outs] of rows) {
     const on = active(app.s, by), btn = box.querySelector(`[data-try="${by}"]`), p = btn.nextElementSibling;
     btn.setAttribute('aria-pressed', on);
@@ -55,9 +59,9 @@ ${hint ? `<div class="note idea"><p>Should ${esc(hint[2] ? sensorName(app.s, hin
     if (p.textContent !== says) p.textContent = says;
   }
 }
-// Each reading that controls something, and what it controls.
+// Each reading that controls something or is on the display, and what it controls.
 function readings(only) {
-  const all = new Map();
+  const all = new Map(shown(app.s).map(({ by, read }) => [`${by}:${read}`, { by, read, outs: [] }]));
   for (const [g] of list(app.s)) {
     const r = ruleOf(app.s, g), k = r && `${r.by}:${r.read}`;
     if (r) all.set(k, { by: r.by, read: r.read, outs: [...(all.get(k)?.outs ?? []), g] });

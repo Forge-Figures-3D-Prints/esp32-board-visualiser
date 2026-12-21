@@ -48,6 +48,14 @@ for (const id of Object.keys(BOARDS)) {
     const z = !a.s ? {} : to !== 'light' ? addPart(a.s, to) : light && !a.s.cfg[light.gpio] ? { at: light.gpio, s: { ...a.s, cfg: { ...a.s.cfg, [light.gpio]: light.rgb ? { mode: 'rgb', color: 'blue' } : { mode: 'output', value: light.on } } } } : {};
     if (z.s) setups.push(link(z.s, z.at, a.at, { rule: ruleFor(read, above) }));
   }
+  // The display with each sensor, two alike, more readings than it has room for, and one that also switches something.
+  const add = (...ks) => ks.reduce((s, k) => s && addPart(s, k).s, blank(id));
+  for (const ks of [...new Set(READS.map(partOf))].map(k => [k === 'analog' ? 'pot' : k]).concat([['dht22', 'dht22'], ['pot', 'pot'], ['pot', 'soil', 'ldr'], ['bme280', 'aht20'], ['pot', 'ina219'], ['dht22', 'pot', 'bh1750'], ['bme280', 'ina219', 'veml7700', 'bh1750']])) {
+    const x = add('oled', ...ks);
+    if (x) setups.push(x);
+  }
+  const both = add('oled', 'dht22', 'relay');
+  if (both) { const at = k => Object.keys(both.cfg).find(g => both.cfg[g].part === k); setups.push(link(both, at('relay'), at('dht22'), { rule: ruleFor('dht22-temp', true) })); }
   // A motor doing each thing it can, and with a button for each direction.
   const motor = addPart(blank(id), 'tb6612').s, [m] = motors(motor);
   for (const k of Object.keys(MOTOR)) setups.push(setMotor(motor, m, k));

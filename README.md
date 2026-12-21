@@ -8,7 +8,7 @@
 
 **Try it: [esp32visualiser.forgeandfigures.co.za](https://esp32visualiser.forgeandfigures.co.za)**
 
-A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel (on a phone, a sheet at the bottom of the screen). It has two views of the same setup, and the switch above the board moves between them at any time without changing anything:
+A [Forge & Firmware](https://forgeandfigures.co.za/smart-home-electronics) tool: an interactive pinout and GPIO simulator for common ESP32 boards. The board sits beside one panel (on a phone, a sheet at the bottom of the screen, which the arrow or a drag on its handle collapses to just the tabs). It has two views of the same setup, and the switch above the board moves between them at any time without changing anything:
 
 **Guided** takes a beginner through four steps:
 

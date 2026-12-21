@@ -19,7 +19,9 @@ let tab = 'build', size = 'half';
 export function setSize(z) {
   size = z;
   $('panel').dataset.size = document.documentElement.dataset.sheet = z;
-  $('handle').setAttribute('aria-label', z === 'full' ? 'Make this panel smaller' : 'Make this panel bigger');
+  $('handle').setAttribute('aria-label', z === 'full' ? 'Make this panel smaller' : z === 'half' ? 'Make this panel bigger' : 'Show the panel');
+  $('shut').setAttribute('aria-label', z === 'closed' ? 'Show the panel' : 'Hide the panel');
+  $('shut').setAttribute('aria-expanded', z !== 'closed');
 }
 // On a computer the panel folds away to a rail of its tabs, so the board gets the room.
 // It stays that way on the next visit: src/theme.js folds it before the page draws.
@@ -67,7 +69,35 @@ export function setView(v) {
   showFold();
   openTab(tab, undefined, true);
 }
-$('handle').addEventListener('click', () => setSize(size === 'full' ? 'half' : size === 'half' ? 'full' : 'half'));
+$('shut').addEventListener('click', () => setSize(size === 'closed' ? 'half' : 'closed'));
+$('handle').addEventListener('click', e => { if (!e.detail || !drag?.moved) setSize(size === 'half' ? 'full' : 'half'); });
+// The handle can be dragged too: the sheet follows the finger, then settles at the nearest size.
+const SIZES = ['closed', 'half', 'full'];
+let drag = null;
+$('handle').addEventListener('pointerdown', e => {
+  drag = { y: e.clientY, h: $('panel').offsetHeight, from: size, moved: false };
+  $('handle').setPointerCapture(e.pointerId);
+});
+$('handle').addEventListener('pointermove', e => {
+  if (!drag || !$('handle').hasPointerCapture(e.pointerId)) return;
+  const by = drag.y - e.clientY;
+  if (!drag.moved && Math.abs(by) < 8) return;
+  drag.moved = true;
+  if (size === 'closed') setSize('half');
+  drag.now = Math.max(96, Math.min(innerHeight - 56, drag.h + by));
+  Object.assign($('panel').style, { height: `${drag.now}px`, transition: 'none' });
+});
+const settle = e => {
+  if (!drag?.moved) return;
+  const by = drag.y - e.clientY, share = drag.now / innerHeight, was = SIZES.indexOf(drag.from);
+  Object.assign($('panel').style, { height: '', transition: '' });
+  let to = share < .3 ? 0 : share < .68 ? 1 : 2;
+  // A short pull still counts as one step.
+  if (to === was && Math.abs(by) > 30) to = Math.max(0, Math.min(2, was + Math.sign(by)));
+  setSize(e.type === 'pointercancel' ? drag.from : SIZES[to]);
+};
+$('handle').addEventListener('pointerup', settle);
+$('handle').addEventListener('pointercancel', settle);
 $('tabs').addEventListener('click', e => {
   const name = e.target.closest('[role=tab]')?.id.slice(4);
   if (!name) return;
@@ -89,7 +119,7 @@ $('body').addEventListener('focusin', e => { if (isPhone() && e.target.matches('
 const HALF = .45;
 export function reveal(el, others = []) {
   if (!el || (isPhone() && size === 'full')) return;
-  const bottom = innerHeight - (isPhone() ? size === 'half' ? innerHeight * HALF : 64 : 0), room = bottom - 24;
+  const bottom = innerHeight - (isPhone() ? size === 'half' ? innerHeight * HALF : 104 : 0), room = bottom - 24;
   const box = list => { const r = list.map(x => x.getBoundingClientRect()); return [Math.min(...r.map(x => x.top)), Math.max(...r.map(x => x.bottom))]; };
   let [a, z] = box([el, ...others]);
   if (z - a > room) [a, z] = box([el]);

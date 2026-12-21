@@ -47,12 +47,12 @@
     </div>
     <div id="extras" hidden><p>On the board, but not on the header</p><div id="extra"></div></div>
     <ul id="key" aria-label="What the pin colours mean on this page"></ul>
-    <div id="state"><p>This is a simulation. A real board only changes when you choose “Put this on my board”.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
+    <div id="state"><p>This is a simulation. A real board only changes when you choose “Flash my board”.</p><p id="status" role="status"></p><button class="quiet" id="problems" hidden></button></div>
   </section>
   <section id="panel" aria-label="Your setup" data-size="half">
     <button id="handle"><span aria-hidden="true"></span></button><button id="shut" aria-controls="body"><span class="caret" aria-hidden="true"></span></button>
     <div id="tabs" role="tablist" aria-label="Steps">
-      <button role="tab" class="g" id="tab-choose" aria-controls="build"><b>1</b> Choose</button><button role="tab" class="g" id="tab-wire" aria-controls="wire"><b>2</b> Wire</button><button role="tab" class="g" id="tab-try" aria-controls="trying"><b>3</b> Try</button><button role="tab" class="g" id="tab-put" aria-controls="putting"><b>4</b> Put it on<span class="sr"> your board</span></button>
+      <button role="tab" class="g" id="tab-choose" aria-controls="build"><b>1</b> Choose</button><button role="tab" class="g" id="tab-wire" aria-controls="wire"><b>2</b> Wire</button><button role="tab" class="g" id="tab-try" aria-controls="trying"><b>3</b> Try</button><button role="tab" class="g" id="tab-put" aria-controls="putting"><b>4</b> Flash<span class="sr"> your board</span></button>
       <button role="tab" class="f" id="tab-build" aria-controls="build">Build</button><button role="tab" class="f" id="tab-pin" aria-controls="pin">Pin</button><button role="tab" class="f" id="tab-wiring" aria-controls="wiring">Wiring</button><button role="tab" class="f" id="tab-code" aria-controls="code-tab">Code</button><button role="tab" class="f" id="tab-monitor" aria-controls="monitor" hidden>Monitor</button>
     </div>
     <button id="fold" type="button"><span class="caret" aria-hidden="true"></span></button>
@@ -86,7 +86,7 @@
       </div>
       <div role="tabpanel" id="trying" aria-labelledby="tab-try" hidden><h2>Try it here first</h2><p id="tryhint"></p><div id="trybox" class="tries" hidden></div><div id="settings"></div><div id="willdo"></div></div>
       <div role="tabpanel" id="putting" aria-labelledby="tab-put" hidden>
-        <h2>Put it on your board</h2>
+        <h2>Flash your board</h2>
         <div id="putway"></div>
         <button id="seecode" aria-expanded="false" aria-controls="seen">See the code</button>
         <div id="seen" hidden></div>
@@ -95,9 +95,9 @@
       <div role="tabpanel" id="code-tab" aria-labelledby="tab-code" hidden>
         <div class="chips switch" role="group" aria-label="Kind of code"><button data-code="arduino" aria-pressed="true">Arduino</button><button data-code="esphome" aria-pressed="false">ESPHome</button></div>
         <p class="note" id="libs" hidden></p>
-        <div class="chips"><button id="put" class="main">Put this on my board</button><button id="copy">Copy</button></div>
+        <div class="chips"><button id="put" class="main">Flash my board</button><button id="copy">Copy</button></div>
         <pre tabindex="0" aria-label="Code for this setup"><code id="code"></code></pre>
-        <p class="small" id="nomon" hidden>To see what a board prints, or put this on one, open this page in Chrome or Edge on a computer.</p>
+        <p class="small" id="nomon" hidden>To see what a board prints, or flash one, open this page in Chrome or Edge on a computer.</p>
       </div>
       <div role="tabpanel" id="monitor" aria-labelledby="tab-monitor" hidden>
         <div><h2>Serial monitor</h2><p id="monstate" role="status">Shows what your board prints. Plug it in by USB, then choose Connect.</p></div>
@@ -141,7 +141,7 @@
   <nav id="side" aria-label="Boards"><div id="boards"></div></nav>
 </dialog>
 <dialog id="steps" aria-labelledby="stepstitle">
-  <h2 id="stepstitle">Put this on my board</h2>
+  <h2 id="stepstitle">Flash my board</h2>
   <div id="how"></div>
   <div class="chips"><button id="copy2" class="main">Copy the code</button><button data-close>Close</button></div>
 </dialog>
@@ -152,7 +152,7 @@
   <div class="chips"><button id="pickport">Choose port</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="flasher" aria-labelledby="flashertitle">
-  <h2 id="flashertitle">Put this on my board</h2>
+  <h2 id="flashertitle">Flash my board</h2>
   <div id="flashing" role="status"></div>
   <progress id="flashbar" max="1" value="0" hidden></progress>
   <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="byhand">Use the Arduino IDE instead</button><button data-close>Close</button></div>

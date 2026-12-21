@@ -4,7 +4,7 @@
 
 <h1 align="center">ESP32 board visualiser</h1>
 
-<p align="center">Pick your parts, see the wiring, try it in the browser, then put it on your ESP32.<br>Free, with nothing to install and no account.</p>
+<p align="center">Pick your parts, see the wiring, try it in the browser, then flash your ESP32.<br>Free, with nothing to install and no account.</p>
 
 <p align="center"><strong><a href="https://esp32visualiser.forgeandfigures.co.za">Open the visualiser</a></strong></p>
 
@@ -25,7 +25,7 @@ New to this? The **Guided** view takes you through a project one step at a time.
 
 Flashing, board detection and the serial monitor need Chrome or Edge on a computer. The rest works in any modern browser, phones included.
 
-It's a simulation until you choose “Put this on my board”. The Guided projects that need parts haven't been built on real hardware yet, so if you build one, [tell us how it went](https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser/issues).
+It's a simulation until you choose “Flash my board”. The Guided projects that need parts haven't been built on real hardware yet, so if you build one, [tell us how it went](https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser/issues).
 
 ## Boards
 

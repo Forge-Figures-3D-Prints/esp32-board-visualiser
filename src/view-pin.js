@@ -38,7 +38,7 @@ function ruled({ by, read, above, on, off }) {
   return `${reads.length > 1 ? choice('read', 'Reading', reads.map(x => [x, READINGS[x].name]), read) : ''}
 ${choice('above', `Switch on when the ${r.name.toLowerCase()} goes`, [[1, 'Above'], [0, 'Below']], above ? 1 : 0)}
 <div class="pair">${box('on', 'Switch on at', on)}${box('off', 'Switch off at', off)}</div>
-<p class="small">In between, it stays as it is, so it doesn’t keep clicking on and off. ${read === 'analog-volts' ? `${VOLTS[part] ?? ''}${part === 'pot' ? '' : 'To pick your levels, put this on your board and watch the Monitor tab, where 1650 means 1.65 V. If a wire comes loose it can’t tell, so don’t rely on it for anything that could flood or overheat.'}` : 'If the sensor stops answering, it switches off.'}</p>`;
+<p class="small">In between, it stays as it is, so it doesn’t keep clicking on and off. ${read === 'analog-volts' ? `${VOLTS[part] ?? ''}${part === 'pot' ? '' : 'To pick your levels, flash your board and watch the Monitor tab, where 1650 means 1.65 V. If a wire comes loose it can’t tell, so don’t rely on it for anything that could flood or overheat.'}` : 'If the sensor stops answering, it switches off.'}</p>`;
 }
 // What a motor does, on any of its driver's pins. A button that switches it takes over.
 const motorOf = g => motors(app.s).find(m => m.g === +g) ?? motorAt(app.s, g);

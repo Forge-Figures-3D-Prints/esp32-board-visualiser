@@ -97,7 +97,7 @@ if (navigator.serial) {
   navigator.serial.addEventListener('connect', e => setTimeout(() => autoDetect(e.target), 1000));
   navigator.serial.getPorts().then(ports => ports[0] && autoDetect(ports[0])).catch(() => {});
 }
-// Put this on my board: writes the setup on show to a real board. An example has an
+// Flash my board: writes the setup on show to a real board. An example has an
 // image of its own sketch. Anything else goes on as data, beside firmware that runs it.
 const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
 let flashing = false, manifest = null, chosen = null, flashed = null;
@@ -141,7 +141,7 @@ async function flash() {
     });
     flashed = port;
     $('flashmon').hidden = false;
-    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, put it on the board again.'] : []), ...(ex.setup && shared(ex.setup).length ? ['Now do the same with your other board.'] : []), 'Open the serial monitor to see what it prints.');
+    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, flash the board again.'] : []), ...(ex.setup && shared(ex.setup).length ? ['Now do the same with your other board.'] : []), 'Open the serial monitor to see what it prints.');
   } catch (e) {
     $('flashbar').hidden = true;
     if (e.name === 'WrongChip') {

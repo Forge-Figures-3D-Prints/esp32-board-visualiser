@@ -339,8 +339,8 @@ export function warnings(s) {
   const shares = shared(s).length > 0;
   if (s.espnow && s.wifi) w.push([null, 'The Wi-Fi scan keeps changing channel, so ESP-NOW misses messages while it’s on. Remove one of them.', 'problem']);
   if (s.espnow && !shares) w.push([null, 'ESP-NOW has nothing to share yet. Add a button and something for each press to switch, then link them.', 'problem']);
-  if (shares) w.push([null, `Put the same setup on each board. ${shared(s).length > 1 ? 'What they switch is matched by the order of the GPIO numbers. ' : ''}Any board in range that runs an ESP-NOW setup from this page joins in, and nothing checks who sent a message, so don’t use it for a lock, a heater or anything else that matters.`, 'advice']);
-  if (s.ble && (s.wifi || shares) && c.crowded) w.push([null, `${s.wifi ? 'The Bluetooth and Wi-Fi scans' : 'The Bluetooth scan and ESP-NOW'} together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Put this on my board” sees to that itself.`, 'advice']);
+  if (shares) w.push([null, `Flash the same setup to each board. ${shared(s).length > 1 ? 'What they switch is matched by the order of the GPIO numbers. ' : ''}Any board in range that runs an ESP-NOW setup from this page joins in, and nothing checks who sent a message, so don’t use it for a lock, a heater or anything else that matters.`, 'advice']);
+  if (s.ble && (s.wifi || shares) && c.crowded) w.push([null, `${s.wifi ? 'The Bluetooth and Wi-Fi scans' : 'The Bluetooth scan and ESP-NOW'} together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Flash my board” sees to that itself.`, 'advice']);
   if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`, 'problem']);
   if (I2C) {
     const { SDA, SCL } = I2C, a = inBus(s, SDA), d = inBus(s, SCL);

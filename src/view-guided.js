@@ -103,14 +103,14 @@ $('settings').addEventListener('change', e => {
   drawSettings(true);
 });
 
-// 4. Put it on your board
+// 4. Flash your board
 const scans = s => s.wifi || s.ble;
 onDraw('putway', () => {
   const empty = isEmpty(app.s);
   const twice = shared(app.s).length ? '<p><b>Do this for each board.</b> If the other one is a different kind, choose “Move this setup to another board” under the board’s name first, and wire it as this shows for that board.</p>' : '';
   const html = empty ? FIRST : twice + (navigator.serial
-    ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Put this on my board</button>' + (scans(app.s) ? '<p>When it’s done, choose “Open serial monitor” to see what it finds.</p>' : '')
-    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Put this on my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>');
+    ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Flash my board</button>' + (scans(app.s) ? '<p>When it’s done, choose “Open serial monitor” to see what it finds.</p>' : '')
+    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Flash my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>');
   if ($('putway').dataset.html !== html) $('putway').innerHTML = $('putway').dataset.html = html;
   $('seecode').hidden = empty;
   if (empty) see(false);
@@ -127,7 +127,7 @@ onDraw('peek', () => {
 });
 
 // Back and Next, and where they lead.
-const NEXT = { choose: 'Next: wire it', wire: 'Next: try it', try: 'Next: put it on your board' };
+const NEXT = { choose: 'Next: wire it', wire: 'Next: try it', try: 'Next: flash your board' };
 // Step 2 is passed over when there's nothing to wire.
 const beside = by => { const to = steps[steps.indexOf(currentTab()) + by]; return to === 'wire' && !wires(app.s).length && !isEmpty(app.s) ? steps[steps.indexOf(to) + by] : to; };
 function drawOnward() {

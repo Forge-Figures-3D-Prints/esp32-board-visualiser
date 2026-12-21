@@ -28,9 +28,9 @@ export function put(byHand) {
   const y = toCopy = yaml && !guided();
   if (!byHand && !y && navigator.serial && !isEmpty(app.s)) return openFlasher();
   const b = app.b, steps = [needs(y), 'Copy the code and paste it into a new sketch in the Arduino IDE.', `Plug the board in with a USB data cable. ${howto(b.id)}`, 'Pick its port, then choose Upload.'].filter(Boolean);
-  $('how').innerHTML = isEmpty(app.s) ? '<p>There’s nothing to put on it yet. Add a part or set up a pin first.</p>'
+  $('how').innerHTML = isEmpty(app.s) ? '<p>There’s nothing to flash yet. Add a part or set up a pin first.</p>'
     : y ? `<p>${esphomeHowto(b.id)}</p>`
-      : `<ol>${steps.map(t => `<li>${t}</li>`).join('')}</ol>${navigator.serial ? '' : '<p class="note">In Chrome or Edge on a computer, this page can put it on your board for you.</p>'}`;
+      : `<ol>${steps.map(t => `<li>${t}</li>`).join('')}</ol>${navigator.serial ? '' : '<p class="note">In Chrome or Edge on a computer, this page can flash your board for you.</p>'}`;
   $('copy2').hidden = isEmpty(app.s);
   $('steps').showModal();
 }

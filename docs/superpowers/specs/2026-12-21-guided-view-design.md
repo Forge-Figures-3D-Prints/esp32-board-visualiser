@@ -1,6 +1,6 @@
 # Guided and Full: one tool, two views
 
-Status: waiting for approval.
+Status: approved on 2026-12-21.
 
 “Decided” marks what was agreed in conversation on 2026-12-21. Everything else is a proposal.
 
@@ -124,7 +124,7 @@ Four projects (decided). Each card says what it does and the parts it needs.
 
 This applies in both views, wherever a setup has the OLED display.
 
-- It shows up to four readings, in the order the sensors were set up, each with its name and unit. They're the readings that can already switch an output: temperature, humidity, light, voltage and current.
+- It shows up to four readings, in the order of the pins their sensors are on, each with its name and unit. A setup doesn't record which part was added first. They're the readings that can already switch an output: temperature, humidity, light, voltage and current.
 - If two sensors measure the same thing, the name says which is which.
 - A sensor that doesn't answer shows dashes, never an old value.
 - With more than four, it shows the first four and the page says so.

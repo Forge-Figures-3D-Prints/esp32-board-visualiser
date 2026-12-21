@@ -30,6 +30,8 @@ test('one diagram has every part, with each wire going from its own board pin to
     const svg = allSvg(b, parts), L = layout(b, parts), all = [...L.left.placed, ...L.right.placed];
     assert.doesNotMatch(svg, /undefined|NaN|Infinity|tabindex|data-tap/, say);
     assert.equal(all.length, parts.length, say);
+    // Chip side up, the motor driver's signal pins are on its right, facing the board.
+    assert.ok(!L.right.placed.some(x => x.p.also), say);
     for (const p of parts) {
       assert.ok(svg.includes(`>${p.name}</text>`), `${say}: ${p.name}`);
       const { pins, side } = all.find(x => x.p === p), wide = L[side].box + 10, end = side === 'right' ? b.draw.w + wide : -wide;

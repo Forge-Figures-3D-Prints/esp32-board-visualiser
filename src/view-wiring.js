@@ -27,22 +27,16 @@ function drawWhole() {
     $('wholetitle').textContent = `All parts wired to the ${app.b.name}`;
     $('wholehint').innerHTML = 'Wires join where there’s a dot, so those parts share one pin on the board. A breadboard is an easy way to join them. Lines that cross without a dot don’t touch. Go by the names printed on your parts, since the order of their pins can differ.<span class="swipe"> Swipe to see it all.</span>';
     $('wholeview').innerHTML = allSvg(app.b, wires(app.s), app.ticks);
-    $('wholeflip').hidden = true;
     return;
   }
   const p = wires(app.s).find(x => place(x) === whole);
   if (!p) return $('whole').close();
   $('wholetitle').textContent = `${p.name} and ${app.b.name}`;
-  $('wholehint').innerHTML = p.also ? `SparkFun’s module with the ${chip ? 'chip' : 'printed names'} facing you. <b>Match the names printed on yours, not the position.</b><span class="swipe"> Swipe sideways to see it all.</span>` : 'Go by the names printed on your part, since the order of its pins can differ from the drawing.';
-  $('wholeview').innerHTML = fullSvg(app.b, p, app.ticks, chip);
-  $('wholeflip').hidden = !p.also;
-  $('wholeflip').textContent = `Show the ${chip ? 'label' : 'chip'} side`;
+  $('wholehint').innerHTML = p.also ? `SparkFun’s module, chip side up. Its names are printed underneath. <b>Match the names on yours, not the position.</b><span class="swipe"> Swipe sideways to see it all.</span>` : 'Go by the names printed on your part, since the order of its pins can differ from the drawing.';
+  $('wholeview').innerHTML = fullSvg(app.b, p, app.ticks);
 }
-$('wholeflip').addEventListener('click', () => { chip = !chip; draw(); drawWhole(); });
 // The button is drawn again when anything changes, so the browser can't always give it the focus back.
 $('whole').addEventListener('close', () => $('wiring').querySelector(`[data-full="${whole}"]`)?.focus({ preventScroll: true }));
-// Which side of a module is drawn: the one with the names on it, or the chip.
-let chip = false;
 const place = p => `${p.k}@${p.g}`;
 
 onDraw('wiring', () => {
@@ -54,7 +48,7 @@ ${parts.length ? `<div><h2>Wiring</h2><p><b>Unplug the board before you connect 
 ${parts.map((p, i) => { const all = [...p.pins, ...p.also ?? []], done = all.filter(w => ticks.has(tickKey(p, w))).length; return `<fieldset class="part"><legend><b>${p.name}</b> <span>${done === all.length ? 'All connected' : `${done} of ${all.length}`}</span></legend>
 <button class="whole" data-full="${place(p)}" aria-haspopup="dialog">Full diagram<span class="sr"> of the ${p.name}</span></button>
 <details data-drawing="${place(p)}"${drawn.get(place(p)) ?? i === 0 ? ' open' : ''}><summary>${p.also ? 'From the board' : 'Drawing'}</summary>${diagramSvg(app.b, p, ticks)}</details>
-${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks, chip)}<p class="small">This is SparkFun’s module with the ${chip ? 'chip' : 'printed names'} facing you. Others differ: Pololu’s has VM and GND in different places. <b>Match the names printed on yours, not the position.</b></p><button id="flip">Show the ${chip ? 'label' : 'chip'} side</button></details>` : ''}
+${p.also ? `<details data-drawing="${place(p)}-module"${drawn.get(`${place(p)}-module`) ?? true ? ' open' : ''}><summary>Every pin on the module</summary>${moduleSvg(app.b, p, ticks)}<p class="small">This is SparkFun’s module, chip side up. Its names are printed underneath. Others differ: Pololu’s has VM and GND in different places. <b>Match the names on yours, not the position.</b></p></details>` : ''}
 ${all.map(w => { const k = tickKey(p, w); return `<label class="wire"><input type="checkbox" data-tick="${k}"${ticks.has(k) ? ' checked' : ''}><b>${pins[w.id] ? name(w.id) : w.id}</b><span>to ${w.to}</span></label>`; }).join('')}
 ${p.notes.map(t => `<p class="small">${t}</p>`).join('')}</fieldset>`; }).join('')}
 <div class="chips"><button id="showpins">Show these pins on the board</button><button id="print2">Print pinout card</button></div>` : '<div><h2>Wiring</h2><p>Add a part on the Build tab to see how to wire it.</p></div>'}
@@ -71,7 +65,6 @@ $('wiring').addEventListener('change', e => {
 // toggle doesn't bubble, so it's caught on the way down.
 $('wiring').addEventListener('toggle', e => { if (e.target.dataset.drawing) drawn.set(e.target.dataset.drawing, e.target.open); }, true);
 $('wiring').addEventListener('click', e => {
-  if (e.target.id === 'flip') { chip = !chip; draw(); $('flip').focus({ preventScroll: true }); return; }
   const full = e.target.closest('[data-full]');
   if (full) { whole = full.dataset.full; drawWhole(); $('whole').showModal(); $('wholeview').scrollTo(0, 0); return; }
   if (e.target.id !== 'showpins') return;

@@ -15,14 +15,16 @@ const tall = p => Math.max(3, p.pins.length) + 2;  // in rows, with room for the
 const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
 
 // Which side each part goes on: where most of its pins are, unless that makes one column far longer.
+// The motor driver is always on the left: chip side up, its signal pins are on its right edge
+// and the motor's on its left.
 function columns(b, parts) {
   const at = { left: [], right: [] }, on = (p, side) => p.pins.filter(w => sideOf(w.slot) === side).length;
-  for (const p of parts) at[on(p, 'right') * 2 >= p.pins.length ? 'right' : 'left'].push(p);
+  for (const p of parts) at[!p.also && on(p, 'right') * 2 >= p.pins.length ? 'right' : 'left'].push(p);
   const rows = side => sum(at[side], tall), room = Math.ceil(height(b) / GAP) + 2;
   for (;;) {
     const from = rows('left') > rows('right') ? 'left' : 'right', to = from === 'left' ? 'right' : 'left';
-    const p = [...at[from]].sort((x, y) => on(x, from) - on(y, from))[0];
-    if (rows(from) <= room || rows(to) + tall(p) >= rows(from)) return at;
+    const p = at[from].filter(x => !x.also).sort((x, y) => on(x, from) - on(y, from))[0];
+    if (!p || rows(from) <= room || rows(to) + tall(p) >= rows(from)) return at;
     at[from] = at[from].filter(x => x !== p);
     at[to].push(p);
   }
@@ -115,7 +117,7 @@ export function allSvg(b, parts, ticks = new Set()) {
     // A motor and its own supply, on the module's other edge.
     if (p.also) {
       const ys = [0, 1, 3, 4].map(i => pins[i].y), far = u + BOX, kinds = ['vm', 'gnd', 'mot', 'mot'];
-      more += `<g class="lines">${p.also.map((x, i) => `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="M${X(side, far - 10)} ${ys[i]}H${X(side, far + 34)}"/></g>`).join('')}</g>${rect(side, far + 30, ys[0] - 14, 106, 54, 'class="thing" rx="5"')}${text(side, far + 83, ys[0] + 8, 'Motor supply', 'net', 'middle')}${text(side, far + 83, ys[0] + 25, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 24, ys[0] - 5, '+', 'net', 'end')}${text(side, far + 24, ys[1] - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 60)}" cy="${(ys[2] + ys[3]) / 2}" r="29"/>${text(side, far + 60, (ys[2] + ys[3]) / 2 + 5, 'Motor', 'net', 'middle')}${p.also.map((x, i) => hole(kinds[i], far - 10, ys[i], x.to, 'end')).join('')}`;
+      more += `${rect(side, u + 66, mid - 38, 28, 76, 'rx="2" fill="#17181a"')}<g class="lines">${p.also.map((x, i) => `<g class="${kinds[i]}${done(p, x) ? ' done' : ''}"><path d="M${X(side, far - 10)} ${ys[i]}H${X(side, far + 34)}"/></g>`).join('')}</g>${rect(side, far + 30, ys[0] - 14, 106, 54, 'class="thing" rx="5"')}${text(side, far + 83, ys[0] + 8, 'Motor supply', 'net', 'middle')}${text(side, far + 83, ys[0] + 25, '4.5–13.5 V', 'net', 'middle')}${text(side, far + 24, ys[0] - 5, '+', 'net', 'end')}${text(side, far + 24, ys[1] - 5, '−', 'net', 'end')}<circle class="thing" cx="${X(side, far + 60)}" cy="${(ys[2] + ys[3]) / 2}" r="29"/>${text(side, far + 60, (ys[2] + ys[3]) / 2 + 5, 'Motor', 'net', 'middle')}${p.also.map((x, i) => hole(kinds[i], far - 10, ys[i], x.to, 'end')).join('')}`;
     }
     return `${rect(side, u, top, BOX, h, pcb ? `rx="5" fill="${pcb}"` : 'class="bare" rx="5"')}${p.also ? '' : `<g transform="translate(${artX} ${mid - 32})">${art}</g>`}${text(side, u + BOX / 2, top - 7, p.name, 'name', 'middle')}${more}${pins.map(x => hole(kind.get(x.slot), u + 10, x.y, x.to, 'start')).join('')}`;
   })).join('');

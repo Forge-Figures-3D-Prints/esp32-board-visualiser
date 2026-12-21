@@ -46,18 +46,16 @@ test('the motor driver’s drawing has every pin in its real place, with the boa
     const pads = t => [...t.matchAll(/class="pad" cx="(\d+)" cy="\d+" r="6"\/><text[^>]*>([^<]+)</g)], edge = (pins, x) => pins.filter(m => m[1] === x).map(m => m[2]);
     // From the pads in SparkFun's board file, Motor_Driver-Dual_TB6612FNG v11.
     const power = ['VM', 'VCC', 'GND', 'A01', 'A02', 'B02', 'B01', 'GND'], signals = ['PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB', 'GND'];
-    // Label side: signals on the left. Chip side: the other way round.
-    assert.deepEqual([edge(pads(svg), '114'), edge(pads(svg), '264')], [signals, power]);
-    const flip = pads(moduleSvg(b, part, new Set(), true));
-    assert.deepEqual([edge(flip, '176'), edge(flip, '326')], [power, signals]);
+    // Chip side up: power and the motor on the left, signals on the right.
+    assert.deepEqual([edge(pads(svg), '176'), edge(pads(svg), '326')], [power, signals]);
     assert.equal(svg.match(/class="tag"/g).length, part.pins.length, b.id);
     for (const p of part.pins) assert.ok(svg.includes(`>${b.pins[p.id].power ? p.id : b.pins[p.id].label ?? `IO${p.id}`}</text>`), `${b.id} ${p.to}`);
   }
 });
 
 test('the full diagram joins every pin to the right place, and no two wires look like one', () => {
-  for (const b of Object.values(BOARDS)) for (const chip of [false, true]) {
-    const part = wires(addPart(blank(b.id), 'tb6612').s)[0], svg = fullSvg(b, part, new Set(), chip), say = `${b.id} ${chip ? 'chip' : 'label'}`;
+  for (const b of Object.values(BOARDS)) {
+    const part = wires(addPart(blank(b.id), 'tb6612').s)[0], svg = fullSvg(b, part), say = b.id;
     assert.doesNotMatch(svg, /undefined|NaN|tabindex|data-tap/, say);
     const [dx, dy] = svg.match(/<g transform="translate\(([-\d.]+) ([-\d.]+)\)">/).slice(1).map(Number);
     const pads = [...svg.matchAll(/class="pad" cx="(\d+)" cy="(\d+)" r="6"\/><text[^>]*>([^<]+)</g)].map(m => ({ x: +m[1] + dx, y: +m[2] + dy, to: m[3] }));

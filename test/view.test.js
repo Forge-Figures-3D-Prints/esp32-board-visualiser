@@ -11,8 +11,11 @@ function opens(saved = {}, hash = '', broken = false) {
   const page = vm.createContext({ localStorage, location: { hash }, document: { documentElement: { dataset } } });
   vm.runInContext(code, page);
   assert.equal(vm.runInContext('whichView()', page), dataset.view);
+  fresh = vm.runInContext('isNew()', page);
   return dataset.view;
 }
+let fresh;
+const isNew = (...how) => { opens(...how); return fresh; };
 const setup = JSON.stringify({ cfg: { 8: { mode: 'output', value: 1 } }, wifi: false, ble: false });
 const empty = JSON.stringify({ cfg: { 8: { mode: 'off' } }, wifi: false, ble: false });
 
@@ -40,4 +43,14 @@ test('damaged or blocked storage doesn’t stop the page', () => {
   assert.equal(opens({ 'c3-supermini-v1': '{oops', 'ff-visualiser-esp32-cam': setup }), 'full');
   assert.equal(opens({}, '', true), 'guided');
   assert.equal(opens({}, '#pins=8.output.1', true), 'full');
+});
+
+test('the welcome window is only for someone new, once', () => {
+  assert.equal(isNew(), true);
+  assert.equal(isNew({ theme: 'dark', 'c3-supermini-v1': empty }), true);
+  assert.equal(isNew({ welcomed: 'yes' }), false);
+  assert.equal(isNew({ view: 'guided' }), false);
+  assert.equal(isNew({ 'ff-visualiser-xiao-esp32c3': setup }), false);
+  assert.equal(isNew({}, '#pins=8.output.1'), false);
+  assert.equal(isNew({}, '', true), false);
 });

@@ -18,6 +18,7 @@ import './view-wiring.js';
 import './view-code.js';
 import './view-battery.js';
 import './view-guided.js';
+import { welcome } from './welcome.js';
 
 // Boards used to live at #id. Old links still open the right board, at its new address.
 const legacy = location.hash.slice(1);
@@ -142,6 +143,7 @@ addEventListener('hashchange', () => {
   scrollTo(0, 0);
 });
 open(current());
+welcome();
 
 // Light and dark. src/theme.js applies a saved choice before the page draws; with none,
 // the page follows the computer's setting and keeps following it if that changes.

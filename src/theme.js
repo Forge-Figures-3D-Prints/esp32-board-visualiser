@@ -26,3 +26,11 @@ function whichView() {
   return 'guided';
 }
 document.documentElement.dataset.view = whichView();
+
+// Someone who hasn't seen the welcome window, chosen a view or set anything up, and didn't come
+// from a link to a setup. With storage blocked nobody is new, or it would show on every visit.
+// eslint-disable-next-line no-unused-vars -- called by src/welcome.js
+function isNew() {
+  if (/^#pins=/.test(location.hash)) return false;
+  try { return !localStorage.getItem('welcomed') && !localStorage.getItem('view') && whichView() === 'guided'; } catch { return false; }
+}

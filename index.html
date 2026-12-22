@@ -32,7 +32,7 @@
   <section id="bench" aria-label="Board">
     <div id="intro">
       <h1 id="title">ESP32 board visualiser</h1>
-      <p>Tap a pin to see what it does, or add a part and this works out the wiring. <button class="quiet" id="more">About this board</button></p>
+      <p>Tap a pin to see what it does, or add a part and this works out the wiring. <button class="quiet" id="more">About this board</button> <button class="quiet" id="what" aria-haspopup="dialog">What can I do here?</button></p>
     </div>
     <div id="lights">
       <div class="menu"><button id="highlight" data-menu="groups" aria-expanded="false" aria-controls="groups">Highlight pins<span class="caret" aria-hidden="true"></span></button>
@@ -135,6 +135,17 @@
   <nav aria-labelledby="footstudio"><h2 id="footstudio">The studio</h2><ul><li><a href="https://forgeandfigures.co.za/smart-home-electronics">What we do</a></li><li><a href="https://forgeandfigures.co.za">Forge &amp; Figures</a></li><li><a href="https://forgeandfigures.co.za/blog">Blog</a></li></ul></nav>
 </footer>
 <div id="toast" role="status" hidden><p></p><button data-undo hidden>Undo</button></div>
+<dialog id="welcome" aria-labelledby="welcometitle">
+  <div class="row"><h2 id="welcometitle" tabindex="-1" autofocus>Make something with an ESP32</h2><button data-close>Close</button></div>
+  <p>This free tool takes you from an idea to code on your board. You don’t have to write any of it, and you can start without a board.</p>
+  <ul>
+    <li><h3>Choose what to make</h3><p>A room monitor, an automatic fan, a light you switch from your phone and more. Or pick your own parts.</p></li>
+    <li><h3>See how to wire it</h3><p>It picks the right pins for your board, then shows you one wire at a time.</p></li>
+    <li><h3>Try it on screen</h3><p>Press the buttons and change the readings to see what happens, before you connect anything.</p></li>
+    <li><h3>Flash your board</h3><p>Straight from this page, in Chrome or Edge on a computer. Or take the code for Arduino or ESPHome.</p></li>
+  </ul>
+  <div class="chips"><button id="towards" class="main">Choose a project</button><button id="topins">Just explore the pins</button></div>
+</dialog>
 <dialog id="picker" aria-labelledby="pickertitle">
   <div class="row"><h2 id="pickertitle">Choose a board</h2><button data-close>Close</button></div>
   <div class="chips"><button id="move">Move this setup to another board</button><button id="detect2" data-detect>Detect my board</button></div>

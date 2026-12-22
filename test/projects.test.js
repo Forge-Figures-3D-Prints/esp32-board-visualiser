@@ -20,7 +20,7 @@ test('every project fits every board, except a display with no I2C and Matter on
 
 test('each has exactly the parts its card names, all of them with wires, and can be written to a board', () => each((s, at, why, id, k) => {
   if (why) return assert.match(why, PROJECTS[k].matter ? /can’t pair/ : /I2C/);
-  assert.deepEqual(wires(s).map(w => w.k).sort(), [...PROJECTS[k].parts].sort(), at);
+  assert.deepEqual(wires(s).map(w => w.k).sort(), [...card(id, k).parts].sort(), at);
   assert.ok(encode(s).length > 0, at);
 }));
 

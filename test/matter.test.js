@@ -122,3 +122,18 @@ test('flashing Matter wipes what the board remembered, and leaves room for the s
   // Its saved settings, with the home it joined, are at 0x9000 for 0x5000 bytes. The image writes over them as blank.
   for (const [k, { file }] of all) assert.ok(readFileSync(new URL(file, dir)).subarray(0x9000, 0xe000).every(x => x === 0xff), k);
 });
+
+test('the Matter light is the board’s own LED, and works from the app with no button wired', () => {
+  for (const id of can) {
+    const { s } = project(id, 'matterlight'), [own] = BOARDS[id].leds, [{ g }] = matterThings(s);
+    if (own) assert.equal(+g, own.gpio, id);
+    else assert.equal(s.cfg[g].part, 'led', id);
+    const b = list(s).find(([, c]) => c.part === 'button')[0], lit = x => !!x.on?.[g];
+    assert.notEqual(+b, +g, id);
+    assert.ok(!lit(s), id);
+    const on = hear(s, g);
+    assert.ok(lit(on), id);
+    assert.notEqual(level(on, String(g)).text, level(s, String(g)).text, id);
+    assert.ok(!lit(hear(on, g)), id);
+  }
+});

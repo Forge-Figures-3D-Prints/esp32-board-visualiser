@@ -21,9 +21,15 @@ export const PROJECTS = {
   espnow: { name: 'ESP-NOW light switch', does: 'A press on either of two boards switches the light on both. They talk straight to each other, with no router.', parts: ['button', 'led'], needs: 'two ESP32 boards, and for each a push button, an LED and a 220 to 330 Ω resistor',
     note: 'Any other board nearby running this switches too, so don’t use it for anything that matters.',
     set: (s, at) => ({ ...link(s, +at.led, +at.button, { toggle: true }), espnow: true }) },
-  matterlight: { name: 'Matter light', does: 'A light you can switch from a smart home app or with a button.', parts: ['button', 'led'], needs: 'a push button, an LED, a 220 to 330 Ω resistor, and a smart home app that works with Matter', matter: true,
-    note: 'For trying Matter out at home. Apps will say it’s uncertified.',
-    set: (s, at) => ({ ...link(s, +at.led, +at.button, { toggle: true }), matter: true }) },
+  matterlight: { name: 'Matter light', does: 'Switches the board’s own LED from a smart home app, or with a button.', parts: ['button'], needs: 'a smart home app that works with Matter, and a push button if you want one', matter: true,
+    note: 'Without the button, the app still switches the LED. For trying Matter out at home. Apps will say it’s uncertified.',
+    // The XIAO ESP32C3 has no LED of its own to switch, so there it's one to wire up.
+    on: b => b.leds.length ? {} : { does: 'Switches an LED from a smart home app, or with a button.', parts: ['button', 'led'], needs: 'an LED, a 220 to 330 Ω resistor, a smart home app that works with Matter, and a push button if you want one' },
+    set: (s, at) => {
+      const [own] = BOARDS[s.board].leds, led = own ? own.gpio : +at.led;
+      const x = own ? { ...s, cfg: { ...s.cfg, [led]: own.rgb ? { mode: 'rgb', color: 'white' } : { mode: 'output', value: 1 - own.on } } } : s;
+      return { ...link(x, led, +at.button, { toggle: true }), matter: true };
+    } },
   matterplug: { name: 'Matter plug', does: 'Switches something small from a smart home app or with a button.', parts: ['button', 'relay'], needs: 'a push button, a relay module, something that runs on 24 V or less with its own supply, and a smart home app that works with Matter', matter: true,
     note: 'Only for low-voltage things. Never connect it to mains.',
     set: (s, at) => ({ ...link(s, +at.relay, +at.button, { toggle: true }), matter: true }) },
@@ -37,7 +43,7 @@ export const card = (board, k) => ({ ...PROJECTS[k], ...PROJECTS[k].on?.(BOARDS[
 
 // The setup for a project on a board: { s }, or { why } if that board can't do it.
 export function project(board, k) {
-  const p = PROJECTS[k], at = {};
+  const p = card(board, k), at = {};
   if (p.matter && !BOARDS[board].c.matter) return { why: `This board can’t do this one. Its ${BOARDS[board].chip} can’t pair with a smart home app from here. Boards with an S3, C3 or C6 can.` };
   if (p.parts.some(x => PARTS[x].i2c) && !BOARDS[board].bus.I2C) return { why: 'This board can’t do this one. It has no I2C pins set aside, and the display needs them.' };
   let s = blank(board);

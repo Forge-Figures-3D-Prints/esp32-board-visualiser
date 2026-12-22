@@ -189,7 +189,9 @@ footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-botto
 [data-view=full] .g,[data-view=guided] .f,[data-view=guided] :is(#fold,#put,#nomon,#try){display:none!important}
 #lights[hidden],#key[hidden],#peek[hidden],#onward[hidden],#wiresteps[hidden],#settings[hidden]{display:none}
 #views{flex:none;flex-wrap:nowrap}
-[data-view=guided] #panel{grid-template-rows:auto minmax(0,1fr) auto}[data-view=guided] #tabs{grid-column:1/-1;padding-inline:8px}#tabs .g b{font-weight:600}
+[data-view=guided] #panel{grid-template-rows:auto minmax(0,1fr) auto}[data-view=guided] #tabs{grid-column:1/-1;padding-inline:8px}
+/* The arrows between the steps. */
+#tabs .g+.g::before{content:"";position:absolute;left:-5px;top:calc(50% - 4px);width:8px;height:8px;border:solid var(--ink);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);opacity:.5}
 #onward{grid-column:1/-1;display:flex;gap:12px;border-top:1px solid var(--line);padding:12px 24px}#next{margin-left:auto}
 #projects,#cards,#wiresteps,#wirefirst,#settings,#putway,#seen,#prints,#tryhint{display:grid;gap:14px;justify-items:start;grid-template-columns:minmax(0,1fr)}#seen[hidden],#prints[hidden]{display:none}#seen>*,#prints>*,#cards,#cards article,#wireview{width:100%}
 #cards{gap:0}#cards article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}#cards article:last-child{border-bottom:1px solid var(--line)}#cards article>*{grid-column:1}#body #cards h3{margin:0}#cards button{grid-area:1/2/span 3;align-self:center}#cards .why{font-weight:600}#cards article:has(.why) :is(h3,p:not(.why)){opacity:.65}

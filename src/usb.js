@@ -111,7 +111,7 @@ export function openFlasher() {
   $('flashbar').hidden = true;
   $('flashmon').hidden = true;
   tell(`This writes ${ex ? `the <b>${ex.name}</b> example` : 'your setup'} for the <b>${b.name}</b> to a board plugged in by USB. It needs an ${b.chip}.`,
-    ...(fix.length ? [`<b>Fix ${fix.length === 1 ? 'this' : 'these'} first, ${guided() ? 'in step 2' : 'on the Wiring tab'}:</b> ${fix.map(f => f[1]).join(' ')}`] : []),
+    ...(fix.length ? [`<b>Fix ${fix.length === 1 ? 'this' : 'these'} first, ${guided() ? 'in the Wire step' : 'on the Wiring tab'}:</b> ${fix.map(f => f[1]).join(' ')}`] : []),
     ...(ex ? [] : ['It goes on with ready-built firmware that does the same as the sketch on this page, so there’s nothing to install. To change the code itself, use the Arduino IDE.']),
     `Whatever is on the board now is replaced, including any settings it saved. The pins ${ex ? 'in this example' : 'you’ve set up'} switch on as soon as it starts, so disconnect anything wired to them that could be harmed.`,
     'Plug the board in with a USB data cable, then choose its port.');

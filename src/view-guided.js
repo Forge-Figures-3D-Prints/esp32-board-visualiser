@@ -15,13 +15,13 @@ import { rule } from './view-pin.js';
 import { drawTry } from './view-try.js';
 import { tick, wireList, wireText } from './view-wiring.js';
 
-const FIRST = '<p>Choose something to make first, and it shows up here.</p><button data-step="choose" class="main">Go to step 1</button>';
+const FIRST = '<p>Choose something to make first, and it shows up here.</p><button data-step="choose" class="main">Choose a project</button>';
 
 // Making something here counts as choosing Guided. Otherwise having a setup would open Full next time.
 onSave(() => { if (guided()) try { if (!localStorage.getItem('view')) localStorage.setItem('view', 'guided'); } catch { /* storage is optional */ } });
 
 // 1. Choose
-let wire = null;  // the wire on show in step 2
+let wire = null;  // the wire on show in the Wire step
 onOpen(() => {
   wire = null;
   $('cards').innerHTML = Object.keys(PROJECTS).map(k => {
@@ -128,7 +128,7 @@ onDraw('peek', () => {
 
 // Back and Next, and where they lead.
 const NEXT = { choose: 'Next: wire it', wire: 'Next: try it', try: 'Next: flash your board' };
-// Step 2 is passed over when there's nothing to wire.
+// Wire is passed over when there's nothing to wire.
 const beside = by => { const to = steps[steps.indexOf(currentTab()) + by]; return to === 'wire' && !wires(app.s).length && !isEmpty(app.s) ? steps[steps.indexOf(to) + by] : to; };
 function drawOnward() {
   const at = currentTab(), i = steps.indexOf(at), last = i === steps.length - 1;

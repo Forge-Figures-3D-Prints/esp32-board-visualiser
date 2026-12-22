@@ -11,7 +11,8 @@ export const QR = 'MT:Y.K90GSY00KA0648G00';
 export const pairing = `<div class="pair"><img src="/assets/matter-qr.svg" alt="Matter pairing code, to scan with your app" width="148" height="148"><p><b>Add it to your app.</b> Choose to add a device or accessory, then scan this or type <b>${CODE}</b>. Keep your phone near the board, on the 2.4 GHz Wi-Fi it should join.</p></div>
 <ul class="plain">
 <li><b>Apple Home</b> says it’s uncertified. Choose “Add Anyway”.</li>
-<li><b>Google Home</b> can add it from its app, with nothing to set up first. We’ve tried this one. If yours refuses it, follow <a href="https://developers.home.google.com/matter/integration/pair" target="_blank" rel="noopener">Google’s steps for test devices</a>.</li>
+<li><b>Google Home</b> can add it from its app, with nothing to set up first. When it says “Uncertified device”, choose “Set up anyway”. We’ve tried this one. If yours refuses it, follow <a href="https://developers.home.google.com/matter/integration/pair" target="_blank" rel="noopener">Google’s steps for test devices</a>.
+<details><summary>Watch it pair with Google Home</summary><video src="/assets/matter-google-home.mp4" poster="/assets/matter-google-home.webp" width="240" height="508" controls muted playsinline preload="none" aria-label="Screen recording of an Android phone pairing a board"></video><p class="small">A real board, flashed from this page, on an Android phone (31 seconds, no sound). It scans the code, chooses “Set up anyway”, then switches the board on and off from the app. The waiting and the private parts are cut out.</p></details></li>
 <li><b>Home Assistant</b> adds it from its phone app. If it’s refused, turn on “Enable test-net DCL usage” in the Matter Server’s settings.</li>
 <li><b>Alexa</b> may refuse it. Amazon doesn’t say how it treats test devices.</li>
 </ul>

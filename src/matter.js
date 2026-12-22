@@ -6,12 +6,13 @@ export const CODE = '3497-011-2332';
 export const QR = 'MT:Y.K90GSY00KA0648G00';
 
 // Where each app stands with a test device, from Google's, Amazon's and Home Assistant's own
-// pages (see docs/superpowers/specs/2026-12-22-matter-design.md). Nobody has paired one of these yet.
+// pages (see docs/superpowers/specs/2026-12-22-matter-design.md). Google Home is the one we've paired a real
+// board with (2026-12-22), and it didn't need the Developer Console project that Google's page asks for.
 export const pairing = `<div class="pair"><img src="/assets/matter-qr.svg" alt="Matter pairing code, to scan with your app" width="148" height="148"><p><b>Add it to your app.</b> Choose to add a device or accessory, then scan this or type <b>${CODE}</b>. Keep your phone near the board, on the 2.4 GHz Wi-Fi it should join.</p></div>
 <ul class="plain">
 <li><b>Apple Home</b> says it’s uncertified. Choose “Add Anyway”.</li>
-<li><b>Google Home</b> needs a step first: make a project in the <a href="https://console.home.google.com/" target="_blank" rel="noopener">Google Home Developer Console</a> with your own Google account, with a Matter integration for vendor ID 0xFFF1 and product ID 0x8000.</li>
-<li><b>Home Assistant</b> adds it from its phone app. If it’s refused, turn on “Enable test-net DCL usage” in the Matter Server’s settings. On an Android phone, do Google’s step too.</li>
+<li><b>Google Home</b> can add it from its app, with nothing to set up first. We’ve tried this one. If yours refuses it, follow <a href="https://developers.home.google.com/matter/integration/pair" target="_blank" rel="noopener">Google’s steps for test devices</a>.</li>
+<li><b>Home Assistant</b> adds it from its phone app. If it’s refused, turn on “Enable test-net DCL usage” in the Matter Server’s settings.</li>
 <li><b>Alexa</b> may refuse it. Amazon doesn’t say how it treats test devices.</li>
 </ul>
-<p class="small">Every board flashed from here has the same code, so pair one at a time. It can only be paired for a few minutes after it starts: press reset to try again. Removing it in the app, or flashing it again, makes it forget your home. We haven’t paired a real board with these yet, so tell us if a step is different.</p>`;
+<p class="small">Every board flashed from here has the same code, so pair one at a time. It can only be paired for a few minutes after it starts: press reset to try again. Removing it in the app, or flashing it again, makes it forget your home. We’ve only paired a real board with Google Home so far, so tell us if a step is different in another app.</p>`;

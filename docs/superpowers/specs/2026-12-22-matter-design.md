@@ -49,10 +49,10 @@ The C6 was the risk. A trial of the shared firmware there, with every device typ
 | App | What it needs | Source |
 |---|---|---|
 | Apple Home | “Add Anyway” at the uncertified warning | Home Assistant's Matter page |
-| Google Home | A project in the Google Home Developer Console with vendor 0xFFF1 and product 0x8000, by the same person | Google's pairing page |
+| Google Home | A project in the Google Home Developer Console with vendor 0xFFF1 and product 0x8000, by the same person | Google's pairing page. **Not needed in practice:** the Google Home app added a test board without it (2026-12-22) |
 | Home Assistant | Its phone app, and perhaps “Enable test-net DCL usage” in the Matter Server's settings. On Android, Google's step too | Home Assistant's Matter page; a third-party firmware's guide |
 | Alexa | Unknown. Amazon's pages don't say how it treats test devices | Amazon's Matter page |
 
 ## Checks
 
-`npm run compare` runs the sketch and the firmware against a pretend Matter with an app that switches things. That proves they match, not that either works. **Pairing has not been tried on a real board**, and nothing may say it has.
+`npm run compare` runs the sketch and the firmware against a pretend Matter with an app that switches things. That proves they match, not that either works. A real board has been paired with Google Home (2026-12-22). **No other app has been tried**, and nothing may say it has.

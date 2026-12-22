@@ -31,7 +31,7 @@ export function addPart(s, k) {
     return { s: { ...s, cfg }, at: String(SDA) };
   }
   // On an empty board a D4184 goes where its example has it, so it can be flashed from the page.
-  const empty = !s.wifi && !s.ble && !s.espnow && !Object.keys(cfg).some(used);
+  const empty = !s.wifi && !s.ble && !s.espnow && !s.matter && !Object.keys(cfg).some(used);
   const at = k === 'd4184' && empty ? String(b.demo[1]) : pickPin(b, p.cfg, new Set(Object.keys(cfg).filter(used)));
   if (at === null) return { why: 'There’s no suitable pin left' };
   cfg[at] = { ...p.cfg, part: k };
@@ -98,7 +98,9 @@ export function moveSetup(s, to) {
   for (const x of changes) if (x.to && cfg[x.to].part === 'tb6612') for (const k of ['in1', 'in2']) cfg[x.to][k] = +(changes.find(y => y.from === String(s.cfg[x.from][k]))?.to ?? NaN);
   const ble = s.ble && !!b.c.ble;
   if (s.ble && !ble) changes.push({ from: 'Bluetooth', to: null, note: `The ${b.chip} has no Bluetooth.` });
+  const matter = !!s.matter && !!b.c.matter;
+  if (s.matter && !matter) changes.push({ from: 'Matter', to: null, note: `The ${b.chip} can’t pair with a smart home app from here.` });
   // Parts on a bus that isn't there have nowhere to go; partsOf names them.
   const lost = changes.filter(x => !x.to && s.cfg[x.from]).flatMap(x => motorAt(s, x.from) ? ['tb6612'] : partsOf(s.cfg[x.from])).map(k => PARTS[k].name);
-  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble, espnow: !!s.espnow }), changes, lost: [...new Set(lost)] };
+  return { s: tidy({ board: to, cfg, boot: false, run: 'normal', wifi: !!s.wifi, ble, espnow: !!s.espnow, matter }), changes, lost: [...new Set(lost)] };
 }

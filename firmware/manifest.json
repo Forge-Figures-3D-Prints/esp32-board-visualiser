@@ -858,6 +858,11 @@
    "chip": "ESP32-S3",
    "size": 1327888
   },
+  "ESP32-S3/uart/matter": {
+   "file": "532802adf48eab15.bin",
+   "chip": "ESP32-S3",
+   "size": 1985088
+  },
   "ESP32-S3/usb/basic": {
    "file": "1e5f301315feb4ac.bin",
    "chip": "ESP32-S3",
@@ -867,6 +872,11 @@
    "file": "b406fbb1aac4c097.bin",
    "chip": "ESP32-S3",
    "size": 1333040
+  },
+  "ESP32-S3/usb/matter": {
+   "file": "9d55a2963e4aaabd.bin",
+   "chip": "ESP32-S3",
+   "size": 1990288
   },
   "ESP32-C3/usb/basic": {
    "file": "ee473d094e7e58a5.bin",
@@ -878,6 +888,11 @@
    "chip": "ESP32-C3",
    "size": 1447760
   },
+  "ESP32-C3/usb/matter": {
+   "file": "b52172950080ce37.bin",
+   "chip": "ESP32-C3",
+   "size": 2199968
+  },
   "ESP32-C3/uart/basic": {
    "file": "3289145e0c2fb2f3.bin",
    "chip": "ESP32-C3",
@@ -887,6 +902,11 @@
    "file": "558c09a661d0dbce.bin",
    "chip": "ESP32-C3",
    "size": 1441792
+  },
+  "ESP32-C3/uart/matter": {
+   "file": "455ac9c76865685f.bin",
+   "chip": "ESP32-C3",
+   "size": 2193904
   },
   "ESP32-C6/uart/basic": {
    "file": "8a8705eb63a8db8d.bin",
@@ -898,6 +918,11 @@
    "chip": "ESP32-C6",
    "size": 1618768
   },
+  "ESP32-C6/uart/matter": {
+   "file": "21cdce939493f6cb.bin",
+   "chip": "ESP32-C6",
+   "size": 2972640
+  },
   "ESP32-C6/usb/basic": {
    "file": "8c81a463ef79a5c5.bin",
    "chip": "ESP32-C6",
@@ -907,6 +932,11 @@
    "file": "3d8415d05e5c8e87.bin",
    "chip": "ESP32-C6",
    "size": 1624784
+  },
+  "ESP32-C6/usb/matter": {
+   "file": "2ef971fc018c3d7d.bin",
+   "chip": "ESP32-C6",
+   "size": 2978672
   }
  }
 }

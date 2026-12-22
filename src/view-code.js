@@ -10,7 +10,7 @@ let yaml = false;
 try { yaml = localStorage.getItem(KIND) === 'esphome'; } catch { /* storage is optional */ }
 const code = (y = yaml) => y ? esphome(app.s) : sketch(app.s);
 // Two scans at once don't fit the Arduino IDE's usual settings on some chips.
-const room = () => warnings(app.s).some(([, t]) => t.includes('Partition Scheme')) ? 'In the Arduino IDE, choose Tools → Partition Scheme → Huge APP, or the sketch won’t fit.' : '';
+const room = () => app.s.matter ? 'Matter needs Arduino-ESP32 core 4.0 or later. In the Arduino IDE, choose Tools → Partition Scheme → Matter 4MB with spiffs, or the sketch won’t fit.' : warnings(app.s).some(([, t]) => t.includes('Partition Scheme')) ? 'In the Arduino IDE, choose Tools → Partition Scheme → Huge APP, or the sketch won’t fit.' : '';
 const needs = (y = yaml) => { const l = y ? [] : libraries(app.s); return [l.length ? `The Arduino IDE needs ${l.length === 1 ? 'this library' : 'these libraries'}, from its Library Manager: ${l.join('; ')}. Say yes if it offers to install others too.` : '', y ? '' : room()].filter(Boolean).join(' '); };
 
 onDraw('code', () => {

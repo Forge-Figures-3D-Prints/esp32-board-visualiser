@@ -26,12 +26,14 @@ export const examples = () => Object.keys(BOARDS).flatMap(id => Object.entries(p
   (TWO_PORTS.includes(id) ? ['uart', 'usb'] : [null]).map(port =>
     ({ key: imageKey(id, preset, port), board: id, preset, name, chip: BOARDS[id].chip, fqbn: port ? fqbn(id, port === 'usb') : fqbn(id), sketch: sketch(initial(id, preset)) }))));
 
-// The firmware that runs any setup, by chip, where it prints and whether it has
-// Wi-Fi and Bluetooth in it. It uses the “Huge APP” layout, so both fit.
-const runnerFor = (id, usb, radio) => `${BOARDS[id].chip}/${usb ? 'usb' : 'uart'}/${radio ? 'radio' : 'basic'}`;
-export const runnerKey = (id, radio, port) => runnerFor(id, TWO_PORTS.includes(id) ? port === 'usb' : CDC.includes(id), radio);
-export const runners = () => [...new Map(Object.keys(BOARDS).flatMap(id => (TWO_PORTS.includes(id) ? [false, true] : [CDC.includes(id)]).flatMap(usb => [false, true].map(radio =>
-  [runnerFor(id, usb, radio), { key: runnerFor(id, usb, radio), chip: BOARDS[id].chip, radio, fqbn: target(BOARDS[id].chip, 'huge_app', usb) }])))).values()];
+// The firmware that runs any setup, by chip, where it prints and what's in it (kindOf()
+// in src/setup.js): radio has Wi-Fi and Bluetooth, and matter has Matter. “Huge APP” and
+// Matter's own layout both leave 3 MB for it, and put the setup in the same place.
+const runnerFor = (id, usb, kind) => `${BOARDS[id].chip}/${usb ? 'usb' : 'uart'}/${kind}`;
+export const kindsFor = id => ['basic', 'radio', ...(BOARDS[id].c.matter ? ['matter'] : [])];
+export const runnerKey = (id, kind, port) => runnerFor(id, TWO_PORTS.includes(id) ? port === 'usb' : CDC.includes(id), kind);
+export const runners = () => [...new Map(Object.keys(BOARDS).flatMap(id => (TWO_PORTS.includes(id) ? [false, true] : [CDC.includes(id)]).flatMap(usb => kindsFor(id).map(kind =>
+  [runnerFor(id, usb, kind), { key: runnerFor(id, usb, kind), chip: BOARDS[id].chip, kind, fqbn: target(BOARDS[id].chip, kind === 'matter' ? 'matter' : 'huge_app', usb) }])))).values()];
 
 // The example a setup is, if it is one. A setup counts when its sketch is the
 // same, so it doesn't matter how the pins got that way.

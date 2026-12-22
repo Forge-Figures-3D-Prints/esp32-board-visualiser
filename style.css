@@ -206,3 +206,5 @@ footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-botto
 [data-view=guided] #panel{grid-template-rows:auto minmax(0,1fr) auto auto}#onward{order:2;padding:8px 16px}#panel[data-size=closed] #onward{display:none}
 [data-view=guided] #toast{bottom:136px}#tabs .g{font-size:15px}
 }
+/* The Matter pairing code. It stays black on white in both themes, so a phone can read it. */
+.pair{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.pair img{flex:none;border:1px solid var(--line);border-radius:4px;background:#fff}.pair p{margin:0;flex:1 1 200px}#putway .plain li,#flashing .plain li{padding:8px 0;border-top:1px solid var(--line)}#putway a,#flashing .plain a{text-decoration:underline}

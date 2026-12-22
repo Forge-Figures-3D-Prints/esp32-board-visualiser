@@ -2,7 +2,7 @@
 import { GROUPS, PIN_COLORS, role } from './boards.js';
 import { boardSvg, padAt, rows } from './draw.js';
 import { esc } from './page.js';
-import { blinking, connections, led, level, driven, list, react, reset, shared, warnings, wires } from './sim.js';
+import { blinking, connections, led, level, driven, list, matterThings, react, reset, shared, warnings, wires } from './sim.js';
 import { tickKey } from './ticks.js';
 import { $, app, cfg, draw, guided, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, isPhone, openTab, reveal, setSize } from './panel.js';
@@ -92,7 +92,7 @@ onDraw('board', () => {
   }
   tapEl('rst').setAttribute('aria-label', 'Press reset button');
   const wrong = warnings(s).filter(w => w[2] === 'problem').length, normal = s.run === 'normal';
-  const says = `${RUN[s.run](b)}${lamps.join('')}${s.wifi && normal ? 'Scanning for Wi-Fi networks. ' : ''}${s.ble && normal ? 'Listening for Bluetooth devices. ' : ''}${shared(s).length && normal ? 'Sharing each press over ESP-NOW. ' : ''}${s.boot && normal ? 'BOOT is held: press reset to enter download mode. ' : ''}${isEmpty(s) || wrong ? '' : 'No problems found.'}`;
+  const says = `${RUN[s.run](b)}${lamps.join('')}${s.wifi && normal ? 'Scanning for Wi-Fi networks. ' : ''}${s.ble && normal ? 'Listening for Bluetooth devices. ' : ''}${shared(s).length && normal ? 'Sharing each press over ESP-NOW. ' : ''}${matterThings(s).length && normal ? 'In your smart home app over Matter. ' : ''}${s.boot && normal ? 'BOOT is held: press reset to enter download mode. ' : ''}${isEmpty(s) || wrong ? '' : 'No problems found.'}`;
   // Only written when it changes, so screen readers hear changes and nothing else.
   if ($('status').textContent !== says) $('status').textContent = says;
   $('problems').hidden = !wrong;

@@ -3,13 +3,14 @@
 // the same on a board as the sketch on show would. The setup is written to
 // flash beside it: src/setup.js describes the layout.
 import { BOARDS } from '../src/boards.js';
-import { DEVICES, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
+import { DEVICES, KINDS, LINKED, MAX_STEPS, MAX_TEXT, ORDERS, STEP } from '../src/setup.js';
 import { PARTS } from '../src/parts.js';
 import { READINGS, READS, partOf, readsOf } from '../src/readings.js';
-import { BOUNCE, SHARE, SHOWS, blank, compose } from '../src/sim.js';
+import { BOUNCE, MATTER, MATTER_MAX, SHARE, SHOWS, blank, compose } from '../src/sim.js';
 
 // Every function a chip's firmware needs, with the globals they use.
-export function runner(chip, radio) {
+export function runner(chip, kind) {
+  const radio = kind === 'radio', matter = kind === 'matter';
   const b = Object.values(BOARDS).find(x => x.chip === chip && x.bus.I2C && x.demo[0] !== null), { SDA, SCL } = b.bus.I2C;
   const bus = part => ({ ...blank(b.id), cfg: { [SDA]: { mode: 'bus', ...(part ? { part } : {}) }, [SCL]: { mode: 'bus' } } });
   const devices = DEVICES.map(k => ({ k, ...compose(bus(k === 'scan' ? null : k), true) }));
@@ -23,11 +24,12 @@ export function runner(chip, radio) {
   const check = (read, pin = 0) => `check(${pin}, ${READS.indexOf(read)}, ${READINGS[read].value});`;
   const job = d => d.jobs[0][2][0].replace('();', ''), then = d => d.k === 'oled' ? 'drawScreen' : readsOf(d.k).length ? `${job(d)}Then` : job(d);
   const analog = READS.indexOf('analog-volts');
+  const app = [['light', 'lights'], ['plug', 'plugs'], ['temp', 'temperatures'], ['hum', 'humidities']], is = k => KINDS.indexOf(k);
   const oled = devices.find(d => d.k === 'oled').setup.filter(l => !l.startsWith('Wire.begin('));
   const body = (a, pad) => a.map(l => pad + l).join('\n');
   const setupOf = k => air.find(a => a.k === k)?.setup ?? [], loopOf = k => air.find(a => a.k === k)?.loop ?? [];
   return `// Made by scripts/runner.js: change that, not this.
-${uniq([...all.flatMap(x => x.top), ...(radio ? SHARE.top : []), '#include <SPI.h>', '#include <esp_partition.h>']).join('\n')}
+${uniq([...all.flatMap(x => x.top), ...(radio ? SHARE.top : []), ...(matter ? MATTER.top : []), '#include <SPI.h>', '#include <esp_partition.h>']).join('\n')}
 
 struct __attribute__((packed)) Step { uint8_t op, pin; uint16_t a, b, c; };
 struct Job { unsigned long every, last; void (*run)(); };
@@ -44,7 +46,8 @@ Job jobs[${DEVICES.length + 4}];
 ${vars.join('\n')}
 
 ${fns.join('\n\n')}
-${radio ? `\n${[...SHARE.vars(MAX_STEPS), '', SHARE.fns.join('\n\n')].join('\n')}\n` : ''}
+${radio ? `\n${[...SHARE.vars(MAX_STEPS), '', SHARE.fns.join('\n\n')].join('\n')}\n` : ''}${matter ? `
+${[...app.map(([k, name]) => `${MATTER.type[k]} *${name}[${MATTER_MAX}];`), ...MATTER.vars(MATTER_MAX), '', [MATTER.follow, MATTER.temp, MATTER.hum, MATTER.say].join('\n\n')].join('\n')}\n` : ''}
 int pinOr(uint16_t v) { return v == 0xFFFF ? -1 : v; }
 
 void color(const Step &s, bool on) {
@@ -125,7 +128,11 @@ void check(int pin, int reading, float value) {
       }
       else if (r.c & 1 ? value <= off : value >= off) turn(j, false);
     }
-  }
+  }${matter ? `
+  for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.app} && steps[i].pin == pin && steps[i].b == reading) {
+    if (steps[i].a == ${is('temp')}) tellTemperature(*temperatures[steps[i].c], value);
+    if (steps[i].a == ${is('hum')}) tellHumidity(*humidities[steps[i].c], value);
+  }` : ''}
 }
 ${devices.filter(d => readsOf(d.k).length).map(d => `void ${then(d)}() { ${job(d)}(); ${readsOf(d.k).map(r => check(r)).join(' ')} }`).join('\n')}
 
@@ -182,7 +189,7 @@ void setup() {
     addJob(2000, sayEmpty);
     return;
   }
-  bool reads = false, sensors = false, settled = false;
+  bool reads = false, sensors = false, settled = false${matter ? ', tells = false' : ''};
   for (float &value : shown) value = NAN;
   for (int i = 0; i < count; i++) {
     const Step &s = steps[i];
@@ -216,7 +223,27 @@ void setup() {
         break;
       case ${STEP.link}: if (!(s.a & 1) && lit[s.c]) turn(i, true); break;
 ${air.map(a => `      case ${STEP[a.k]}:\n${body(setupOf(a.k), '        ')}\n        busy = true;\n        break;`).join('\n')}
-${radio ? `      case ${STEP.share}: if (!s.pin) ${SHARE.setup} break;\n` : ''}      case ${STEP.device}:
+${matter ? `      case ${STEP.app}: {
+        uint8_t n = s.c;
+        auto asks = [n](bool on) { asked[n] = on ? 2 : 1; return true; };
+        if (s.a == ${is('light')}) { lights[n] = new MatterOnOffLight(); lights[n]->begin(true); lights[n]->onChange(asks); }
+        if (s.a == ${is('plug')}) { plugs[n] = new MatterOnOffPlugin(); plugs[n]->begin(true); plugs[n]->onChange(asks); }
+        if (s.a == ${is('temp')}) { temperatures[n] = new MatterTemperatureSensor(); temperatures[n]->begin(); }
+        if (s.a == ${is('hum')}) { humidities[n] = new MatterHumiditySensor(); humidities[n]->begin(); }
+        break;
+      }
+      case ${STEP.matter}:
+        if (!s.pin) { ${MATTER.select}
+          break;
+        }
+        Matter.begin();
+        for (int n = 0; n < ${MATTER_MAX}; n++) {
+          if (lights[n]) lights[n]->setOnOff(false);
+          if (plugs[n]) plugs[n]->setOnOff(false);
+        }
+        tells = true;
+        break;
+` : ''}${radio ? `      case ${STEP.share}: if (!s.pin) ${SHARE.setup} break;\n` : ''}      case ${STEP.device}:
         if (s.pin == ${DEVICES.indexOf('oled')}) {
 ${body(oled, '          ')}
         }
@@ -229,7 +256,7 @@ ${body(oled, '          ')}
   for (int i = 0; i < count; i++) if (steps[i].op == ${STEP.device}) switch (steps[i].pin) {
 ${devices.map((d, i) => `    case ${i}: addJob(${d.jobs[0][0]}, ${then(d)}); break;`).join('\n')}
   }
-  if (running[0]) addJob(1000, sayRunning);
+${matter ? '  if (tells) addJob(5000, sayMatter);\n' : ''}  if (running[0]) addJob(1000, sayRunning);
 }
 
 void loop() {
@@ -264,7 +291,11 @@ void loop() {
       }
     }
     if (s.op == ${STEP.link} && s.b && lit[i] && !lit[s.c] && millis() - since[i] >= s.b * 1000UL) turn(i, false);
-${radio ? `    if (s.op == ${STEP.share} && share(s.pin, lit[s.a]) != lit[s.a]) turn(s.a, !lit[s.a]);\n` : ''}${air.map(a => `    if (s.op == ${STEP[a.k]}) ${loopOf(a.k)[0]}`).join('\n')}
+${matter ? `    if (s.op == ${STEP.app} && s.a < ${is('temp')}) {
+      bool on = s.a == ${is('light')} ? follow(*lights[s.c], s.c, lit[s.b]) : follow(*plugs[s.c], s.c, lit[s.b]);
+      if (on != lit[s.b]) turn(s.b, on);
+    }
+` : ''}${radio ? `    if (s.op == ${STEP.share} && share(s.pin, lit[s.a]) != lit[s.a]) turn(s.a, !lit[s.a]);\n` : ''}${air.map(a => `    if (s.op == ${STEP[a.k]}) ${loopOf(a.k)[0]}`).join('\n')}
   }
   if (jobCount == 1 && !busy) {
     jobs[0].run();

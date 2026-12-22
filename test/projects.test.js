@@ -4,7 +4,7 @@ import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart, moveSetup } from '../src/pick.js';
 import { PROJECTS, card, project, willDo } from '../src/projects.js';
-import { encode, radio } from '../src/setup.js';
+import { encode, kindOf } from '../src/setup.js';
 import { fromHash, toHash } from '../src/share.js';
 import { EXAMPLES, blank, hear, initial, level, link, linkOf, list, presets, press, ruleOf, sense, shared, shown, sketch, warnings, wires } from '../src/sim.js';
 
@@ -12,14 +12,14 @@ const ids = Object.keys(BOARDS), keys = Object.keys(PROJECTS);
 const each = f => { for (const id of ids) for (const k of keys) { const { s, why } = project(id, k); f(s, `${k} on ${id}`, why, id, k); } };
 const pin = (s, part) => list(s).find(([, c]) => c.part === part)[0];
 
-test('every project fits every board, except the ones with a display on a board with no I2C', () => {
+test('every project fits every board, except a display with no I2C and Matter on a chip that can’t pair', () => {
   const no = [];
   each((s, at, why) => { if (why) no.push(at); else assert.deepEqual(warnings(s).filter(w => w[2] === 'problem'), [], at); });
-  assert.deepEqual(no.sort(), ['dial on esp32-cam', 'room on esp32-cam']);
+  assert.deepEqual(no.sort(), ['dial on esp32-cam', 'room on esp32-cam', ...ids.filter(id => !BOARDS[id].c.matter).flatMap(id => ['light', 'plug', 'room'].map(k => `matter${k} on ${id}`))].sort());
 });
 
 test('each has exactly the parts its card names, all of them with wires, and can be written to a board', () => each((s, at, why, id, k) => {
-  if (why) return assert.match(why, /I2C/);
+  if (why) return assert.match(why, PROJECTS[k].matter ? /can’t pair/ : /I2C/);
   assert.deepEqual(wires(s).map(w => w.k).sort(), [...PROJECTS[k].parts].sort(), at);
   assert.ok(encode(s).length > 0, at);
 }));
@@ -91,7 +91,7 @@ test('ESP-NOW: a press on either board switches both, and only what a press togg
   if (k !== 'espnow') return;
   const led = pin(s, 'led'), button = pin(s, 'button'), lit = x => level(x, String(led)).text;
   assert.deepEqual(shared(s), [led], at);
-  assert.ok(radio(s), at);
+  assert.equal(kindOf(s), 'radio', at);
   assert.match(sketch(s), /esp_now_init/, at);
   assert.equal(fromHash(toHash(s), id).espnow, true, at);
   let x = press(press(s, button, true), button, false);

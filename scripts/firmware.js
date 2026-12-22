@@ -30,7 +30,7 @@ const libraries = [...new Set(Object.values(PARTS).map(p => p.library?.replace(/
 
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'ff-firmware-')), images = {}, any = {}, built = new Set();
-const jobs = [...examples().map(ex => ({ ...ex, list: images })), ...runners().map(r => ({ ...r, sketch: runner(r.chip, r.radio), list: any }))];
+const jobs = [...examples().map(ex => ({ ...ex, list: images })), ...runners().map(r => ({ ...r, sketch: runner(r.chip, r.kind), list: any }))];
 for (const ex of jobs) {
   const file = `${imageName(ex.fqbn, ex.sketch)}.bin`;
   ex.list[ex.key] = { file, chip: ex.chip };

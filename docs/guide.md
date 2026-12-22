@@ -8,7 +8,7 @@ The board sits beside one panel (on a phone, a sheet at the bottom of the screen
 
 **Guided** takes a beginner through four steps:
 
-1. **Choose**: a Wi-Fi and Bluetooth scanner, a room monitor, an automatic fan, a motion light, a desk dial or an ESP-NOW light switch, or “Something else” for the full list of parts.
+1. **Choose**: a Wi-Fi and Bluetooth scanner, a room monitor, an automatic fan, a motion light, a desk dial, an ESP-NOW light switch, or a light, plug or room sensor for a smart home app (Matter), or “Something else” for the full list of parts.
 2. **Wire**: one wire at a time, each drawn, with a tick for connected.
 3. **Try**: work it in the simulation and change its main settings.
 4. **Flash your board**: write it to a real one, with the code there for anyone who wants it.
@@ -23,7 +23,7 @@ Only the pins in use stand out on the board. Tapping any pin says what it is, an
 - **Code**: the matching Arduino sketch or ESPHome file.
 - **Monitor**: what a connected board prints. Only shown in browsers that can reach a board (Chrome or Edge on a computer).
 
-A first visit opens in Guided. A link to a setup opens in Full, and so does the page for anyone who already had a setup saved before Guided existed. After that it remembers the last choice (`localStorage.view`, set before the page draws by `src/theme.js`); opening a link doesn't change it. The projects are in `src/projects.js`, and the tests set up, simulate and wire each one on every board. The ESP32-CAM can't do the two that need a display, since it has no I2C pins set aside, and says so. None of the five that need parts has been built for real yet. The scanner needs only a board, so it skips Wire, and on the ESP32-S2, which has no Bluetooth, it scans for Wi-Fi alone. The design is in `docs/superpowers/specs/2026-12-21-guided-view-design.md`.
+A first visit opens in Guided. A link to a setup opens in Full, and so does the page for anyone who already had a setup saved before Guided existed. After that it remembers the last choice (`localStorage.view`, set before the page draws by `src/theme.js`); opening a link doesn't change it. The projects are in `src/projects.js`, and the tests set up, simulate and wire each one on every board. The ESP32-CAM can't do the two that need a display, since it has no I2C pins set aside, and says so. The ESP32 and ESP32-S2 boards can’t do the three Matter ones, and say so too. None of those that need parts has been built for real yet. The scanner needs only a board, so it skips Wire, and on the ESP32-S2, which has no Bluetooth, it scans for Wi-Fi alone. The design is in `docs/superpowers/specs/2026-12-21-guided-view-design.md`.
 
 It is a simulation: nothing you set changes a real board until you choose “Flash my board”.
 
@@ -42,6 +42,7 @@ These parts use real hardware, all in Chrome or Edge on a computer:
 - “Wi-Fi scan” in the parts list adds a scan to any setup. It needs no network name or password: it only listens for networks and never joins one.
 - “Bluetooth scan” in the parts list adds a Bluetooth Low Energy scan to any setup. Every 10 seconds it lists nearby devices with their address, name (if they send one) and signal strength, strongest first. It only listens and never connects or pairs. The ESP32-S2 has no Bluetooth, so its boards don't offer it. With the Wi-Fi scan as well, the sketch is too big for the default partition on the ESP32 and ESP32-C6, so the page says to pick Huge APP in the Arduino IDE; the firmware the page writes already uses it.
 - “ESP-NOW” in the parts list shares each press with other boards, straight from board to board with no router. Whatever a press switches is switched on every board in range that has the same kind of setup, and any of them can switch it. Outputs are matched by the order of their GPIO numbers, so the boards can be different kinds. Only outputs that each press toggles are shared (`shared()` in `src/sim.js`). A message is broadcast three times on Wi-Fi channel 1 and says on or off, so a repeat does no harm; nothing is encrypted and nothing checks who sent it, so it isn’t for anything that matters. It can’t run beside the Wi-Fi scan, which keeps changing channel. A board that restarts comes back off, and catches up at the next press. It isn’t in the ESPHome file. `npm run compare` checks the sketch against the firmware, with a pretend board sending messages; it hasn’t been tried between two real boards yet.
+- “Matter” in the parts list puts a setup in a smart home app such as Apple Home, Google Home or Home Assistant, over Wi-Fi. Whatever a press toggles becomes a light (an LED) or a plug (anything else), and every temperature and humidity reading becomes a sensor: six things at most, since the C3’s library has room for seven and the board is one (`matterThings()` in `src/sim.js`). The app and the button both switch the same thing. After a restart everything is off, and the app is told. It works on the S3, C3 and C6; Espressif’s Arduino library can’t pair the ESP32 or S2 over Bluetooth. It can’t run beside ESP-NOW or the scans. The board keeps the library’s test identity, so the pairing code is the same on all of them and the page shows it (`src/matter.js`, `assets/matter-qr.svg`), with what each app needs first. Apps call it uncertified, and it isn’t for anything that matters. `npm run compare` checks the sketch against the firmware with a pretend app. **Pairing hasn’t been tried on a real board yet.** The design is in `docs/superpowers/specs/2026-12-22-matter-design.md`.
 - A D4184 MOSFET module added to an empty board is a flashable test of it: it starts off, then switches the load on and off every 2 seconds and prints each change. The page shows how to wire it.
 - “Highlight pins” above the board (“Analog in”, “I2C”, “Read at boot” and so on) picks out those pins and says in plain words what they’re for. The text lives with each group in `GROUPS` in `src/boards.js`.
 - Every pin has a colour for what it’s for, on its pad and label, with a key under the board: red power, black ground, green easiest to use, blue I2C, SPI or UART, yellow take care, white everything else. The rules are in `pinColor` in `src/boards.js`.
@@ -82,7 +83,7 @@ npm run firmware
 
 ### Firmware that runs any setup
 
-There is one image per chip and serial port, with and without Wi-Fi and Bluetooth (which make it about four times the size), listed under `runners` in the manifest. `scripts/runner.js` makes its sketch from the same functions as the page’s sketches (`compose()` in `src/sim.js`), so a new or changed part is picked up by itself; a new I2C part also needs adding to the end of `DEVICES` in `src/setup.js`. The page turns a setup into a short list of steps with a checksum (`src/setup.js` describes the layout) and writes it to the start of the data partition at 0x310000. When it starts, the firmware reads that list. If there isn’t a whole one, it leaves the pins alone and says so over serial.
+There is one image per chip and serial port, with and without Wi-Fi and Bluetooth (which make it about four times the size), and one more with Matter for the S3, C3 and C6 (about 2 to 3 MB, built with Matter’s own partition layout). They’re listed under `runners` in the manifest. `scripts/runner.js` makes its sketch from the same functions as the page’s sketches (`compose()` in `src/sim.js`), so a new or changed part is picked up by itself; a new I2C part also needs adding to the end of `DEVICES` in `src/setup.js`. The page turns a setup into a short list of steps with a checksum (`src/setup.js` describes the layout) and writes it to the start of the data partition at 0x310000. When it starts, the firmware reads that list. If there isn’t a whole one, it leaves the pins alone and says so over serial.
 
 The firmware has to do what the sketch on show does, so check that after changing either:
 
@@ -108,6 +109,7 @@ It builds both for your computer against a pretend Arduino (`scripts/pretend`), 
 - `src/readings.js`: what each sensor measures, and the rules that switch outputs from it
 - `src/screen.js`: the drawing of what an OLED display shows
 - `src/setup.js`: a setup as data, for the firmware that runs any setup
+- `src/matter.js`: the Matter pairing code and what each app needs
 - `src/monitor.js`: the serial monitor
 - `scripts/firmware.js`: compiles the images into `firmware/`
 - `scripts/runner.js`: makes the sketch of the firmware that runs any setup

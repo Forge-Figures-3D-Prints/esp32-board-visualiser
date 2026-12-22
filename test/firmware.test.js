@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { examples, exampleFor, imageKey, runnerKey, runners, TWO_PORTS } from '../src/firmware.js';
+import { examples, exampleFor, imageKey, kindsFor, runnerKey, runners, TWO_PORTS } from '../src/firmware.js';
 import { flashBoard } from '../src/flash.js';
 import { initial, presets } from '../src/sim.js';
 import { BOARDS } from '../src/boards.js';
@@ -37,7 +37,7 @@ test('every board has firmware that runs any setup, built from the current sketc
   for (const r of runners()) {
     const entry = manifest.runners[r.key];
     assert.ok(entry, `${r.key} has no image. Run npm run firmware.`);
-    assert.equal(entry.file, `${imageName(r.fqbn, runner(r.chip, r.radio))}.bin`, `${r.key} is out of date. Run npm run firmware.`);
+    assert.equal(entry.file, `${imageName(r.fqbn, runner(r.chip, r.kind))}.bin`, `${r.key} is out of date. Run npm run firmware.`);
     const image = readFileSync(new URL(entry.file, dir));
     assert.equal(image.length, entry.size, r.key);
     assert.equal(image[BOOT[r.chip]], 0xe9, r.key);
@@ -48,8 +48,8 @@ test('every board has firmware that runs any setup, built from the current sketc
     assert.ok(image.length <= SETUP_AT, `${r.key} would overwrite the setup`);
   }
   assert.equal(Object.keys(manifest.runners).length, runners().length);
-  for (const id of Object.keys(BOARDS)) for (const radio of [true, false]) for (const port of ['usb', 'uart']) assert.equal(manifest.runners[runnerKey(id, radio, port)]?.chip, BOARDS[id].chip, id);
-  for (const id of TWO_PORTS) assert.notEqual(runnerKey(id, false, 'usb'), runnerKey(id, false, 'uart'));
+  for (const id of Object.keys(BOARDS)) for (const kind of kindsFor(id)) for (const port of ['usb', 'uart']) assert.equal(manifest.runners[runnerKey(id, kind, port)]?.chip, BOARDS[id].chip, id);
+  for (const id of TWO_PORTS) assert.notEqual(runnerKey(id, 'basic', 'usb'), runnerKey(id, 'basic', 'uart'));
 });
 
 test('two-port boards get an image for each port, printing where they were flashed', () => {

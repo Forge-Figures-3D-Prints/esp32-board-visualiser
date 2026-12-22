@@ -7,9 +7,10 @@
 // The text is what the sketch's “Running: …” line says, if it has one.
 import { PARTS, partsOf } from './parts.js';
 import { READS, partOf, toRaw } from './readings.js';
-import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, motorAt, motors, onLow, otherWay, sensors, shared, shown, switches, testing } from './sim.js';
+import { COLORS, FREQS, blinks, boardOf, compose, controls, driven, followers, inBus, list, matterThings, motorAt, motors, onLow, otherWay, sensors, shared, shown, switches, testing } from './sim.js';
 
-export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18, lock: 19, show: 20, share: 21 };
+export const STEP = { i2c: 1, spi: 2, uart: 3, output: 4, load: 5, rgb: 6, input: 7, pwm: 8, analog: 9, dht22: 10, device: 11, wifi: 12, ble: 13, control: 14, link: 15, motor: 16, sense: 17, rule: 18, lock: 19, show: 20, share: 21, matter: 22, app: 23 };
+export const KINDS = ['light', 'plug', 'temp', 'hum']; // what an 'app' step is, by its number
 // What runs on the I2C bus, by the number in a 'device' step, in the order the
 // sketch runs them. Only ever add to the end, or the firmware has to be rebuilt.
 export const DEVICES = ['scan', 'bme280', 'oled', 'veml7700', 'aht20', 'bh1750', 'mpu6050', 'ina219'];
@@ -68,6 +69,13 @@ export function steps(s) {
   for (const x of shown(s)) add('show', PARTS[partOf(x.read)]?.i2c ? 0 : x.by, READS.indexOf(x.read), x.from ? 1 : 0);
   // What's shared over ESP-NOW: its number, then the step that switches it.
   shared(s).forEach((g, i) => add('share', i, links.get(g)));
+  // Matter: get ready, then each thing the app gets (its sensor's pin, what it is, the step that switches it or its reading, its number), then start.
+  const things = matterThings(s);
+  if (things.length) {
+    add('matter');
+    things.forEach((x, i) => add('app', x.g !== undefined || PARTS[partOf(x.read)].i2c ? 0 : x.by, KINDS.indexOf(x.kind), x.g !== undefined ? links.get(x.g) : READS.indexOf(x.read), i));
+    add('matter', 1);
+  }
   if (s.wifi) add('wifi');
   if (s.ble && b.c.ble) add('ble');
   if (i2c) {
@@ -96,5 +104,6 @@ export function encode(s) {
   return out;
 }
 
-// Wi-Fi, ESP-NOW and Bluetooth make the firmware four times the size, so they're in one of their own.
-export const radio = s => !!(s.wifi || shared(s).length || (s.ble && boardOf(s).c.ble));
+// Which firmware a setup needs. Wi-Fi, ESP-NOW and Bluetooth make it four times the size, so they're in
+// one of their own, and Matter leaves no room for anything else.
+export const kindOf = s => matterThings(s).length ? 'matter' : s.wifi || shared(s).length || (s.ble && boardOf(s).c.ble) ? 'radio' : 'basic';

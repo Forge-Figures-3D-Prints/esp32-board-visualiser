@@ -4,7 +4,7 @@ import { crc32 as zlib } from 'node:zlib';
 import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
-import { DEVICES, MAX_STEPS, STEP, encode, radio, steps } from '../src/setup.js';
+import { DEVICES, MAX_STEPS, STEP, encode, kindOf, steps } from '../src/setup.js';
 import { blank, configure, initial, modesFor } from '../src/sim.js';
 
 // What “npm run compare” checks in full, by running both: here, that a setup is encoded as described.
@@ -42,7 +42,7 @@ test('the fullest setup on any board fits', () => {
 });
 
 test('Wi-Fi and Bluetooth firmware is only used when a setup scans', () => {
-  assert.equal(radio(initial('esp32-c3-supermini', 'wifi')), true);
-  assert.equal(radio(initial('esp32-c3-supermini', 'mixed')), false);
-  assert.equal(radio({ ...blank('lolin-s2-mini'), ble: true }), false);
+  assert.equal(kindOf(initial('esp32-c3-supermini', 'wifi')), 'radio');
+  assert.equal(kindOf(initial('esp32-c3-supermini', 'mixed')), 'basic');
+  assert.equal(kindOf({ ...blank('lolin-s2-mini'), ble: true }), 'basic');
 });

@@ -13,14 +13,14 @@ import { BOARDS } from '../src/boards.js';
 import { PARTS } from '../src/parts.js';
 import { addPart } from '../src/pick.js';
 import { READS, cleanRule, partOf, readsOf, sensorsOn } from '../src/readings.js';
-import { encode, radio } from '../src/setup.js';
+import { encode, kindOf } from '../src/setup.js';
 import { BLINKS, COLORS, FREQS, MOTOR, STAYS, blank, canBeControlled, canControl, configure, initial, link, modesFor, motors, presets, setMotor, restore, sketch } from '../src/sim.js';
 import { runner } from './runner.js';
 
 const run = promisify(execFile), work = mkdtempSync(join(tmpdir(), 'ff-compare-')), mock = fileURLToPath(new URL('pretend', import.meta.url));
 // The libraries a sketch includes are all in the one pretend header.
 mkdirSync(join(work, 'inc'));
-for (const h of ['Wire', 'SPI', 'DHT', 'Adafruit_BME280', 'Adafruit_SSD1306', 'WiFi', 'BLE', 'esp_now', 'esp_partition']) writeFileSync(join(work, 'inc', `${h}.h`), '#include <Arduino.h>\n');
+for (const h of ['Wire', 'SPI', 'DHT', 'Adafruit_BME280', 'Adafruit_SSD1306', 'WiFi', 'BLE', 'esp_now', 'esp_partition', 'Matter']) writeFileSync(join(work, 'inc', `${h}.h`), '#include <Arduino.h>\n');
 const build = async (name, code) => {
   writeFileSync(join(work, `${name}.cpp`), `#include <Arduino.h>\n${code}`);
   await run('clang++', ['-std=c++17', '-w', '-fsanitize=address,undefined', '-I', mock, '-I', join(work, 'inc'), '-o', join(work, name), join(work, `${name}.cpp`)]);
@@ -47,6 +47,17 @@ for (const id of Object.keys(BOARDS)) {
   for (const ks of [['button', 'led'], ['button', 'relay'], ['button', 'led', 'relay'], ['touch', 'buzzer', 'dht22']]) for (const ble of [false, !!BOARDS[id].c.ble]) {
     const x = add2(blank(id), ...ks);
     if (x) setups.push({ ...ks.filter(k => ['led', 'relay', 'buzzer'].includes(k)).reduce((s, k) => link(s, find(s, k)[0], find(s, ks[0])[0], { toggle: true }), x), espnow: true, ble });
+  }
+  // Matter with lights and plugs, sensors, both, more than it has room for, and a reading that also switches something.
+  if (BOARDS[id].c.matter) {
+    const joined = (...ks) => { const x = add2(blank(id), ...ks), by = x && find(x, 'button')[0]; return x && { ...Object.keys(x.cfg).filter(g => ['led', 'relay', 'buzzer'].includes(x.cfg[g].part)).reduce((s, g) => link(s, g, by, { toggle: true }), x), matter: true }; };
+    for (const ks of [['button', 'led'], ['button', 'relay'], ['button', 'led', 'relay', 'buzzer'], ['bme280'], ['dht22'], ['aht20', 'oled'], ['button', 'led', 'relay', 'bme280', 'dht22'], ['bme280', 'aht20', 'dht22', 'dht22'], ['pot', 'button', 'led']]) { const x = joined(...ks); if (x) setups.push(x); }
+    const warm = joined('button', 'led', 'dht22', 'd4184');
+    if (warm) setups.push(link(warm, find(warm, 'd4184')[0], find(warm, 'dht22')[0], { rule: ruleFor('dht22-temp', true) }));
+    const spin = add2(blank(id), 'tb6612', 'button', 'button');
+    if (spin) { const [m] = motors(spin), [p, q] = find(spin, 'button'); setups.push({ ...link(link(spin, m.in1, p, { toggle: true }), m.in2, q, { toggle: true }), matter: true }); }
+    const lamp = BOARDS[id].leds[0], x = add2(blank(id), 'button');
+    if (lamp) setups.push({ ...link({ ...x, cfg: { ...x.cfg, [lamp.gpio]: lamp.rgb ? { mode: 'rgb', color: 'blue' } : { mode: 'output', value: lamp.on } } }, lamp.gpio, find(x, 'button')[0], { toggle: true }), matter: true });
   }
   const turns = add2(blank(id), 'tb6612', 'button', 'button');
   if (turns) { const [m] = motors(turns), [p, q] = find(turns, 'button'); setups.push({ ...link(link(turns, m.in1, p, { toggle: true }), m.in2, q, { toggle: true }), espnow: true }, { ...link(link(turns, m.in1, p, { toggle: true }), m.in2, q, {}), espnow: true }); }
@@ -88,15 +99,15 @@ for (const id of Object.keys(BOARDS)) {
     for (const c of Object.values(cfg)) if (inputs.length && canBeControlled(c)) Object.assign(c, { by: any([undefined, +any(inputs)]), ...any([{ toggle: true }, {}, { stay: any(STAYS.slice(0, 1)) }]) });
     const readers = Object.keys(cfg).filter(g => sensorsOn(cfg[g]).length);
     for (const c of Object.values(cfg)) if (readers.length && canBeControlled(c) && any([0, 1])) { const g = any(readers); Object.assign(c, { by: +g, rule: ruleFor(any(readsOf(any(sensorsOn(cfg[g])))), any([true, false])) }); }
-    setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]), espnow: any([true, false]) }, id));
+    setups.push(restore({ cfg, wifi: any([true, false, false]), ble: any([true, false, false]), espnow: any([true, false]), matter: any([true, false]) }, id));
   }
 }
 
-const runners = new Map(), key = s => `${BOARDS[s.board].chip}-${radio(s) ? 'radio' : 'basic'}`;
-for (const s of setups) if (!runners.has(key(s))) runners.set(key(s), await build(key(s), runner(BOARDS[s.board].chip, radio(s))));
+const runners = new Map(), key = s => `${BOARDS[s.board].chip}-${kindOf(s)}`;
+for (const s of setups) if (!runners.has(key(s))) runners.set(key(s), await build(key(s), runner(BOARDS[s.board].chip, kindOf(s))));
 const trace = async (file, env) => (await run(file, { env: { ...process.env, ...env }, maxBuffer: 1 << 28 })).stdout;
 const jobs = [...new Map(setups.map(s => [`${key(s)}\n${sketch(s)}`, s])).values()];
-let next = 0, lines = 0, ran = 0;
+let next = 0, lines = 0, ran = 0, asked = 0, told = 0;
 const wrong = [];
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
   while (next < jobs.length) {
@@ -107,6 +118,8 @@ await Promise.all(Array.from({ length: availableParallelism() }, async () => {
       const clean = t => t.split('\n').filter(l => l !== '0 Serial.begin 115200 0 -2 -2');
       const a = clean(await trace(own, env)), b = clean(await trace(runners.get(key(s)), { ...env, SETUP: blob }));
       lines += a.length;
+      asked += b.filter(l => l.includes(' app asks ')).length;
+      told += b.filter(l => l.includes(' app hears ')).length;
       // A motor never goes both ways at once.
       for (const m of motors(s)) {
         const high = new Set();
@@ -132,5 +145,5 @@ for (const SETUP of ['', join(work, 'bad.bin')]) {
 }
 rmSync(work, { recursive: true, force: true });
 for (const w of wrong.slice(0, 5)) console.log(JSON.stringify(w, null, 1));
-console.log(`${jobs.length} setups, ${lines} lines compared, ${wrong.length} different. Motors started ${ran} times.`);
+console.log(`${jobs.length} setups, ${lines} lines compared, ${wrong.length} different. Motors started ${ran} times. The Matter app asked for something ${asked} times and heard back ${told}.`);
 process.exitCode = wrong.length ? 1 : 0;

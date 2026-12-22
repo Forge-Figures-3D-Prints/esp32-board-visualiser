@@ -132,8 +132,19 @@ export function link(s, g, by, how = {}) {
 // of their GPIO numbers. A message says on or off rather than “switch”, so hearing it twice does
 // no harm. Something that's on only while an input is, or for a time, isn't shared: two boards
 // would each have their own idea of when it ends.
-export const shared = s => s.espnow ? list(s).filter(([g]) => linkOf(s, g)?.toggle).map(([g]) => g) : [];
-// A press on the other board.
+const toggled = s => list(s).filter(([g]) => linkOf(s, g)?.toggle).map(([g]) => g);
+export const shared = s => s.espnow && !s.matter ? toggled(s) : [];
+// With Matter on, a smart home app gets the same outputs, as lights or plugs, and every temperature and
+// humidity reading. The C3's library has room for seven things, and the board itself is one of them.
+export const MATTER_MAX = 6;
+const isLight = (s, g) => { const c = s.cfg[g]; return c.mode === 'rgb' || c.part === 'led' || (!c.part && !!boardOf(s).pins[g].led); };
+const matterAll = s => s.matter ? [...toggled(s).map(g => ({ g, kind: isLight(s, g) ? 'light' : 'plug' })),
+  ...sensors(s).flatMap(({ by, part }) => readsOf(part).filter(r => /-(temp|hum)$/.test(r)).map(read => ({ by, read, kind: read.split('-')[1] })))] : [];
+export const matterThings = s => matterAll(s).slice(0, MATTER_MAX);
+export const matterLeft = s => matterAll(s).slice(MATTER_MAX);
+// What something other than this board can switch: another board, or an app.
+export const heard = s => s.matter ? matterThings(s).filter(x => x.g !== undefined).map(x => x.g) : shared(s);
+// A press on the other board, or a tap in the app.
 export function hear(s, g) {
   const on = !isOn(s, g), x = otherWay(s, g);
   s = { ...s, on: { ...s.on, [g]: on } };
@@ -215,11 +226,11 @@ export const EXAMPLES = ['led', 'blink', 'i2c', 'spi', 'tb6612', 'mixed'];
 // An example is [name, pins], plus { wifi: true } or { ble: true } for one that scans.
 export function initial(board = DEFAULT, preset = 'mixed') {
   const [, cfg, extra = {}] = presets(board)[preset];
-  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble, espnow: false };
+  return { board, cfg: structuredClone(cfg), boot: false, run: 'normal', wifi: !!extra.wifi, ble: !!extra.ble, espnow: false, matter: false };
 }
 
 // A board with nothing set up.
-export const blank = board => ({ board, cfg: {}, boot: false, run: 'normal', wifi: false, ble: false, espnow: false });
+export const blank = board => ({ board, cfg: {}, boot: false, run: 'normal', wifi: false, ble: false, espnow: false, matter: false });
 
 // The name someone gave a pin, such as “Door sensor”, or undefined. It can come from a link.
 export const LABEL = 24;
@@ -340,6 +351,13 @@ export function warnings(s) {
   if (s.espnow && s.wifi) w.push([null, 'The Wi-Fi scan keeps changing channel, so ESP-NOW misses messages while it’s on. Remove one of them.', 'problem']);
   if (s.espnow && !shares) w.push([null, 'ESP-NOW has nothing to share yet. Add a button and something for each press to switch, then link them.', 'problem']);
   if (shares) w.push([null, `Flash the same setup to each board. ${shared(s).length > 1 ? 'What they switch is matched by the order of the GPIO numbers. ' : ''}Any board in range that runs an ESP-NOW setup from this page joins in, and nothing checks who sent a message, so don’t use it for a lock, a heater or anything else that matters.`, 'advice']);
+  if (s.matter) {
+    const n = matterThings(s).length, left = matterLeft(s);
+    if (!n) w.push([null, 'Matter has nothing for your app yet. Add a button and something for each press to switch, then link them. Or add a temperature sensor.', 'problem']);
+    if (left.length) w.push([null, `An app takes ${MATTER_MAX} things from one board, so it leaves out ${left.map(x => x.g !== undefined ? called(s, x.g) : `the ${READINGS[x.read].name.toLowerCase()} from ${sensorName(s, x.by, partOf(x.read))}`).join(' and ')}.`, 'advice']);
+    if (n) w.push([null, 'This is for trying Matter out at home. The board uses Espressif’s test identity, so apps treat it as an uncertified device. Don’t use it for a lock, a heater or anything else that matters.', 'advice'],
+      [null, 'In the Arduino IDE, this needs Arduino-ESP32 core 4.0 or later, and Tools → Partition Scheme → Matter 4MB with spiffs. “Flash my board” sees to that itself.', 'advice']);
+  }
   if (s.ble && (s.wifi || shares) && c.crowded) w.push([null, `${s.wifi ? 'The Bluetooth and Wi-Fi scans' : 'The Bluetooth scan and ESP-NOW'} together are too big for the ${b.chip}’s default partition. In the Arduino IDE, choose Tools → Partition Scheme → Huge APP. “Flash my board” sees to that itself.`, 'advice']);
   if (pwm.length > c.pwm) w.push([null, `The ${b.chip} has ${c.pwm} PWM channels and ${pwm.length} pins are set to PWM.`, 'problem']);
   if (I2C) {
@@ -359,7 +377,7 @@ export function warnings(s) {
     if (p.led?.rgb && ['output', 'pwm'].includes(x.mode)) w.push([g, `The RGB LED on GPIO${g} needs a data signal. Choose RGB LED to light it.`, 'problem']);
     if (x.mode === 'input' && x.ext === 'open' && x.pull === 'none') w.push([g, `GPIO${g} is floating, so its readings will be random. Add a pull-up or pull-down${p.inputOnly ? ' resistor, because this pin has none inside' : ''}.`, 'problem']);
     if (x.mode === 'analog' && x.mv > c.adcMax) w.push([g, `GPIO${g} is above about ${+(c.adcMax / 1000).toFixed(1)} V, where the ADC stops being accurate. Use a voltage divider.`, 'problem']);
-    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`, s.wifi || shares ? 'problem' : 'advice']);
+    if (x.mode === 'analog' && c.adc2wifi && p.adc.startsWith('ADC2')) w.push([g, `GPIO${g} is on ADC2, so readings can fail while Wi-Fi is on. Use an ADC1 pin if you need both.`, s.wifi || shares || s.matter ? 'problem' : 'advice']);
   }
   return w;
 }
@@ -417,6 +435,55 @@ bool share(uint8_t i, bool on) {
 }`],
 };
 
+// Matter, with room for n lights and plugs. The firmware that runs any setup uses the same functions.
+export const MATTER = {
+  top: ['#include <Matter.h>', '#include <atomic>'],
+  vars: n => [...(n ? [`std::atomic<uint8_t> asked[${n}];  // what the app last asked for: 2 on, 1 off, 0 nothing new`, `bool known[${n}];  // what the app thinks it is`] : []), 'bool paired = false;'],
+  select: 'Matter.selectNetwork(MATTER_NETWORK_WIFI);  // the app sends the Wi-Fi details over Bluetooth',
+  type: { light: 'MatterOnOffLight', plug: 'MatterOnOffPlugin', temp: 'MatterTemperatureSensor', hum: 'MatterHumiditySensor' },
+  follow: `// Keeps a light or plug the same here and in the app. Returns whether it should be on.
+// The app can ask at any moment, so what it asks for is only noted until this runs.
+template <class Device> bool follow(Device &device, uint8_t i, bool on) {
+  uint8_t said = asked[i].exchange(0);
+  if (said) {
+    known[i] = said == 2;
+    if (known[i] != on) Serial.println("The app says:");
+    return known[i];
+  }
+  if (known[i] != on) {
+    known[i] = on;
+    device.setOnOff(on);
+  }
+  return on;
+}`,
+  temp: `// Sends a temperature to the app, to one decimal. With no answer from the sensor, the app keeps the last one.
+void tellTemperature(MatterTemperatureSensor &sensor, float value) {
+  if (!isnan(value)) sensor.setTemperature(round(value * 10) / 10);
+}`,
+  hum: `// Sends a humidity to the app, to the nearest percent. With no answer from the sensor, the app keeps the last one.
+void tellHumidity(MatterHumiditySensor &sensor, float value) {
+  if (!isnan(value)) sensor.setHumidity(round(value));
+}`,
+  say: `// Says how to pair the board, or how it's getting on. When the app removes the board,
+// it restarts so that it can be paired again.
+void sayMatter() {
+  if (!Matter.isStackStarted()) {
+    Serial.println("Matter didn't start");
+    return;
+  }
+  bool now = Matter.isDeviceCommissioned();
+  if (paired && !now) {
+    Serial.println("The app removed this board, so it's restarting");
+    delay(500);
+    ESP.restart();
+  }
+  paired = now;
+  if (!paired) Serial.printf("Matter is ready to pair. The code is %s\\n", Matter.getManualPairingCode().c_str());
+  else Serial.println(Matter.isDeviceConnected() ? "Matter is connected" : "Matter is looking for the network");
+}`,
+};
+const matterName = x => x.g !== undefined ? `${x.kind}${x.g}` : `${PARTS[partOf(x.read)].i2c ? partOf(x.read) : `dht${x.by}`}${x.kind === 'temp' ? 'Temperature' : 'Humidity'}`;
+
 // How long an input has to stay the same before it counts, in ms.
 export const BOUNCE = 30;
 // [input, [[output, its link], ...]] for each input that controls something.
@@ -437,11 +504,12 @@ export function compose(s, all = false) {
   const read = (g, call) => reads.push(`Serial.printf("GPIO${g}: %d\\n", ${call});`);
   const dht = [], turns = [];
   // The readings a rule or the display uses are kept as they're read. Each is NAN until there's an answer.
-  const screen = shown(s), kept = part => readsOf(part).filter(r => all || screen.some(x => x.read === r) || list(s).some(([g]) => ruleOf(s, g)?.read === r));
+  const screen = shown(s), app = matterThings(s), kept = part => readsOf(part).filter(r => all || app.some(x => x.read === r) || screen.some(x => x.read === r) || list(s).some(([g]) => ruleOf(s, g)?.read === r));
   const clear = part => kept(part).map(r => `  ${READINGS[r].value} = NAN;\n`).join('');
   const keep = (read, value, pad = '  ') => kept(partOf(read)).includes(read) ? `${pad}${READINGS[read].value} = ${value};\n` : '';
-  // What happens straight after a sensor is read: rules are checked, and the display's copy is kept.
-  const checks = (by, part) => [...followers(s, by, part).map(([g, r]) => `check${g}(${READINGS[r.read].value ?? `volts${by}`});`),
+  // What happens straight after a sensor is read: rules are checked, the app is told, and the display's copy is kept.
+  const checks = (by, part) => [...readsOf(part).flatMap(read => [...followers(s, by, part).filter(([, r]) => r.read === read).map(([g]) => `check${g}(${READINGS[read].value ?? `volts${by}`});`),
+    ...app.filter(x => +x.by === +by && x.read === read).map(x => `${x.kind === 'temp' ? 'tellTemperature' : 'tellHumidity'}(${matterName(x)}, ${READINGS[read].value});`)]),
     ...screen.flatMap((x, i) => +x.by === +by && partOf(x.read) === part ? [`shown[${i}] = ${READINGS[x.read].value ?? `volts${by} / 1000.0`};`] : [])];
   for (const part of new Set(READS.map(partOf))) if (part !== 'analog') vars.push(...kept(part).map(r => `float ${READINGS[r].value} = NAN;`));
   for (const [g, c] of pins) {
@@ -549,6 +617,15 @@ ${analog ? '' : `  if (isnan(value)) {  // the sensor didn't answer
     fns.push(...SHARE.fns);
     setup.push(SHARE.setup);
     loop.push(...shares.map((g, i) => `if (share(${i}, on${g}) != on${g}) turn${g}(!on${g});  // the same on every board`));
+  }
+  if (app.length) {
+    const on = app.filter(x => x.g !== undefined);
+    top.push(...MATTER.top);
+    vars.push(...app.map(x => `${MATTER.type[x.kind]} ${matterName(x)};`), ...MATTER.vars(on.length));
+    fns.push(...(on.length ? [MATTER.follow] : []), ...['temp', 'hum'].filter(k => app.some(x => x.kind === k)).map(k => MATTER[k]), MATTER.say);
+    setup.push(MATTER.select, ...on.flatMap((x, i) => [`${matterName(x)}.begin(true);`, `${matterName(x)}.onChange([](bool on) { asked[${i}] = on ? 2 : 1; return true; });`]),
+      ...app.filter(x => x.g === undefined).map(x => `${matterName(x)}.begin();`), 'Matter.begin();', ...on.map(x => `${matterName(x)}.setOnOff(false);  // it starts off, whatever the app remembers`));
+    loop.push(...on.map((x, i) => `if (follow(${matterName(x)}, ${i}, on${x.g}) != on${x.g}) turn${x.g}(!on${x.g});  // the same here and in the app`));
   }
   if (s.wifi) {
     if (!shares.length) top.push('#include <WiFi.h>');
@@ -832,6 +909,7 @@ void scanI2C() {
 }`);
     jobs.push([3000, 'scanned', ['scanI2C();']]);
   }
+  if (app.length) jobs.push([5000, 'told', ['sayMatter();']]);
   const scans = s.wifi || (s.ble && boardOf(s).c.ble), doing = [];
   if (!jobs.length && !scans) {
     const tested = motors(s).filter(m => testing(s, m)).flatMap(m => [m.g, m.in1, m.in2]);
@@ -860,7 +938,8 @@ export function sketch(s) {
 
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
-  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: raw?.wifi === true, ble: raw?.ble === true && !!BOARDS[board].c.ble, espnow: raw?.espnow === true };
+  const matter = raw?.matter === true && !!BOARDS[board].c.matter; // it has the radio to itself
+  const pins = BOARDS[board].pins, out = { board, cfg: {}, boot: false, run: 'normal', wifi: !matter && raw?.wifi === true, ble: !matter && raw?.ble === true && !!BOARDS[board].c.ble, espnow: !matter && raw?.espnow === true, matter };
   if (!raw || typeof raw.cfg !== 'object' || !raw.cfg) return blank(board);
   const ok = {
     value: v => v === 0 || v === 1, duty: v => Number.isInteger(v) && v >= 0 && v <= 100, freq: v => Object.hasOwn(FREQS, v),

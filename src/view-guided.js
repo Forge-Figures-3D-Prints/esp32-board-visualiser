@@ -4,9 +4,10 @@
 // moved in from Full by setView() in src/panel.js.
 import { fullSvg } from './diagram.js';
 import { esc } from './page.js';
+import { pairing } from './matter.js';
 import { PROJECTS, card, project, willDo } from './projects.js';
 import { READINGS } from './readings.js';
-import { STAYS, called, link, linkOf, list, ruleOf, shared, stayText, upper, warnings, wires } from './sim.js';
+import { STAYS, called, link, linkOf, list, matterThings, ruleOf, shared, stayText, upper, warnings, wires } from './sim.js';
 import { $, app, change, draw, guided, isEmpty, onDraw, onOpen, onSave } from './state.js';
 import { currentTab, hideToast, isPhone, onTab, openTab, setSize, setView, steps, toast } from './panel.js';
 import { flashPins, showPin } from './view-board.js';
@@ -110,7 +111,7 @@ onDraw('putway', () => {
   const twice = shared(app.s).length ? '<p><b>Do this for each board.</b> If the other one is a different kind, choose “Move this setup to another board” under the board’s name first, and wire it as this shows for that board.</p>' : '';
   const html = empty ? FIRST : twice + (navigator.serial
     ? '<p>Plug the board in with a USB data cable. There’s nothing to install and no code to write.</p><button data-putit class="main">Flash my board</button>' + (scans(app.s) ? '<p>When it’s done, choose “Open serial monitor” to see what it finds.</p>' : '')
-    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Flash my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>');
+    : '<p>This browser can’t reach a board. Send yourself a link to this setup and open it in Chrome or Edge on a computer. “Flash my board” is on its Code tab.</p><div class="chips"><button data-share class="main">Copy link to this setup</button><button data-putit="byhand">Use the Arduino IDE instead</button></div>') + (matterThings(app.s).length ? `<h3>Then pair it</h3>${pairing}` : '');
   if ($('putway').dataset.html !== html) $('putway').innerHTML = $('putway').dataset.html = html;
   $('seecode').hidden = empty;
   if (empty) see(false);

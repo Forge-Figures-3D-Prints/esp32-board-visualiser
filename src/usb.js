@@ -9,8 +9,9 @@ import { monitor } from './monitor.js';
 import { plot } from './plot.js';
 import { charts } from './charts.js';
 import { hex, likely, scanReader } from './i2c.js';
-import { SETUP_AT, encode, radio } from './setup.js';
-import { shared, warnings } from './sim.js';
+import { SETUP_AT, encode, kindOf } from './setup.js';
+import { matterThings, shared, warnings } from './sim.js';
+import { pairing } from './matter.js';
 import { $, app, cfg, go, guided } from './state.js';
 import { openTab } from './panel.js';
 
@@ -99,7 +100,7 @@ if (navigator.serial) {
 }
 // Flash my board: writes the setup on show to a real board. An example has an
 // image of its own sketch. Anything else goes on as data, beside firmware that runs it.
-const tell = (...html) => { $('flashing').innerHTML = html.map(h => h.startsWith('<ul') ? h : `<p>${h}</p>`).join(''); };
+const tell = (...html) => { $('flashing').innerHTML = html.map(h => /^<(ul|div)/.test(h) ? h : `<p>${h}</p>`).join(''); };
 let flashing = false, manifest = null, chosen = null, flashed = null;
 export function openFlasher() {
   $('flasher').showModal();
@@ -130,7 +131,7 @@ async function flash() {
     manifest ??= await fetch('/firmware/manifest.json').then(r => r.ok ? r.json() : Promise.reject(new Error('manifest')));
     // A two-port board prints on whichever port it was flashed through.
     const on = via(port.getInfo().usbVendorId) === 'direct' ? 'usb' : 'uart';
-    const entry = ex.setup ? manifest.runners?.[runnerKey(ex.board, radio(ex.setup), on)] : manifest.images[imageKey(ex.board, ex.preset, on)];
+    const entry = ex.setup ? manifest.runners?.[runnerKey(ex.board, kindOf(ex.setup), on)] : manifest.images[imageKey(ex.board, ex.preset, on)];
     if (!entry) throw new Error('manifest');
     const image = new Uint8Array(await fetch(`/firmware/${entry.file}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('manifest'))));
     tell('Connecting to the board. Keep it plugged in until this finishes.');
@@ -141,7 +142,7 @@ async function flash() {
     });
     flashed = port;
     $('flashmon').hidden = false;
-    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, flash the board again.'] : []), ...(ex.setup && shared(ex.setup).length ? ['Now do the same with your other board.'] : []), 'Open the serial monitor to see what it prints.');
+    tell(`Done. The board has restarted and is running ${ex.setup ? 'your setup' : `the <b>${ex.name}</b> example`}.`, ...(ex.setup ? ['If you change something here, flash the board again.'] : []), ...(ex.setup && shared(ex.setup).length ? ['Now do the same with your other board.'] : []), ...(ex.setup && matterThings(ex.setup).length ? [pairing] : []), 'Open the serial monitor to see what it prints.');
   } catch (e) {
     $('flashbar').hidden = true;
     if (e.name === 'WrongChip') {

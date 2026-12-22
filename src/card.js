@@ -29,7 +29,7 @@ export function cardSvg(b, s, use) {
 
 export function cardHtml(b, s, { use, url, notes, logo = '/assets/logo.webp' }) {
   const extra = b.extra.filter(id => (s.cfg[id]?.mode ?? 'off') !== 'off').map(id => `GPIO${id} (on the board, not the header): ${esc([s.cfg[id].label, use(id)].filter(Boolean).join(', '))}`);
-  const list = [...extra, ...(s.wifi ? ['Scans for Wi-Fi networks'] : []), ...(s.ble ? ['Scans for Bluetooth devices'] : []), ...(s.espnow ? ['Shares presses with other boards over ESP-NOW'] : []), ...notes];
+  const list = [...extra, ...(s.wifi ? ['Scans for Wi-Fi networks'] : []), ...(s.ble ? ['Scans for Bluetooth devices'] : []), ...(s.espnow ? ['Shares presses with other boards over ESP-NOW'] : []), ...(s.matter ? ['Joins a smart home app over Matter'] : []), ...notes];
   return `<header><img src="${logo}" alt="" width="40" height="40"><div><strong>${b.name}</strong><span>${b.chip} pinout, USB end at the top, seen from the component side. All GPIO are 3.3 V only.</span></div></header>
 ${cardSvg(b, s, use)}
 ${list.length ? `<ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}

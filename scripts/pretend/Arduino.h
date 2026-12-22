@@ -90,6 +90,39 @@ inline BLEClass BLE;
 // The data partition is the file named in SETUP.
 struct esp_partition_t { int x; };
 enum { ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, ESP_OK = 0 };
+// Matter, with an app that joins after 8 seconds, asks for something every 1.9, and hears back. As
+// in the real library, a change made here goes through the same call as one from the app. At 25.5 it leaves.
+#include <atomic>
+#include <functional>
+enum { MATTER_NETWORK_WIFI = 1 };
+inline int things_ = 0;
+struct OnOff_ {
+  int n = things_++; bool on = false; const char *name; std::function<bool(bool)> asks;
+  OnOff_(const char *k) : name(k) {}
+  void begin(bool v) { on = v; note("matter %d is a %s", n, name); }
+  void onChange(std::function<bool(bool)> f);
+  void setOnOff(bool v) { if (on == v) return; on = v; note("app hears %d %d", n, v); if (asks) asks(v); }
+};
+inline std::vector<OnOff_ *> onoffs_;
+inline void OnOff_::onChange(std::function<bool(bool)> f) { asks = f; onoffs_.push_back(this); }
+struct MatterOnOffLight : OnOff_ { MatterOnOffLight() : OnOff_("light") {} };
+struct MatterOnOffPlugin : OnOff_ { MatterOnOffPlugin() : OnOff_("plug") {} };
+struct MatterTemperatureSensor { int n = things_++; void begin() { note("matter %d is a temperature", n); } void setTemperature(double v) { note("app hears %d %.2f", n, v); } };
+struct MatterHumiditySensor { int n = things_++; void begin() { note("matter %d is a humidity", n); } void setHumidity(double v) { note("app hears %d %.2f", n, v); } };
+struct ArduinoMatter {
+  void selectNetwork(int k) { note("matter on %d", k); } void begin() { note("matter starts"); } bool isStackStarted() { return true; }
+  bool isDeviceCommissioned() { return answers_ && now_ >= 8000 && now_ < 25500; } bool isDeviceConnected() { return now_ > 12000; }
+  Text getManualPairingCode() { return Text("34970112332"); }
+};
+inline ArduinoMatter Matter;
+struct EspClass { void restart() { note("restart"); fflush(stdout); _Exit(0); } };
+inline EspClass ESP;
+inline void app_() {
+  if (onoffs_.empty() || !Matter.isDeviceCommissioned() || now_ % 1900 != 1899) return;
+  int n = now_ / 1900; OnOff_ &x = *onoffs_[n % onoffs_.size()]; bool on = n / 2 % 2;
+  note("app asks %d %d", x.n, on);
+  if (x.asks && x.asks(on)) x.on = on;
+}
 // Another board says something every 1.7 seconds. Some of it isn't for this sketch.
 struct esp_now_recv_info_t { int x; };
 struct esp_now_peer_info_t { uint8_t peer_addr[6]; int channel, ifidx; };
@@ -113,4 +146,4 @@ inline int esp_partition_read(const esp_partition_t *, size_t at, void *to, size
 }
 void setup();
 void loop();
-int main() { setup(); while (now_ < 26000) { hear_(); loop(); now_++; } }
+int main() { setup(); while (now_ < 26000) { hear_(); app_(); loop(); now_++; } }

@@ -20,7 +20,7 @@ function whichView() {
       if (k !== 'c3-supermini-v1' && !k.startsWith('ff-visualiser-')) continue;
       let s = null;
       try { s = JSON.parse(localStorage.getItem(k)); } catch { /* a damaged setup is no setup */ }
-      if (s && (s.wifi === true || s.ble === true || s.espnow === true || Object.values(s.cfg ?? {}).some(c => c && c.mode && c.mode !== 'off'))) return 'full';
+      if (s && (s.wifi === true || s.ble === true || s.espnow === true || s.matter === true || Object.values(s.cfg ?? {}).some(c => c && c.mode && c.mode !== 'off'))) return 'full';
     }
   } catch { /* storage is optional */ }
   return 'guided';

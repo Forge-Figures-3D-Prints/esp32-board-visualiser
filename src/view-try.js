@@ -3,7 +3,7 @@
 import { esc } from './page.js';
 import { PARTS, partsOf } from './parts.js';
 import { READINGS, amount, partOf } from './readings.js';
-import { SHOWS, active, called, canBeControlled, canControl, controls, driven, hear, level, link, list, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, settle, shared, shown, stayText, unshown, upper, usual, usualRule } from './sim.js';
+import { SHOWS, active, called, canBeControlled, canControl, controls, driven, hear, heard, level, link, list, matterThings, motorAt, partOrPin, press, reading, ruleOf, sense, sensorName, sensors, settle, shown, stayText, unshown, upper, usual, usualRule } from './sim.js';
 import { screenSvg, screenText } from './screen.js';
 import { $, app, change, draw, onDraw, onOpen } from './state.js';
 import { toast } from './panel.js';
@@ -38,9 +38,9 @@ function idea() {
 // Fills a box, for every link or only those with one pin. The buttons are only
 // replaced when there are different ones, so one being held down stays put.
 export function drawTry(box, only = null) {
-  const rows = controls(app.s).filter(([by, outs]) => only === null || by === only || outs.some(([g]) => g === only)), hint = only === null && idea(), reads = readings(only), both = shared(app.s).filter(g => rows.some(([, outs]) => outs.some(([x]) => x === g)));
+  const rows = controls(app.s).filter(([by, outs]) => only === null || by === only || outs.some(([g]) => g === only)), hint = only === null && idea(), reads = readings(only), both = heard(app.s).filter(g => rows.some(([, outs]) => outs.some(([x]) => x === g)));
   const lit = screenText(app.s) !== null && (only === null || partsOf(app.s.cfg[only]).includes('oled') || shown(app.s).some(x => x.by === only)), left = lit ? unshown(app.s) : [];
-  const html = `${rows.length + reads.length || lit ? `<h3>${rows.length + reads.length ? 'Try it' : 'On the display'}</h3>${lit ? `<div class="screen"></div>${left.length ? `<p class="small">The display has room for ${SHOWS} readings, so it leaves out ${left.map(x => `${READINGS[x.read].name.toLowerCase()} from ${esc(sensorName(app.s, x.by, partOf(x.read)))}`).join(' and ')}.</p>` : shown(app.s).length ? '' : '<p class="small">Add a sensor, such as a BME280, to show its readings here.</p>'}` : ''}${rows.map(([by]) => `<div class="try"><button id="${box.id}-go${by}" data-try="${by}" aria-describedby="${box.id}-${by}">${verb(by)} ${esc(say(by))}</button><p id="${box.id}-${by}" role="status"></p></div>`).join('')}${both.map(g => `<div class="try"><button data-other="${g}" aria-describedby="${box.id}-o${g}">Switch ${esc(say(g))} from your other board</button><p id="${box.id}-o${g}" role="status"></p></div>`).join('')}${reads.map(({ by, read, outs }) => slide(box.id, by, read, outs, by === only && read === 'analog-volts')).join('')}` : ''}
+  const html = `${rows.length + reads.length || lit ? `<h3>${rows.length + reads.length ? 'Try it' : 'On the display'}</h3>${lit ? `<div class="screen"></div>${left.length ? `<p class="small">The display has room for ${SHOWS} readings, so it leaves out ${left.map(x => `${READINGS[x.read].name.toLowerCase()} from ${esc(sensorName(app.s, x.by, partOf(x.read)))}`).join(' and ')}.</p>` : shown(app.s).length ? '' : '<p class="small">Add a sensor, such as a BME280, to show its readings here.</p>'}` : ''}${rows.map(([by]) => `<div class="try"><button id="${box.id}-go${by}" data-try="${by}" aria-describedby="${box.id}-${by}">${verb(by)} ${esc(say(by))}</button><p id="${box.id}-${by}" role="status"></p></div>`).join('')}${both.map(g => `<div class="try"><button data-other="${g}" aria-describedby="${box.id}-o${g}">Switch ${esc(say(g))} from your ${app.s.matter ? 'app' : 'other board'}</button><p id="${box.id}-o${g}" role="status"></p></div>`).join('')}${reads.map(({ by, read, outs }) => slide(box.id, by, read, outs, by === only && read === 'analog-volts')).join('')}` : ''}
 ${hint ? `<div class="note idea"><p>Should ${esc(hint[2] ? sensorName(app.s, hint[0], hint[2]) : say(hint[0]))} switch ${esc(say(hint[1]))}?</p><button data-join="${hint}">Link them</button></div>` : ''}`;
   if (box.dataset.html !== html) box.innerHTML = box.dataset.html = html;
   box.hidden = !rows.length && !reads.length && !hint && !lit;
@@ -53,19 +53,19 @@ ${hint ? `<div class="note idea"><p>Should ${esc(hint[2] ? sensorName(app.s, hin
     if (p.textContent !== says) p.textContent = says;
   }
   for (const g of both) {
-    const p = $(`${box.id}-o${g}`), says = `Both boards have it ${glows(g) ? 'on' : 'off'}.`;
+    const p = $(`${box.id}-o${g}`), says = app.s.matter ? `Your app shows it ${glows(g) ? 'on' : 'off'}.` : `Both boards have it ${glows(g) ? 'on' : 'off'}.`;
     if (p.textContent !== says) p.textContent = says;
   }
   for (const { by, read, outs } of reads) {
-    const v = reading(app.s, by, read), id = `${box.id}-${by}-${read}`, r = $(id), says = outs.map(g => `${upper(say(g))} is ${glows(g) ? 'on' : 'off'}.`).join(' '), p = $(`${id}-p`);
+    const v = reading(app.s, by, read), id = `${box.id}-${by}-${read}`, r = $(id), sent = matterThings(app.s).some(x => x.by === by && x.read === read), says = [...outs.map(g => `${upper(say(g))} is ${glows(g) ? 'on' : 'off'}.`), ...(sent ? [`Your app shows ${amount(read, v)}.`] : [])].join(' '), p = $(`${id}-p`);
     if (r && r !== dragged) r.value = v;
     if (r) { $(`${id}-o`).textContent = amount(read, v); r.setAttribute('aria-valuetext', amount(read, v)); }
     if (p.textContent !== says) p.textContent = says;
   }
 }
-// Each reading that controls something or is on the display, and what it controls.
+// Each reading that controls something, or is on the display or in an app, and what it controls.
 function readings(only) {
-  const all = new Map(shown(app.s).map(({ by, read }) => [`${by}:${read}`, { by, read, outs: [] }]));
+  const all = new Map([...shown(app.s), ...matterThings(app.s).filter(x => x.read)].map(({ by, read }) => [`${by}:${read}`, { by, read, outs: [] }]));
   for (const [g] of list(app.s)) {
     const r = ruleOf(app.s, g), k = r && `${r.by}:${r.read}`;
     if (r) all.set(k, { by: r.by, read: r.read, outs: [...(all.get(k)?.outs ?? []), g] });

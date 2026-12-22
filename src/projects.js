@@ -4,7 +4,7 @@
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
 import { addPart } from './pick.js';
-import { blank, blinks, called, inBus, link, list, motorAt, motorDoes, motors, shared, stayText, switches, tidy } from './sim.js';
+import { blank, blinks, called, inBus, link, list, matterThings, motorAt, motorDoes, motors, shared, stayText, switches, tidy } from './sim.js';
 
 export const PROJECTS = {
   scan: { name: 'Wi-Fi and Bluetooth scanner', does: 'Lists the Wi-Fi networks and Bluetooth devices around you, with how strong each signal is.', parts: [], needs: 'only the board', note: 'There’s nothing to wire. It just listens, and never joins or connects to anything.',
@@ -21,6 +21,15 @@ export const PROJECTS = {
   espnow: { name: 'ESP-NOW light switch', does: 'A press on either of two boards switches the light on both. They talk straight to each other, with no router.', parts: ['button', 'led'], needs: 'two ESP32 boards, and for each a push button, an LED and a 220 to 330 Ω resistor',
     note: 'Any other board nearby running this switches too, so don’t use it for anything that matters.',
     set: (s, at) => ({ ...link(s, +at.led, +at.button, { toggle: true }), espnow: true }) },
+  matterlight: { name: 'Matter light', does: 'A light you can switch from a smart home app or with a button.', parts: ['button', 'led'], needs: 'a push button, an LED, a 220 to 330 Ω resistor, and a smart home app that works with Matter', matter: true,
+    note: 'For trying Matter out at home. Apps will say it’s uncertified.',
+    set: (s, at) => ({ ...link(s, +at.led, +at.button, { toggle: true }), matter: true }) },
+  matterplug: { name: 'Matter plug', does: 'Switches something small from a smart home app or with a button.', parts: ['button', 'relay'], needs: 'a push button, a relay module, something that runs on 24 V or less with its own supply, and a smart home app that works with Matter', matter: true,
+    note: 'Only for low-voltage things. Never connect it to mains.',
+    set: (s, at) => ({ ...link(s, +at.relay, +at.button, { toggle: true }), matter: true }) },
+  matterroom: { name: 'Matter room sensor', does: 'Shows the temperature and humidity of a room in a smart home app.', parts: ['bme280'], needs: 'a BME280 sensor and a smart home app that works with Matter', matter: true,
+    note: 'For trying Matter out at home. Apps will say it’s uncertified.',
+    set: s => ({ ...s, matter: true }) },
 };
 
 // What a project's card says on a board.
@@ -29,6 +38,7 @@ export const card = (board, k) => ({ ...PROJECTS[k], ...PROJECTS[k].on?.(BOARDS[
 // The setup for a project on a board: { s }, or { why } if that board can't do it.
 export function project(board, k) {
   const p = PROJECTS[k], at = {};
+  if (p.matter && !BOARDS[board].c.matter) return { why: `This board can’t do this one. Its ${BOARDS[board].chip} can’t pair with a smart home app from here. Boards with an S3, C3 or C6 can.` };
   if (p.parts.some(x => PARTS[x].i2c) && !BOARDS[board].bus.I2C) return { why: 'This board can’t do this one. It has no I2C pins set aside, and the display needs them.' };
   let s = blank(board);
   for (const x of p.parts) {
@@ -60,5 +70,6 @@ export function willDo(s) {
   if (s.wifi) says.push('It prints nearby Wi-Fi networks every 5 seconds.');
   if (s.ble) says.push('It prints nearby Bluetooth devices every 10 seconds.');
   if (s.espnow && !shared(s).length) says.push('ESP-NOW has nothing to share yet, so it does nothing.');
+  if (s.matter && !matterThings(s).length) says.push('Matter has nothing for your app yet, so it does nothing.');
   return says;
 }

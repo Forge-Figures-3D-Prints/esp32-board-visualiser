@@ -98,6 +98,7 @@ export function esphome(s) {
   if (s.wifi) add('sensor', 'platform: wifi_signal  # its own connection: ESPHome doesn’t list other networks', 'name: "Wi-Fi signal"', 'update_interval: 30s');
   if (s.ble && b.c.ble) top.push(['esp32_ble_tracker:  # listens for Bluetooth devices. Add a sensor for each one you want to follow']);
   if (s.espnow) notes.push('ESP-NOW isn’t in this file. Boards running ESPHome can switch each other through Home Assistant instead.');
+  if (s.matter) notes.push('Matter isn’t in this file. ESPHome joins Home Assistant in its own way instead.');
   const blocks = [
     ['esphome:', `  name: ${s.board}`, `  friendly_name: ${q(b.name)}`],
     ['esp32:', `  variant: ${b.chip.toLowerCase().replace('-', '')}`],

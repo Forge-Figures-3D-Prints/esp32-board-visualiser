@@ -14,7 +14,13 @@ const SCANS = {
   wifi: { name: 'Wi-Fi scan', about: 'Lists nearby networks and their signal strength', find: 'wireless signal strength rssi network', does: 'Prints nearby networks every 5 seconds' },
   ble: { name: 'Bluetooth scan', about: 'Lists nearby Bluetooth Low Energy devices', find: 'wireless ble devices beacon', does: 'Prints nearby devices every 10 seconds. It never connects or pairs' },
   espnow: { name: 'ESP-NOW', about: 'Each press switches things on your other boards too, with no router', find: 'wireless remote radio two boards peer esp now espnow', does: 'Each press also switches the same thing on your other boards' },
+  matter: { name: 'Matter', about: 'Puts what a button switches, and what your sensors read, in a smart home app', find: 'wireless smart home app apple homekit google alexa assistant wifi phone', does: 'What a button switches, and any temperature and humidity, are in your smart home app too' },
 };
+// Why one can't be added, if it can't. Matter has the radio to itself.
+function whyNot(k) {
+  const { b, s } = app, other = Object.keys(SCANS).filter(x => x !== k && s[x] && (k === 'matter' || x === 'matter'));
+  return s[k] ? 'Already in your setup' : k === 'ble' && !b.c.ble ? `The ${b.chip} has no Bluetooth` : k === 'matter' && !b.c.matter ? `The ${b.chip} can’t pair with a smart home app from here` : other.length ? `Can’t run beside ${other.map(x => SCANS[x].name).join(' or ')}. Remove it to add this` : '';
+}
 const onPins = (s, g) => partPins(s, g).map(x => `GPIO${x}`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
 let adding = true;  // whether the parts list is open, once there's a setup
 let own = false;  // the same in Guided, where it starts closed
@@ -47,11 +53,11 @@ function drawHave() {
   $('clear').hidden = empty;
 }
 function drawParts() {
-  const { b, s } = app, words = $('find').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const { s } = app, words = $('find').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const match = p => { const t = `${p.name} ${p.about} ${p.find}`.toLowerCase(); return words.every(w => t.includes(w)); };
   const focus = document.activeElement?.dataset?.add;
   const parts = Object.entries(PARTS).filter(([, p]) => match(p)).map(([k, p]) => [k, p, addPart(s, k).why]);
-  const scans = Object.entries(SCANS).filter(([, p]) => match(p)).map(([k, p]) => [k, p, s[k] ? 'Already in your setup' : k === 'ble' && !b.c.ble ? `The ${b.chip} has no Bluetooth` : '']);
+  const scans = Object.entries(SCANS).filter(([, p]) => match(p)).map(([k, p]) => [k, p, whyNot(k)]);
   $('catalogue').innerHTML = [...parts, ...scans].map(([k, p, why]) => `<li><div class="item"><b>${p.name}</b><span>${why || p.about}</span></div><button data-add="${k}" aria-label="Add ${p.name}"${why ? ' disabled' : ''}>Add</button></li>`).join('');
   $('nofind').hidden = !!(parts.length + scans.length);
   if (focus) $('catalogue').querySelector(`[data-add="${focus}"]:enabled`)?.focus({ preventScroll: true });

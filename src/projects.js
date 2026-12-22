@@ -1,6 +1,6 @@
 // The projects Guided starts from. Each is an ordinary setup made from parts, with
-// its pins picked for the board. None has been tried on a real board yet, so nothing
-// here may say so.
+// its pins picked for the board. Only the Matter light has been tried on a real board (an
+// ESP32-C3 SuperMini, from Google Home, 2026-12-22), so nothing here may say another has.
 import { BOARDS } from './boards.js';
 import { PARTS, partsOf } from './parts.js';
 import { addPart } from './pick.js';

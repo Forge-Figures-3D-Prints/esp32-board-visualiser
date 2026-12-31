@@ -137,7 +137,7 @@ It builds both for your computer against a pretend Arduino (`scripts/pretend`), 
 - `src/page.js`: each board's address, title, description and social tags, shared by the page and the build
 - `scripts/build.js`: builds `dist/` with one page per board, `robots.txt` and `sitemap.xml`
 - `scripts/serve.js`: the local server
-- `assets/`: logo, favicon and fonts, copied from the Forge & Figures site, and `og.png`, the image shown when a link is shared
+- `assets/`: logo, favicon and fonts, copied from the Forge & Figures site, and `og-card.png`, the image shown when a link is shared (`og.png` is the older one, kept for links shared before 2027)
 - `vendor/esptool-js/`: Espressif’s browser library, version 0.7.1, unmodified (Apache 2.0). Loaded only when someone starts a detection or a flash
 - `firmware/`: the built example images and their manifest
 - `test/`: tests for the pin data, simulator, board detection, flashing, firmware, serial monitor and pages

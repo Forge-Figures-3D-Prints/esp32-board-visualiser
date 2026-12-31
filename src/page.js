@@ -45,7 +45,7 @@ export function docs(id) {
 
 // <head> tags beyond the title and description: canonical, social cards and structured data.
 export function headTags(id) {
-  const m = meta(id), b = BOARDS[id], image = `${SITE}/assets/og.png`;
+  const m = meta(id), b = BOARDS[id], image = `${SITE}/assets/og-card.png`;
   const app = {
     '@type': 'WebApplication',
     name: id === DEFAULT ? 'ESP32 board visualiser' : `${b.name} visualiser`,
@@ -70,8 +70,8 @@ export function headTags(id) {
   const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
   return [
     `<link rel="canonical" href="${m.url}">`,
-    '<meta name="theme-color" content="#eeeeee" media="(prefers-color-scheme: light)">',
-    '<meta name="theme-color" content="#0f1a2b" media="(prefers-color-scheme: dark)">',
+    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
+    '<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">',
     '<meta property="og:type" content="website">',
     '<meta property="og:site_name" content="Forge &amp; Firmware">',
     `<meta property="og:title" content="${esc(m.title)}">`,

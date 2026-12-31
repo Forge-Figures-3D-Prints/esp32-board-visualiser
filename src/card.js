@@ -22,7 +22,7 @@ export function cardSvg(b, s, use) {
     const a = dir < 0 ? 'end' : 'start', tx = x2 + dir * 22;
     const words = [['n', name], ['r', role(p)], ['u', cut(says)]].filter(([, t]) => t);
     if (dir < 0) words.reverse();
-    return `<path d="M${at.x} ${at.y}L${x1} ${y1}H${edge}L${x2 - dir * 4} ${y}H${x2}" class="${says ? 'on' : ''}"/><rect x="${x2 + (dir < 0 ? -12 : 2)}" y="${y - 6}" width="10" height="12" rx="2" fill="${PIN_COLORS[p.color][1]}" stroke="#777"/><text x="${tx}" y="${y + 4.5}" text-anchor="${a}">${words.map(([c, t], i) => `<tspan class="${c}"${i ? ' dx="7"' : ''}>${esc(t)}</tspan>`).join('')}</text>`;
+    return `<path d="M${at.x} ${at.y}L${x1} ${y1}H${edge}L${x2 - dir * 4} ${y}H${x2}" class="${says ? 'on' : ''}"/><rect x="${x2 + (dir < 0 ? -12 : 2)}" y="${y - 6}" width="10" height="12" rx="5" fill="${PIN_COLORS[p.color][1]}" stroke="#0b0b0b"/><text x="${tx}" y="${y + 4.5}" text-anchor="${a}">${words.map(([c, t], i) => `<tspan class="${c}"${i ? ' dx="7"' : ''}>${esc(t)}</tspan>`).join('')}</text>`;
   }).join('');
   return `<svg class="pinout" viewBox="${-SIDE - gutter} ${top} ${w + (SIDE + gutter) * 2} ${bottom - top}">${board.replace('<svg ', `<svg class="mini" x="0" y="-20" width="${w}" height="${total}" `)}${side('left')}${side('right')}</svg>`;
 }

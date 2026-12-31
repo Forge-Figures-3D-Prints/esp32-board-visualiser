@@ -6,13 +6,14 @@
 <title>ESP32 board visualiser | Forge &amp; Firmware</title>
 <meta name="description" content="Explore the pins of common ESP32, S2, S3, C3 and C6 boards and simulate their GPIO, no board needed. From Forge &amp; Firmware.">
 <link rel="icon" type="image/png" href="/assets/favicon-32x32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <script src="/src/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
   <div id="brand">
-    <a href="https://forgeandfigures.co.za/smart-home-electronics"><img src="/assets/logo.webp" alt="" width="44" height="44">Forge &amp; Firmware</a>
+    <a href="https://forgeandfigures.co.za/smart-home-electronics"><svg class="mark" viewBox="44 24 117 157" aria-hidden="true"><path d="M44 24H154L146 42H62V162H44Z"/><path d="M80 61H161L152 79H80Z"/><path d="M80 99H144L136 116H98V181H80Z"/></svg>Forge &amp; Firmware</a>
     <div id="tools"><span>Part of Forge &amp; Figures</span><button id="theme" type="button" aria-label="Switch theme"></button></div>
   </div>
 </header>
@@ -128,7 +129,7 @@
 </section>
 <footer>
   <div id="sign">
-    <img src="/assets/logo.webp" alt="" width="56" height="56">
+    <svg class="mark" viewBox="44 24 117 157" aria-hidden="true"><path d="M44 24H154L146 42H62V162H44Z"/><path d="M80 61H161L152 79H80Z"/><path d="M80 99H144L136 116H98V181H80Z"/></svg>
     <div><strong>Forge &amp; Firmware</strong><p>ESP32 hardware, smart device enclosures and prototyping, from the Forge &amp; Figures studio in Cape Town.</p></div>
   </div>
   <nav aria-labelledby="foottool"><h2 id="foottool">This tool</h2><ul><li><a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser">Code on GitHub</a></li><li><a href="https://github.com/Forge-Figures-3D-Prints/esp32-board-visualiser/issues">Report a problem or suggest something</a></li></ul></nav>
@@ -160,13 +161,13 @@
   <h2 id="findertitle">Detect my board</h2>
   <div id="finding" role="status"></div>
   <label class="check" id="autowrap"><input type="checkbox" id="autodetect"> Detect it automatically whenever it’s plugged in</label>
-  <div class="chips"><button id="pickport">Choose port</button><button data-close>Close</button></div>
+  <div class="chips"><button id="pickport" class="main">Choose port</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="flasher" aria-labelledby="flashertitle">
   <h2 id="flashertitle">Flash my board</h2>
   <div id="flashing" role="status"></div>
   <progress id="flashbar" max="1" value="0" hidden></progress>
-  <div class="chips"><button id="flashport">Choose port</button><button id="flashmon" hidden>Open serial monitor</button><button id="byhand">Use the Arduino IDE instead</button><button data-close>Close</button></div>
+  <div class="chips"><button id="flashport" class="main">Choose port</button><button id="flashmon" class="main" hidden>Open serial monitor</button><button id="byhand">Use the Arduino IDE instead</button><button data-close>Close</button></div>
 </dialog>
 <dialog id="whole" aria-labelledby="wholetitle">
   <h2 id="wholetitle"></h2>
@@ -179,7 +180,7 @@
   <h2 id="movertitle">Move to another board</h2>
   <div class="field"><label for="moveto">Which board?</label><select id="moveto"></select></div>
   <div id="moved" role="status"></div>
-  <div class="chips"><button id="domove">Move it</button><button data-close>Cancel</button></div>
+  <div class="chips"><button id="domove" class="main">Move it</button><button data-close>Cancel</button></div>
 </dialog>
 <dialog id="battery" aria-labelledby="batterytitle">
   <h2 id="batterytitle">Battery life estimate</h2>

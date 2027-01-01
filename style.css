@@ -18,11 +18,11 @@ h1,h2{letter-spacing:-.04em;font-weight:700}h1{font-size:clamp(30px,4vw,44px)}h2
 p{margin:0;max-width:68ch}a{color:inherit;text-decoration-thickness:2px;text-underline-offset:4px}
 header,#bar,#notices,#work,#about,footer{padding-inline:max(16px,calc((100vw - 1440px)/2 + 24px))}
 header{padding-block:14px 0}
-/* The header stays in view while the page scrolls. On phones the logo row scrolls away, to leave room for the board. Very short screens keep none of it.
+/* The controls stay in view while the page scrolls; the logo row above them (58px, 52px on phones) scrolls away, to leave room for the board. Very short screens keep none of it.
    --lid is how much of the screen it covers: the panel, and anything scrolled to, stops below it. */
 @media(min-height:600px){
-html{--lid:136px;scroll-padding-top:var(--lid)}
-#top{position:sticky;z-index:8;top:0;background:var(--bg)}
+html{--lid:78px;scroll-padding-top:var(--lid)}
+#top{position:sticky;z-index:8;top:-58px;background:var(--bg)}
 }
 @media(min-height:600px) and (max-width:899.98px){html{--lid:108px}#top{top:-52px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

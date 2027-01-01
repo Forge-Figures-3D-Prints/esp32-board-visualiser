@@ -18,6 +18,13 @@ h1,h2{letter-spacing:-.04em;font-weight:700}h1{font-size:clamp(30px,4vw,44px)}h2
 p{margin:0;max-width:68ch}a{color:inherit;text-decoration-thickness:2px;text-underline-offset:4px}
 header,#bar,#notices,#work,#about,footer{padding-inline:max(16px,calc((100vw - 1440px)/2 + 24px))}
 header{padding-block:14px 0}
+/* The header stays in view while the page scrolls. On phones the logo row scrolls away, to leave room for the board. Very short screens keep none of it.
+   --lid is how much of the screen it covers: the panel, and anything scrolled to, stops below it. */
+@media(min-height:600px){
+html{--lid:136px;scroll-padding-top:var(--lid)}
+#top{position:sticky;z-index:8;top:0;background:var(--bg)}
+}
+@media(min-height:600px) and (max-width:899.98px){html{--lid:108px}#top{top:-52px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #boards h3{font:700 17px/1.2 var(--display);letter-spacing:-.02em;margin:0 0 4px;padding:0 12px}
 #boards ul,.found{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:2px}
@@ -85,7 +92,7 @@ select{appearance:none;padding-right:44px;background:linear-gradient(45deg,trans
 .held .knob{fill:#91a9ff}
 #state{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:15px}#problems{padding:4px 12px;border-radius:14px;background:var(--s3);color:var(--k)}
 
-#panel{position:sticky;top:12px;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;height:calc(100vh - 152px);min-height:420px;max-height:860px;background:var(--paper);border:var(--line);border-radius:24px;overflow:clip}
+#panel{position:sticky;top:var(--lid,12px);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;height:calc(100vh - 152px);min-height:420px;max-height:860px;background:var(--paper);border:var(--line);border-radius:24px;overflow:clip}
 #handle,#shut{display:none}
 #tabs{display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:4px;border-bottom:var(--line);padding:8px}
 #fold{border:0;border-bottom:var(--line);border-radius:0;width:52px;padding:0;display:grid;place-items:center}#fold .caret{width:9px;height:9px;margin:0 4px 0 0;transform:rotate(-45deg)}#fold:focus-visible{outline-offset:-6px;border-radius:0 20px 0 0}

@@ -115,18 +115,18 @@ $('tabs').addEventListener('keydown', e => {
 // Typing needs room for the on-screen keyboard.
 $('body').addEventListener('focusin', e => { if (isPhone() && e.target.matches('input:not([type=range]),textarea')) setSize('full'); });
 
-// Scrolls the page just enough that el is clear of the sheet, with the others too if they fit.
+// Scrolls the page just enough that el is clear of the sheet and the header, with the others too if they fit.
 const HALF = .45;
 export function reveal(el, others = []) {
   if (!el || (isPhone() && size === 'full')) return;
-  const bottom = innerHeight - (isPhone() ? size === 'half' ? innerHeight * HALF : 104 : 0), room = bottom - 24;
+  const bottom = innerHeight - (isPhone() ? size === 'half' ? innerHeight * HALF : 104 : 0), lid = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, room = bottom - lid - 24;
   const box = list => { const r = list.map(x => x.getBoundingClientRect()); return [Math.min(...r.map(x => x.top)), Math.max(...r.map(x => x.bottom))]; };
   let [a, z] = box([el, ...others]);
   if (z - a > room) [a, z] = box([el]);
-  let by = a < 12 || z > bottom - 12 ? (a + z - bottom) / 2 : 0;
+  let by = a < lid + 12 || z > bottom - 12 ? (a + z - bottom - lid) / 2 : 0;
   // Scrolled past the board on a computer, the end of the work area pushes the panel's top off-screen.
   const top = $('work').getBoundingClientRect().bottom - 48 - by - $('panel').offsetHeight;
-  if (!isPhone() && top < 0) by += top - 12;
+  if (!isPhone() && top < lid) by += top - (lid || 12);
   if (by) scrollBy({ top: by, behavior: glide() });
 }
 

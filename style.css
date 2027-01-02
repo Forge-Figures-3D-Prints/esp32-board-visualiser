@@ -243,6 +243,8 @@ footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-botto
 @media(max-width:350px){[data-view=guided] #tabs{gap:18px;padding-inline:4px}#tabs .g{font-size:14px}#tabs .g+.g::before{left:-14px}}
 @media(max-width:350px){#rig.dense .pin::before{width:6px;left:3px}#rig.dense #left .pin::before{left:auto;right:3px}#pick{line-height:1.1;text-align:start}#pick b{font-size:14px;white-space:normal}}
 @media(max-width:600px){.pin.bad{position:relative}.pin.bad::after{position:absolute;top:-7px;left:-5px}#right .pin.bad::after{left:auto;right:-5px}#tabs .count{position:absolute;top:-2px;right:-4px}}
+#play{display:flex;align-items:center;gap:16px;width:100%;padding:10px;text-align:start;border-radius:20px}#play[hidden]{display:none}#play img{flex:none;width:128px;height:auto;border-radius:12px}#play strong{display:block;font:700 20px/1.15 var(--display);letter-spacing:-.03em;margin-bottom:4px}#watch{flex:none}#watch iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:20px;background:#000}
+@media(max-width:700px){#play{gap:12px}#play img{width:96px}#play strong{font-size:18px}#play span{font-size:15px}}
 /* The things to play with in the welcome window, from src/welcome-demos.js. */
 .demo{display:flex;align-items:center;justify-content:center;gap:8px;height:104px;margin-bottom:12px;padding:8px;background:#fff;border-radius:14px;overflow:hidden}
 #welcome .demo button{display:grid;grid-template-rows:minmax(0,1fr);place-items:center;min-height:0;height:88px;padding:6px;border-color:transparent;border-radius:14px;background:none;color:var(--ink);touch-action:manipulation}

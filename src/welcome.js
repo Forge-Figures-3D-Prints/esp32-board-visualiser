@@ -18,6 +18,22 @@ function start(view, tab) {
   openTab(tab);
   draw();
 }
+// The walkthrough video. Nothing is asked of YouTube until someone presses play, and closing the
+// window takes the player away, so it can't carry on unseen.
+$('play').addEventListener('click', () => {
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube-nocookie.com/embed/EatTIpTc8BU?autoplay=1&rel=0';
+  f.title = 'ESP32 visualiser walkthrough video';
+  f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+  f.allowFullscreen = true;
+  $('play').hidden = true;
+  $('watch').append(f);
+  f.focus();
+});
+$('welcome').addEventListener('close', () => {
+  $('watch').querySelector('iframe')?.remove();
+  $('play').hidden = false;
+});
 $('what').addEventListener('click', show);
 $('towards').addEventListener('click', () => start('guided', 'choose'));
 $('topins').addEventListener('click', () => start('full', 'build'));

@@ -2,6 +2,7 @@
 import { PARTS } from './parts.js';
 import { addPart, removePart } from './pick.js';
 import { esc } from './page.js';
+import { setOrigin } from './saved.js';
 import { EXAMPLES, blank, initial, level, linkText, partPins, presets, wires } from './sim.js';
 import { $, app, cfg, change, guided, isEmpty, onDraw, onOpen } from './state.js';
 import { glide, openTab, toast } from './panel.js';
@@ -88,6 +89,7 @@ function add(k) {
 function load(k) {
   const had = !isEmpty(app.s), n = initial(app.b.id, k);
   adding = false;
+  setOrigin(app.b.id);
   change(n);
   shown();
   flashPins(wires(n)[0]?.g ?? Object.keys(n.cfg)[0]);

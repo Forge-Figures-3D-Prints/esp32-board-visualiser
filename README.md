@@ -18,6 +18,7 @@
 - **Picks the pins for you.** Add any of 20 common parts, such as a relay, servo, DHT22 or OLED display, and it draws the wiring.
 - **Simulates the setup.** Press buttons, move sensor readings and see what switches.
 - **Writes the code**, as an Arduino sketch or an ESPHome file.
+- **Saves your setups** by name in your browser, or as files you can keep and open on another device.
 - **Flashes your board over USB** from the browser, with nothing to compile. It has a serial monitor with charts too.
 - **Shares a setup** as a link or a printable pinout card.
 

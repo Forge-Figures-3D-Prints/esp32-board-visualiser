@@ -6,6 +6,7 @@ import { fullSvg } from './diagram.js';
 import { esc } from './page.js';
 import { pairing } from './matter.js';
 import { PROJECTS, card, project, willDo } from './projects.js';
+import { setOrigin } from './saved.js';
 import { READINGS } from './readings.js';
 import { STAYS, called, link, linkOf, list, matterThings, ruleOf, shared, stayText, upper, warnings, wires } from './sim.js';
 import { $, app, change, draw, guided, isEmpty, onDraw, onOpen, onSave } from './state.js';
@@ -34,6 +35,7 @@ function make(k) {
   const had = !isEmpty(app.s), { s } = project(app.b.id, k);
   wire = null;
   app.sel = null;
+  setOrigin(app.b.id);
   change(s);
   if (isPhone()) setSize('half');
   const [first] = wires(s);

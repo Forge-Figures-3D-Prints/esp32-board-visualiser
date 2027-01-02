@@ -936,6 +936,9 @@ export function sketch(s) {
   return `${top.length ? top.join('\n') + '\n\n' : ''}${vars.length ? vars.join('\n') + '\n\n' : ''}${fns.length ? fns.join('\n\n') + '\n\n' : ''}void setup() {\n${body(setup)}${setup.length ? '\n' : ''}}\n\nvoid loop() {\n${body(loop)}${loop.length ? '\n' : ''}}\n`;
 }
 
+export const isEmpty = s => !s.wifi && !s.ble && !s.espnow && !s.matter && !Object.values(s.cfg).some(c => c.mode !== 'off');
+// What's worth keeping of a setup: what was chosen, not what the simulation is doing. restore() reads it back.
+export const pack = ({ cfg, wifi, ble, espnow, matter }) => ({ cfg, wifi: !!wifi, ble: !!ble, espnow: !!espnow, matter: !!matter });
 // Saved state comes from localStorage, so keep only what the simulator understands.
 export function restore(raw, board = DEFAULT) {
   const matter = raw?.matter === true && !!BOARDS[board].c.matter; // it has the radio to itself

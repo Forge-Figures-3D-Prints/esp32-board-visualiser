@@ -56,14 +56,15 @@ These parts use real hardware, all in Chrome or Edge on a computer:
 These work anywhere, with no board:
 
 - Any pin in use can be given a name, such as “Door sensor”. Names never go into the sketch, so a named example can still be flashed.
-- “Copy link to this setup” in the Share menu puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it. A link with parts in it opens on the Wiring tab.
+- “Copy link to this setup” in the “Save & share” menu puts the pins, their settings and names in the address after a `#`, which browsers don't send to the server. Opening one shows that setup without replacing the visitor's own saved one until they change something, and “Go back to mine” returns to it. A link with parts in it opens on the Wiring tab.
+- “Saved setups” in the same menu keeps any number of setups by name, for any board, in the visitor's browser (`ff-saved-setups`). A saved one only changes when someone saves over it. Opening one replaces the setup kept for its board, after offering to save that first, and Undo takes it back. “Download” writes one as a `.json` file, and “Open a file” adds it to the list and opens it. Everything read back goes through `restore()`, as links do. Wiring ticks and simulated readings aren't saved.
 - Adding a part (an LED, a relay, a DHT22, an OLED display and so on) picks good pins for it, keeps everything already set up, shows the wiring and writes the sketch. “Undo” takes back any change. Parts and their wiring notes live in `src/parts.js`. Some sketches need an Arduino library, and the page says which.
 - The drawings on the Wiring tab come from `src/diagram.js`. Every part is drawn chip side up. The part goes on the side of the board with most of its pins (the motor driver always on the left, so its signal pins face the board), and its own pins are put in an order that keeps wires from crossing, which the tests check for every part on every board. Real parts order their pins differently, so the page says to go by the printed names.
 - Wiring ticks are kept on the visitor's device for each board (`ff-wired-<board>`). They're never part of a link, and a part's ticks go when its pins change.
 - “Move this setup to another board”, under the board's name, carries a setup over, finding each pin's nearest match, and lists what changes and what that board can't do before anything moves.
 - “ESPHome” on the Code tab gives the same setup as an ESPHome file for Home Assistant. Wi-Fi details stay in ESPHome's own secrets file.
 - The battery life estimate starts from each board's published sleep current where there is one (`src/battery.js`). For the rest it only knows the chip's own figure, so it says “at best”.
-- “Print pinout card” in the Share menu prints one A4 page (two for a long list of parts) with every pin labelled, what each is used for, and the wiring notes. Choose “Save as PDF” in the print window for a file.
+- “Print pinout card” in the “Save & share” menu prints one A4 page (two for a long list of parts) with every pin labelled, what each is used for, and the wiring notes. Choose “Save as PDF” in the print window for a file.
 
 The sun/moon button in the header switches between light and dark. With no choice saved (`localStorage.theme`) the page follows the computer's setting; `src/theme.js` applies a saved choice before the page draws, as its own file because the CSP allows no inline scripts.
 
@@ -127,6 +128,7 @@ It builds both for your computer against a pretend Arduino (`scripts/pretend`), 
 - `src/card.js`: the printed pinout card
 - `src/draw.js`: the board drawing
 - `src/app.js`: joins the page up: choosing and moving between boards, sharing, printing and the theme
+- `src/saved.js`: saved setups, their names and the file format; `src/view-saved.js` is their window
 - `src/state.js`: the open board, its setup, saving and undo
 - `src/panel.js`: the panel's tabs and sizes, the menus and the messages that pop up
 - `src/view-board.js`, `view-build.js`, `view-pin.js`, `view-wiring.js`, `view-code.js` and `view-battery.js`: the board and each tab

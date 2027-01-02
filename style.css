@@ -268,3 +268,9 @@ footer{padding-bottom:calc(45vh + 24px)}[data-sheet=closed] footer{padding-botto
 @media(max-width:350px){.demo{gap:2px}#welcome .demo .push{padding:0;height:60px}.demo .fan{height:56px}}
 /* On a short computer screen the buttons stay in view, as they do on phones. */
 @media(min-width:700.02px) and (max-height:740px){#welcome .chips{position:sticky;bottom:-28px;margin:0 -28px -28px;padding:14px 28px 20px;background:var(--paper);border-top:var(--line)}}
+/* Saved setups, from src/view-saved.js. */
+#savedbox{width:min(560px,calc(100vw - 32px))}#savedtitle{outline:0}#savedbox label{display:block}#saving>div,#renaming{display:flex;flex-wrap:wrap;gap:8px}#saving input,#renaming input{flex:1 1 200px}
+#savedbox input[type=text]{font:inherit;color:inherit;min-height:44px;padding:8px 18px;background:var(--paper);border:var(--line);border-radius:24px}
+#savednote:empty,#savedlist:empty,#savedbox [hidden]{display:none}#savednote .note{display:grid;gap:12px;overflow-wrap:anywhere}
+#savedlist{list-style:none;margin:0;padding:0;border-bottom:var(--line)}#savedlist li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:var(--line)}#savedlist li>div{display:grid;overflow-wrap:anywhere}#savedlist li>button{flex:none}#savedlist div>span{font-size:14px;opacity:.8}#savedlist p{display:flex;flex-wrap:wrap;gap:0 18px;font-size:15px}#savedlist .quiet{font-size:15px;padding-block:8px}#renaming{width:100%}
+@media(max-width:600px){#savedbox{padding:20px}}

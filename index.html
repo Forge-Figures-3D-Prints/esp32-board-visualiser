@@ -23,8 +23,8 @@
   <button id="detect" data-detect>Detect my board</button>
   <div id="views" class="chips switch" role="group" aria-label="View"><button data-show="guided">Guided</button><button data-show="full">Full</button></div>
   <button id="undo">Undo</button>
-  <div class="menu"><button id="sharing" data-menu="sharemenu" aria-expanded="false" aria-controls="sharemenu" aria-label="Share"><span class="long">Share<span class="caret"></span></span><span class="short" aria-hidden="true">•••</span></button>
-    <div id="sharemenu" class="pop" hidden><button id="share"><b>Copy link to this setup</b><span>Anyone who opens it sees these pins</span></button><button id="print"><b>Print pinout card</b><span>One page, with your wiring on it</span></button></div></div>
+  <div class="menu"><button id="sharing" data-menu="sharemenu" aria-expanded="false" aria-controls="sharemenu" aria-label="Save and share"><span class="long">Save &amp; share<span class="caret"></span></span><span class="short" aria-hidden="true">•••</span></button>
+    <div id="sharemenu" class="pop" hidden><button id="saves" aria-haspopup="dialog"><b>Saved setups</b><span>Keep this one, or open another</span></button><button id="share"><b>Copy link to this setup</b><span>Anyone who opens it sees these pins</span></button><button id="print"><b>Print pinout card</b><span>One page, with your wiring on it</span></button></div></div>
 </div>
 </div>
 <div id="notices">
@@ -177,6 +177,16 @@
   <p id="wholewire" role="status" hidden></p>
   <div id="wholeview" tabindex="0" role="group" aria-labelledby="wholetitle"></div>
   <div class="chips"><button id="wireprev" hidden>Previous</button><button id="wirenext" hidden>Next</button><label id="wiredone" hidden><input type="checkbox"> Connected</label><button id="onewire">One wire at a time</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="savedbox" aria-labelledby="savedtitle">
+  <div class="row"><h2 id="savedtitle" tabindex="-1" autofocus>Saved setups</h2><button data-close>Close</button></div>
+  <form id="saving"><label for="savename">Save the setup on screen as</label><div><input id="savename" type="text" maxlength="40" autocomplete="off" required><button class="main">Save</button></div></form>
+  <p id="nosaving">There’s nothing set up yet. Add a part or choose a project, and you can save it here.</p>
+  <div id="savednote" role="status"></div>
+  <ul id="savedlist"></ul>
+  <p id="savednone">Nothing saved yet.</p>
+  <div><button id="openfile">Open a file</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+  <p class="small">Setups are saved in this browser only, and go if you clear its data. Download one to keep a copy or to open it on another device.</p>
 </dialog>
 <dialog id="mover" aria-labelledby="movertitle">
   <h2 id="movertitle">Move to another board</h2>

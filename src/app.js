@@ -9,6 +9,7 @@ import { moveSetup } from './pick.js';
 import { connections, linkLines, wiring } from './sim.js';
 import { isShared, toHash } from './share.js';
 import { cardHtml } from './card.js';
+import { setOrigin } from './saved.js';
 import { $, app, cfg, change, current, draw, go, isEmpty, onDraw, onOpen, onSave, open, undo, unshare } from './state.js';
 import { glide, hideToast, isPhone, openTab, setSize, setView, toast } from './panel.js';
 import { modeName } from './view-pin.js';
@@ -18,6 +19,7 @@ import './view-wiring.js';
 import './view-code.js';
 import './view-battery.js';
 import './view-guided.js';
+import './view-saved.js';
 import { welcome } from './welcome.js';
 
 // Boards used to live at #id. Old links still open the right board, at its new address.
@@ -79,6 +81,7 @@ function doMove() {
   const { s: next } = moveSetup(app.s, $('moveto').value);
   $('mover').close();
   go(next.board);
+  setOrigin(next.board);
   change(next);
   toast(`Moved to the ${app.b.name}. Check the wiring again, since pins may have changed.`);
 }

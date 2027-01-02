@@ -2,7 +2,7 @@
 // opens and when the setup changes, so nothing here knows about the page.
 import { BOARDS, DEFAULT } from './boards.js';
 import { pathFor, idFromPath } from './page.js';
-import { restore, tidy } from './sim.js';
+import { isEmpty, pack, restore, tidy } from './sim.js';
 import { fromHash, isShared } from './share.js';
 
 export const $ = id => document.getElementById(id);
@@ -12,7 +12,7 @@ export const app = { b: null, pins: null, s: null, sel: null, sent: false, ticks
 // Which view is on: Guided, or Full. src/theme.js picks it before the page draws, and setView() in src/panel.js changes it.
 export const guided = () => document.documentElement.dataset.view === 'guided';
 export const cfg = id => app.s.cfg[id] ?? { mode: 'off' };
-export const isEmpty = s => !s.wifi && !s.ble && !s.espnow && !s.matter && !Object.values(s.cfg).some(c => c.mode !== 'off');
+export { isEmpty };
 
 const opens = [], draws = [], saves = [];
 export const onOpen = f => opens.push(f);
@@ -26,8 +26,7 @@ const key = id => id === DEFAULT ? 'c3-supermini-v1' : `ff-visualiser-${id}`;
 export function save() {
   if (isShared(location.hash)) history.replaceState(null, '', location.pathname);
   app.sent = false;
-  const { cfg, wifi, ble, espnow, matter } = app.s;
-  try { localStorage.setItem(key(app.b.id), JSON.stringify({ cfg, wifi: !!wifi, ble: !!ble, espnow: !!espnow, matter: !!matter })); } catch { /* storage is optional */ }
+  try { localStorage.setItem(key(app.b.id), JSON.stringify(pack(app.s))); } catch { /* storage is optional */ }
   saves.forEach(f => f());
 }
 export function remember() { app.past.push(structuredClone(app.s)); if (app.past.length > 50) app.past.shift(); }
@@ -42,11 +41,15 @@ export function undo() {
 export function unshare() { history.replaceState(null, '', location.pathname); open(app.b.id); }
 
 export const current = () => idFromPath(location.pathname) ?? DEFAULT;
-export function open(id) {
-  app.b = BOARDS[id]; app.pins = app.b.pins; app.sel = null;
+// The setup kept for a board, which a link's setup on show leaves alone.
+export function stored(id) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key(id))); } catch { /* start fresh */ }
-  const own = restore(saved, id), sent = fromHash(location.hash, id);
+  return restore(saved, id);
+}
+export function open(id) {
+  app.b = BOARDS[id]; app.pins = app.b.pins; app.sel = null;
+  const own = stored(id), sent = fromHash(location.hash, id);
   // A setup in the address is shown without replacing the saved one until it's changed.
   app.sent = !!sent; app.s = sent ?? own; app.past = sent ? [own] : [];
   opens.forEach(f => f());

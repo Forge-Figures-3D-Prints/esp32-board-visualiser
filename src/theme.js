@@ -27,10 +27,10 @@ function whichView() {
 }
 document.documentElement.dataset.view = whichView();
 
-// Someone who hasn't seen the welcome window, chosen a view or set anything up, and didn't come
-// from a link to a setup. With storage blocked nobody is new, or it would show on every visit.
+// Whether to open the welcome window: once a visit, until someone ticks “Don't show this again”, and
+// never over a setup someone was sent. With storage blocked it stays shut, since a tick couldn't be kept.
 // eslint-disable-next-line no-unused-vars -- called by src/welcome.js
-function isNew() {
+function greets() {
   if (/^#pins=/.test(location.hash)) return false;
-  try { return !localStorage.getItem('welcomed') && !localStorage.getItem('view') && whichView() === 'guided'; } catch { return false; }
+  try { return localStorage.getItem('welcome') !== 'off' && !sessionStorage.getItem('greeted'); } catch { return false; }
 }

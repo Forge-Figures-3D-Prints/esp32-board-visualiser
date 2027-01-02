@@ -1,11 +1,16 @@
-// The window that tells a new visitor what this page can do. It opens by itself once,
-// and again whenever "What can I do here?" is chosen. src/theme.js says who is new.
-/* global isNew -- from src/theme.js */
+// The window that tells a visitor what this page can do. It opens by itself once a visit until
+// “Don't show this again” is ticked, and whenever “What can I do here?” is chosen. src/theme.js decides.
+/* global greets -- from src/theme.js */
 import { $, draw } from './state.js';
 import { openTab, setView } from './panel.js';
 import { demos } from './welcome-demos.js';
 
-function show() { demos($('welcome')); $('welcome').showModal(); }
+const OFF = 'welcome';
+function show() {
+  try { $('nowelcome').checked = localStorage.getItem(OFF) === 'off'; } catch { /* storage is optional */ }
+  demos($('welcome'));
+  $('welcome').showModal();
+}
 function start(view, tab) {
   try { localStorage.setItem('view', view); } catch { /* storage is optional */ }
   $('welcome').close();
@@ -22,9 +27,13 @@ $('welcome').addEventListener('click', e => {
   if (e.target === $('welcome') && e.detail && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('welcome').close();
 });
 
+$('nowelcome').addEventListener('change', e => {
+  try { if (e.target.checked) localStorage.setItem(OFF, 'off'); else localStorage.removeItem(OFF); } catch { /* storage is optional */ }
+});
+
 export function welcome() {
-  if (!isNew()) return;
-  // Only shown if that can be remembered, so it never comes back on every visit.
-  try { localStorage.setItem('welcomed', 'yes'); } catch { return; }
+  if (!greets()) return;
+  // A reload is still the same visit.
+  try { sessionStorage.setItem('greeted', 'yes'); } catch { return; }
   show();
 }
